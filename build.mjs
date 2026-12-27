@@ -1,0 +1,20 @@
+// node build.mjs → složí hotovou aplikaci do docs/
+import fs from "fs";import crypto from "crypto";import {build} from "esbuild";
+const out=process.argv[2]||"docs";fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out+"/fonts",{recursive:true});
+let h=fs.readFileSync("src/index.html","utf8");
+const R=(a,b)=>{if(h.split(a).length!==2)throw Error("Nenalezeno: "+a);h=h.replace(a,()=>b)};
+h=h.replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]+>\n/,"").replace(/<meta name="claude:search"[^>]+>\n/,"");
+R("</title>",'</title>\n<meta name="robots" content="noindex">\n<meta name="theme-color" content="#cf2a24">\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">');
+R("</style>\n<script>try",'</style>\n<link rel="stylesheet" href="app.css">\n<script src="config.js"></script>\n<script src="app.js"></script>\n<script>try');
+fs.writeFileSync(out+"/index.html",h);
+for(const f of["app.css","app.js"])fs.copyFileSync("src/"+f,out+"/"+f);
+fs.copyFileSync(process.env.CONFIG||"src/config.js",out+"/config.js");
+for(const f of fs.readdirSync("src/icons"))fs.copyFileSync("src/icons/"+f,out+"/"+f);
+for(const[k,p]of Object.entries({b7:"baloo-2/files/baloo-2-latin-700",b7e:"baloo-2/files/baloo-2-latin-ext-700",n5:"nunito/files/nunito-latin-500",n5e:"nunito/files/nunito-latin-ext-500",n7:"nunito/files/nunito-latin-700",n7e:"nunito/files/nunito-latin-ext-700"}))fs.copyFileSync(`node_modules/@fontsource/${p}-normal.woff2`,`${out}/fonts/${k}.woff2`);
+await build({entryPoints:["src/fb.js"],bundle:true,minify:true,format:"esm",target:"es2020",outfile:out+"/fb.js",logLevel:"error"});
+fs.writeFileSync(out+"/manifest.webmanifest",JSON.stringify({id:"./",name:"Nákupní seznam",short_name:"Nákup",lang:"cs",start_url:"./",scope:"./",display:"standalone",background_color:"#cf2a24",theme_color:"#cf2a24",icons:[{src:"icon-192.png",sizes:"192x192",type:"image/png"},{src:"icon-512.png",sizes:"512x512",type:"image/png"},{src:"icon-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"}]},null,1));
+const files=fs.readdirSync(out,{recursive:true}).map(String).filter(f=>fs.statSync(out+"/"+f).isFile()).sort();
+const v=crypto.createHash("sha256");files.forEach(f=>v.update(f).update(fs.readFileSync(out+"/"+f)));
+fs.writeFileSync(out+"/.nojekyll","");
+fs.writeFileSync(out+"/sw.js",fs.readFileSync("src/sw.js","utf8").replace("__VERSION__",v.digest("hex").slice(0,10)).replace("__FILES__",JSON.stringify(["./",...files.filter(f=>f!=="index.html")])));
+console.log("Hotovo:",out,files.length,"souborů");

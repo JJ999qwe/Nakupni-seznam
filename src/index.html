@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Nákupní seznam</title>
+<meta name="claude:search" content="Obrázkový nákupní seznam v češtině. Člověk kliká na nakreslené potraviny a věci do domácnosti, ty se objeví v seznamu s obrázkem a počtem kusů a v obchodě se odškrtávají. Lze hledat a přidat vlastní položku. Přes 200 druhů zboží v odděleních od ovoce po drogerii, mezi kterými se přepíná v menu nahoře. Celý seznam jde uložit jako pojmenovaný nákup a příště přidat najednou. Režim v obchodě ukáže jen velké položky k odškrtávání. Seznam lze řadit podle přidání, oddělení nebo abecedy. Červenobílá markýza, žluté dlaždice, noční režim s modrou oblohou. Grocery checklist.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10152e);--ink:light-dark(#2b1512,#f1f3ff);--soft:light-dark(#6d4f49,#aeb7de);--red:light-dark(#cf2a24,#d8404f);--tile:light-dark(#fdeee6,#222a50);--on:light-dark(#ffd23f,#0c7a85);--line:light-dark(#efd6cb,#343d6b);--head:light-dark(#cf2a24,#262a6b);--awn:light-dark(#fff3ec,#aab4f0);--star:light-dark(#0000,#fff);--star2:light-dark(#0000,#ffe9a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid light-dark(#1557b0,#8fc1ff);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:radial-gradient(circle at 30px 16px,var(--star) 1px,#0000 1.8px),radial-gradient(circle at 118px 70px,var(--star2) 1.3px,#0000 2.1px),radial-gradient(circle at 176px 11px,var(--star2) 1.6px,#0000 2.4px),radial-gradient(circle at 232px 66px,var(--star) 1px,#0000 1.8px),radial-gradient(circle at 270px 20px,var(--star) 1.4px,#0000 2.2px),linear-gradient(light-dark(#cf2a24,#141845),var(--head));background-size:310px 100%,310px 100%,310px 100%,310px 100%,310px 100%,100%;color:#fff;padding:22px 16px 14px}
+header h1{font-size:clamp(32px,6vw,44px);max-width:1180px;margin:auto}
+.awn{height:26px;background:repeating-linear-gradient(90deg,var(--head) 0 32px,var(--awn) 32px 64px);-webkit-mask:radial-gradient(circle at 16px 8px,#000 16px,transparent 16.5px) 0 0/32px 26px;mask:radial-gradient(circle at 16px 8px,#000 16px,transparent 16.5px) 0 0/32px 26px}
+main{max-width:1212px;margin:auto;padding:16px 16px 110px;display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+#q{width:100%;height:50px;border:2px solid var(--line);border-radius:14px;background:var(--bg);padding:0 14px}
+#q::placeholder{color:var(--soft);opacity:1}
+#own{width:100%;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--on);font-weight:700;text-align:left;overflow-wrap:anywhere}
+h3{font-size:21px;margin:24px 0 10px}
+#top{position:sticky;top:0;z-index:1;background:var(--bg);margin:-10px -4px 0;padding:10px 4px 4px}
+#menu{display:flex;gap:8px;align-items:flex-start;padding:10px 0 6px}
+#all{flex:none;min-width:52px;height:52px;border-radius:14px;background:var(--red);color:#fff;display:grid;place-items:center}
+#all svg{width:26px;height:26px}
+#jump{flex:1;display:flex;gap:8px;overflow-x:auto;padding:0 3px 4px;scrollbar-width:none}
+#jump::-webkit-scrollbar{display:none}
+#jump button{flex:none;height:52px;display:flex;align-items:center;gap:6px;padding:0 14px 0 8px;border-radius:14px;background:var(--tile);font-weight:700;font-size:15px;line-height:1.1;text-align:left}
+#jump svg{width:34px;height:34px;flex:none}
+#jump [aria-pressed=true]{background:var(--on)}
+@media(max-width:759px){#menu.open{flex-wrap:wrap}#menu.open #all{width:100%;height:44px}
+#menu.open #jump{flex:0 0 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0;max-height:calc(100vh - 220px);overflow:auto}
+#menu.open #jump button{height:auto;min-height:78px;flex-direction:column;justify-content:center;gap:4px;padding:5px 1px;font-size:13px;letter-spacing:-.01em;text-align:center}}
+#next{width:100%;margin-top:18px;height:52px;border-radius:14px;background:var(--tile);font-weight:700}
+@media(min-width:760px){#all{display:none}#jump{flex-wrap:wrap;overflow:visible}#jump button{height:44px;padding-right:11px}#jump svg{width:28px;height:28px}}
+#pick{scroll-margin-top:0}.t span{overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.t{position:relative;background:var(--tile);border-radius:16px;padding:10px 4px 9px;font-weight:700;font-size:15px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:6px}
+.t svg{width:60px;height:60px}
+.t[aria-pressed=true]{background:var(--on)}
+.t b{position:absolute;top:6px;right:6px;min-width:26px;height:26px;border-radius:13px;background:var(--red);color:#fff;font-size:14px;line-height:26px;padding:0 6px}
+main[aria-busy=true] .t{opacity:.5}
+#list h2{font-size:28px}
+#sum{margin:4px 0 10px;color:var(--soft)}
+#sort{display:flex;flex-wrap:wrap;gap:4px 8px;margin-bottom:8px}
+#sort span{flex:0 0 100%;font-weight:700}
+#sort button{flex:1 1 auto;border-radius:14px;background:var(--tile);font-weight:700;font-size:15px;padding:0 8px}
+#sort [aria-pressed=true]{background:var(--on)}
+ul{list-style:none;margin:0;padding:0}
+.h h3{margin:20px 0 6px}
+li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.ck{flex:1;display:flex;align-items:center;gap:12px;text-align:left;padding:8px 0;font-weight:700;font-size:18px;line-height:1.2}
+.ck svg{width:52px;height:52px;flex:none}
+.ck span{overflow-wrap:anywhere}
+.ck i{flex:none;width:28px;height:28px;border-radius:50%;border:2.5px solid var(--soft);display:grid;place-items:center}
+.ck i svg{width:16px;height:16px;visibility:hidden}
+.done .ck i{background:#2c8a43;border-color:#2c8a43}.done .ck i svg{visibility:visible}
+.done .ck span{text-decoration:line-through;color:var(--soft)}
+.done .ck>svg{opacity:.45}
+.q{width:44px;border-radius:12px;font-size:22px;font-weight:700;background:var(--tile);flex:none}
+.n{width:28px;text-align:center;font-weight:700;flex:none}
+#empty{background:var(--tile);border-radius:18px;padding:26px 20px;text-align:center}
+#empty svg{width:120px;height:120px}
+#empty p{margin:6px 0 0}
+.act{width:100%;margin-top:16px;border-radius:14px;background:var(--red);color:#fff;font-weight:700;padding:10px}
+#note{margin:12px 0 0;color:var(--soft);font-size:14px}
+#toast{position:fixed;left:16px;right:16px;bottom:88px;margin:auto;max-width:440px;background:light-dark(#2b1512,#f1f3ff);color:light-dark(#fff,#10152e);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:3;min-height:52px}
+#toast button{color:light-dark(#ffd23f,#0b6670);font-weight:700;padding:0 12px}
+nav{position:fixed;inset:auto 0 0;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);z-index:2}
+nav button{flex:1;border-radius:14px;font-weight:700;background:var(--tile);height:50px}
+nav button[aria-pressed=true]{background:var(--red);color:#fff}
+@media(max-width:759px){main[data-tab=pick] #list,main[data-tab=list] #pick{display:none}}
+@media(min-width:760px){nav{display:none}main{grid-template-columns:minmax(0,1fr) minmax(300px,380px);padding-bottom:40px}#list{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 40px);overflow-y:auto;padding:4px}#toast{bottom:24px}}
+header div{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{margin:0}
+#night{flex:none;width:48px;height:48px;border-radius:50%;background:light-dark(#0003,#ffffff26);color:light-dark(#fff,#ffe08a);display:grid;place-items:center}
+#night:focus-visible{outline-color:#fff}
+#night svg{width:26px;height:26px}
+#night[aria-pressed=true] .moon,#night[aria-pressed=false] .sun{display:none}
+#tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#tools button{flex:1 1 auto;height:52px;border-radius:14px;font-weight:700;padding:0 14px;background:var(--tile)}
+#tools #enter{background:var(--red);color:#fff}
+#tools [aria-expanded=true]{background:var(--on)}
+#sets{border:2px solid var(--line);border-radius:18px;padding:14px;margin:0 0 16px}
+#sets h3{margin:0 0 8px}#sets p{margin:0 0 10px;color:var(--soft)}
+#sets li{flex-wrap:wrap;gap:4px 8px;padding:10px 0}
+#sets li>div{flex:1 1 150px}
+#sets strong{display:block;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+#sets small{font-size:14px;color:var(--soft)}
+.pics{display:flex;margin-top:4px}.pics svg{width:32px;height:32px;flex:none}
+.use{background:var(--on);border-radius:12px;font-weight:700;padding:0 16px}
+#sform{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#sform label{flex:0 0 100%;font-weight:700}
+#sname{flex:1 1 150px;height:48px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px}
+#sform button{border-radius:12px;background:var(--red);color:#fff;font-weight:700;padding:0 18px;height:48px}
+#bar{height:14px;border-radius:7px;background:var(--tile);overflow:hidden;margin:10px 0 4px}
+#bar div{height:100%;background:#2c8a43;border-radius:7px}
+#leave{display:none}
+.shop header,.shop .awn,.shop #pick,.shop nav,.shop #tools,.shop #sets,.shop #sort,.shop .q,.shop .one,.shop #note{display:none!important}
+.shop main{display:block;max-width:760px;padding:16px 16px 100px}
+.shop #list{display:block!important;position:static;max-height:none;overflow:visible;padding:0}
+.shop #top2{position:sticky;top:0;z-index:1;background:var(--bg);padding:8px 0 6px}
+.shop #top2 h2{display:none}
+.shop #leave{display:block;float:right;height:48px;border-radius:14px;background:var(--tile);font-weight:700;padding:0 16px}
+.shop #sum{font-size:24px;font-weight:700;color:var(--ink);margin:0;line-height:48px}
+.shop #bar{clear:both}
+.shop .h h3{font-size:24px;margin:22px 0 6px}
+.shop .ck{font-size:26px;gap:14px;padding:10px 0;min-height:104px}
+.shop .ck>svg{width:84px;height:84px}
+.shop .ck i{width:42px;height:42px;border-width:3px}.shop .ck i svg{width:24px;height:24px}
+.shop .n{width:auto;font-size:24px;white-space:nowrap;background:var(--on);border-radius:12px;padding:4px 12px}
+.shop .n::after{content:" ks"}
+.shop .done .ck{min-height:72px;font-size:20px}.shop .done .ck>svg{width:52px;height:52px}.shop .done .n{background:none;font-size:18px;color:var(--soft)}
+.shop #toast{bottom:24px}
+</style>
+<script>try{const m=localStorage.getItem("rezim");if(m==="dark"||m==="light")document.documentElement.dataset.mode=m}catch{}</script>
+</head>
+<body>
+<header><div><h1>Nákupní seznam</h1><button id="night" aria-pressed="false" aria-label="Noční režim" title="Noční režim"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.500" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M19.100 4.900 17 7M7 17l-2.100 2.100" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg></button></div></header>
+<div class="awn" aria-hidden="true"></div>
+<main id="main" data-tab="pick" aria-busy="true">
+  <section id="pick" aria-label="Vybrat věci">
+    <div id="top"><input id="q" type="search" autocomplete="off" maxlength="60" aria-label="Hledat nebo přidat vlastní věc" placeholder="Hledat nebo přidat vlastní věc">
+    <button id="own" hidden></button>
+    <div id="menu"><button id="all" aria-expanded="false" aria-controls="jump" aria-label="Všechna oddělení"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><div id="jump" role="group" aria-label="Oddělení"></div></div></div>
+    <div id="cat"></div>
+    <button id="next"></button>
+  </section>
+  <section id="list" aria-label="Seznam">
+    <div id="top2"><button id="leave">Ukončit nákup</button>
+    <h2>Koupit</h2>
+    <p id="sum" aria-live="polite">Načítám seznam…</p>
+    <div id="bar" aria-hidden="true" hidden><div></div></div></div>
+    <div id="tools" hidden><button id="enter">Režim v obchodě</button><button id="stog" aria-expanded="false" aria-controls="sets">Uložené nákupy</button></div>
+    <div id="sets" hidden>
+      <h3>Uložené nákupy</h3>
+      <p id="snone">Zatím tu nic není. Naklikej věci do seznamu, pojmenuj je třeba „Týdenní nákup“ a příště je přidáš všechny najednou.</p>
+      <ul id="sul"></ul>
+      <form id="sform"><label for="sname">Uložit současný seznam jako</label><input id="sname" maxlength="40" autocomplete="off" placeholder="Týdenní nákup"><button>Uložit</button></form>
+    </div>
+    <div id="sort" role="group" aria-labelledby="sortl" hidden><span id="sortl">Seřadit podle</span><button data-s="at">přidání</button><button data-s="dept">oddělení</button><button data-s="abc">abecedy</button></div>
+    <ul id="ul"></ul>
+    <div id="empty" hidden>
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 21 21 8M33 21 27 8" stroke="#8a4b20" stroke-width="3" stroke-linecap="round"/><path d="M6 20h36l-4 21H10z" fill="#e2963f"/><path d="M4 18h40v6H4z" fill="#c4752a"/><path d="M17 28v9M24 28v9M31 28v9" stroke="#8a4b20" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <h3 style="margin:4px 0">Košík je prázdný</h3><p>Klikni na obrázky věcí, které potřebuješ koupit.</p>
+    </div>
+    <button id="clear" class="act" hidden>Odebrat koupené</button>
+    <p id="note" hidden></p>
+  </section>
+</main>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Vrátit</button></div>
+<nav aria-label="Zobrazení"><button id="tpick" aria-pressed="true">Vybrat</button><button id="tlist" aria-pressed="false">Seznam</button></nav>
+<script>
+{
+const $=i=>document.getElementById(i);
+const p=(d,f)=>`<path d="${d}" fill="${f}"/>`, c=(x,y,r,f)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`,
+  r=(x,y,w,h,f,k=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${k}" fill="${f}"/>`,
+  l=(d,s,w=2)=>`<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+// Obaly: barvy a obrázek na etiketě
+// Tmavé barvy zboží se zesvětlí, aby byly vidět i v nočním režimu
+const LIGHT={"#653688":"#8350ad","#7b4a9e":"#9a66c2","#5b3a8c":"#7a55b5","#6f4aa6":"#9170cc","#3a1711":"#7d3a26","#3a1d12":"#84482b","#2b2f36":"#65727f","#6b3518":"#965228","#43200e":"#6f3a1a","#5b2e19":"#87492a","#40474f":"#66727e","#5b646e":"#82909c","#33402a":"#56703f","#22304a":"#3f5a8c","#7d1c45":"#a32a5e","#2f3b45":"#566673","#4a4644":"#6e6866","#3b4a6b":"#566a96","#54306e":"#74479a"};
+const G={},I=(id,n,x)=>[id,n,G[id]=x.replace(/#[0-9a-f]{6}/g,h=>LIGHT[h]||h)];
+const m=(id,x,y,s)=>`<g transform="translate(${x-24*s} ${y-24*s}) scale(${s})">${G[id]}</g>`,
+  bot=(b,cap,lab,k)=>r(19,3,10,5,cap)+p("M20 8h8q1 5 5 8v25q0 3-3 3H18q-3 0-3-3V16q4-3 5-8",b)+r(15,22,18,13,lab,0)+k,
+  win=(b,cap,lab,k)=>p("M21 9h6v7q6 3 6 9v17q0 3-3 3H18q-3 0-3-3V25q0-6 6-9z",b)+r(20.5,2,7,9,cap,1)+r(15,28,18,11,lab,0)+k,
+  can=(b,k)=>r(10,8,28,34,b,3)+r(10,38,28,4,"#b9c5ce",2)+`<ellipse cx="24" cy="9" rx="14" ry="4" fill="#dfe7ed"/>`+k,
+  dc=(b,k)=>p("M16 5h16l3 5v29l-3 5H16l-3-5V10z",b)+p("M16 5h16l3 5H13z","#cdd7e0")+k,
+  jar=(b,lid,k)=>r(11,13,26,31,b,5)+r(11,5,26,8,lid,2)+r(15,21,18,17,"#fff8ea",2)+k,
+  box=(b,d,k)=>r(8,5,32,39,b,2)+r(8,5,32,6,d,2)+k,
+  sack=(b,d,k)=>p("M10 6h28l-2 7q2 14 2 29H10q0-15 2-29z",b)+r(10,4,28,4,d,1)+r(10,40,28,4,d,1)+k,
+  tub=(b,lid,k)=>p("M9 17h30l-3 23H12z",b)+r(7,12,34,6,lid,2)+k,
+  crt=(b,k)=>p("m14 15 5-8h12l4 8z","#c9dcec")+r(18,4,14,5,b,1)+r(13,15,22,28,"#f7fbff")+r(13,22,22,15,b,0)+k,
+  ice=k=>sack("#3f8fd0","#1f5f9c",c(24,27,11,"#eaf6fd")+l("M17 12h6M20 9.500v5M18 10l4 4M22 10l-4 4","#fff",1.200)+k);
+// Obrázky smí použít (m) jen zboží uvedené nad nimi; id se ukládá do seznamu, proto ho neměň
+const CAT=[
+["Ovoce",[
+ I("jablka","Jablka",c(18,28,12,"#d9322b")+c(30,28,12,"#c22822")+l("M24 18q0-6 3-10","#7a4a24",2.5)+p("M27 12q6-7 12-3-5 7-12 3","#4d9a3a")+c(14,24,2.5,"#f58a80")),
+ I("hrusky","Hrušky",p("M24 11q5 0 6 8 1 5 5 9 4 6 0 11-4 5-11 5t-11-5q-4-5 0-11 4-4 5-9 1-8 6-8","#b9cc3f")+l("M24 12q0-5 3-8","#7a4a24",2.5)+p("M26 8q5-5 10-2-4 5-10 2","#4d9a3a")+l("M17 30q-2 4 1 7","#e3ee8e",2.5)),
+ I("banany","Banány",p("M10 9q1 24 28 25 4 0 4 3-10 7-22 1Q5 30 7 10z","#f6c927")+l("M9 12q2 22 29 24","#d9a413")+r(6,6,5,5,"#6b4a1e",1)),
+ I("citrony","Citrony",p("M5 25q4-3 6-6 13-13 26 1 2 3 6 5-4 3-6 6-13 12-26 0-2-4-6-6","#f8d92f")+l("M16 20q4-4 9-4","#fff3a0",2.5)),
+ I("limetky","Limetky",c(24,25,17,"#4f9d35")+c(24,25,14,"#e6f5c4")+c(24,25,12,"#a5d35c")+l("M24 13v24M13.6 19l20.800 12M13.6 31l20.800-12","#e6f5c4")),
+ I("pomerance","Pomeranče",c(24,26,17,"#f28a1c")+c(18,20,3,"#ffc078")+p("M24 10q5-7 12-4-4 7-12 4","#4d9a3a")+c(24,11,2,"#7a4a24")),
+ I("mandarinky","Mandarinky",`<ellipse cx="24" cy="28" rx="17" ry="13" fill="#f7a12b"/>`+l("M24 16q-5 11 0 24M24 16q5 11 0 24M24 16q-14 8-10 20M24 16q14 8 10 20","#dd7f12",1.5)+p("M24 15q-7-7-12-3 4 6 12 3","#4d9a3a")),
+ I("grep","Grepy",c(24,25,18,"#f0a03c")+c(24,25,15,"#fde3d0")+c(24,25,13,"#e8604f")+l("M24 12v26M12.7 18.500l22.600 13M12.7 31.500l22.600-13","#fde3d0")),
+ I("hrozny","Hroznové víno",l("M24 13V5M24 8q5-4 9-2","#7a4a24",2.5)+[[14,17],[24,16],[34,17],[19,24],[29,24],[24,32],[15,26],[33,26],[24,40],[19,33],[29,33]].map(([x,y],i)=>c(x,y,5.5,i%2?"#7b4a9e":"#653688")).join("")),
+ I("jahody","Jahody",p("M24 43Q8 32 9 20q2-6 15-6t15 6q1 12-15 23","#d92f3a")+p("m24 18-11-1 5-5 6-5 6 5 5 5z","#3f8a36")+[[17,24],[24,24],[31,24],[20,31],[28,31],[24,37]].map(([x,y])=>c(x,y,1.3,"#ffd98a")).join("")),
+ I("maliny","Maliny",[[17,20],[24,19],[31,20],[15,27],[22,27],[29,27],[33,27],[19,34],[27,34],[23,40]].map(([x,y],i)=>c(x,y,5,i%2?"#d6336c":"#e8588a")).join("")+p("m24 16-9-3 6-3 3-6 3 6 6 3z","#3f8a36")),
+ I("boruvky","Borůvky",c(16,30,10,"#3d57a5")+c(32,31,10,"#334a92")+c(25,17,10,"#4d69bd")+c(25,15,3,"#22336e")+c(15,28,3,"#22336e")+c(33,29,3,"#22336e")),
+ I("tresne","Třešně",l("M15 31q2-16 15-24M33 33q2-14-3-26","#5a8a34",2.5)+c(15,34,8.5,"#b81f33")+c(33,36,8.5,"#d12a3e")+c(12,31,2,"#f08a96")+c(30,33,2,"#f5a0a9")+p("M30 7q8-3 12 3-7 3-12-3","#4d9a3a")),
+ I("svestky","Švestky",`<ellipse cx="17" cy="28" rx="10" ry="14" fill="#5b3a8c" transform="rotate(15 17 28)"/><ellipse cx="32" cy="29" rx="10" ry="13" fill="#6f4aa6" transform="rotate(-12 32 29)"/>`+l("M20 15l3-7M30 17l-4-9","#7a4a24",2.5)+l("M31 20q-4 8 1 17","#523380")),
+ I("broskve","Broskve",c(24,27,16,"#f5a05a")+p("M24 11q16 1 16 16T27 43Q34 26 24 11","#e8694f")+l("M24 12q8 14 3 30","#c94f3b")+p("M24 12q3-9 13-7-3 9-13 7","#4d9a3a")),
+ I("merunky","Meruňky",c(17,29,11,"#f6a63a")+c(32,27,11,"#fbb850")+l("M17 18q-4 10 0 22M32 16q4 10 0 22","#d98420")+p("M31 16q2-8 11-7-3 8-11 7","#4d9a3a")),
+ I("kiwi","Kiwi",`<ellipse cx="24" cy="25" rx="19" ry="16" fill="#8a6238"/><ellipse cx="24" cy="25" rx="16" ry="13" fill="#8cc63f"/><ellipse cx="24" cy="25" rx="6" ry="4.500" fill="#f2f7d0"/>`+[[14,25],[34,25],[24,17],[24,33],[17,19],[31,19],[17,31],[31,31]].map(([x,y])=>c(x,y,1.4,"#22301a")).join("")),
+ I("ananas","Ananas",p("m24 18-9-9 7 2 2-9 2 9 7-2z","#3f8a36")+`<ellipse cx="24" cy="31" rx="12" ry="14" fill="#f0b429"/>`+l("M14 25l17 17M20 18l15 15M34 25 17 42M28 18 13 33","#b9791a",1.8)),
+ I("mango","Mango",p("M34 9q10 10 2 22-9 12-22 9Q3 36 8 24 16 9 34 9","#f3a02f")+p("M34 9q10 10 2 22-5 7-11 9 12-15 9-31","#dd4f3a")+l("M34 9l3-5","#7a4a24",2.5)),
+ I("meloun","Meloun",p("M4 18h40q-2 23-20 23T4 18","#2f7d3a")+p("M7 18h34q-2 19-17 19T7 18","#eaf5d5")+p("M10 18h28q-2 16-14 16T10 18","#e6404a")+[[18,23],[25,22],[31,23],[21,29],[28,28]].map(([x,y])=>c(x,y,1.5,"#2b1512")).join("")),
+ I("avokado","Avokádo",p("M24 5q7 0 9 10 1 4 4 9 3 8-2 14-4 6-11 6t-11-6q-5-6-2-14 3-5 4-9 2-10 9-10","#3f6b2e")+p("M24 9q5 0 6 8 1 5 4 9 2 6-2 10-3 4-8 4t-8-4q-4-4-2-10 3-4 4-9 1-8 6-8","#dbe48a")+c(24,31,6,"#8a5229"))]],
+["Zelenina",[
+ I("rajcata","Rajčata",c(24,28,15,"#de3a2a")+p("m24 18-9-3 7-2 2-6 3 6 7 2-8 3-1 5z","#3f8a36")+c(17,25,2.5,"#f78f80")),
+ I("okurka","Okurka",`<g transform="rotate(-38 24 24)">${r(3,17,42,14,"#3b8a3e",7)}${l("M10 21h9M23 21h12M14 27h8M28 27h8","#8dc96f")}</g>`),
+ I("paprika","Paprika",p("M24 15q-4-4-10-1-7 4-4 16 3 14 9 14 3 0 5-2 2 2 5 2 6 0 9-14 3-12-4-16-6-3-10 1","#d9322b")+l("M24 15q-3 12 0 26","#a81f1c")+l("M24 15q-1-6 4-9","#3f8a36",4)+l("M14 20q-2 5 0 10","#f58a80",2.5)),
+ I("mrkev","Mrkev",p("M16 17q8-6 15 2 0 6-22 23Q7 40 16 17","#f07f23")+l("m17 24 5 3M15 31l4 2","#bf5a10")+l("M27 16q0-7 4-10M29 17q6-6 11-5M28 16q4-6 9-9","#439a3b",3)),
+ I("brambory","Brambory",`<ellipse cx="19" cy="29" rx="14" ry="11" fill="#c9985a"/><ellipse cx="32" cy="22" rx="12" ry="9" fill="#ddb074"/>`+c(15,27,1.4,"#8a6030")+c(22,33,1.4,"#8a6030")+c(31,20,1.4,"#8a6030")+c(37,24,1.4,"#8a6030")),
+ I("cibule","Cibule",p("M24 7q1 8 8 12 10 6 6 15-3 7-14 7T10 34q-4-9 6-15 7-4 8-12","#c9762c")+l("M24 14q-11 12-5 26M24 14q11 12 5 26","#f0b06b")+l("M20 43v2M24 43v3M28 43v2","#8a5a2a",1.6)),
+ I("cesnek","Česnek",p("M24 6q1 9 8 14 9 6 7 14-2 8-15 8T9 34q-2-8 7-14 7-5 8-14","#efe6e4")+l("M24 15q-9 10-5 26M24 15q9 10 5 26","#c3a9b8")+l("M20 43h8","#a08a6a",3)),
+ I("porek","Pórek",p("M21 24 10 5l9 6 5-8 5 8 9-6-11 19z","#3f8a36")+p("M20 20h8v21q-4 3-8 0z","#e9f3cf")+p("M20 20h8v8h-8z","#a9d173")+l("M21 43v2M24 44v2M27 43v2","#a08a6a",1.5)),
+ I("jarnicibulka","Jarní cibulka",l("M17 34 12 5M24 34V4M31 34 36 5","#4d9a3a",4)+c(17,37,5,"#fff")+c(24,38,5,"#fbf1f4")+c(31,37,5,"#fff")+r(14,24,20,4,"#d9322b",1)),
+ I("salat","Salát",c(15,28,10,"#4e9c3a")+c(33,28,10,"#4e9c3a")+c(24,18,11,"#63b548")+c(24,30,13,"#8bd063")+l("M24 40V22M24 32l-6-5M24 32l6-5","#e3f7c8")),
+ I("zeli","Zelí",c(24,25,18,"#a9d173")+c(24,26,13,"#cbe79a")+l("M24 43V14M24 32l-11-9M24 32l11-9M24 23l-6-6M24 23l6-6","#f3fadd")),
+ I("cervenezeli","Červené zelí",c(24,25,18,"#7a3a7f")+c(24,26,13,"#98529b")+l("M24 43V14M24 32l-11-9M24 32l11-9M24 23l-6-6M24 23l6-6","#ecd3ee")),
+ I("kvetak","Květák",p("M5 24q3 19 19 19t19-19l-9 4H14z","#5ca345")+c(14,22,8,"#f5edd6")+c(34,22,8,"#f5edd6")+c(24,17,10,"#fffaea")+c(24,27,9,"#fbf3de")+c(20,16,2,"#e0d3ae")+c(28,22,2,"#e0d3ae")),
+ I("brokolice","Brokolice",p("M19 26h10l-1 17h-8z","#9ccc65")+l("M22 30l-7-5M26 30l7-5","#9ccc65",5)+c(13,20,8,"#2f7d3a")+c(35,20,8,"#2f7d3a")+c(24,14,10,"#3d9447")+c(24,23,7,"#2f7d3a")+c(21,12,2,"#6fbd6b")),
+ I("cuketa","Cuketa",`<g transform="rotate(-38 24 24)">${r(5,17,36,14,"#2f7038",7)}${r(39,20,6,8,"#a9c46c",2)}${l("M11 22h26M11 27h26","#5b9a4f",1.5)}</g>`),
+ I("lilek","Lilek",p("M31 13q8 6 4 15-6 14-18 15-11 0-11-10 1-9 11-11 6-2 8-8z","#54306e")+p("m24 16 5-7 4 1 5 6-6 3z","#4d9a3a")+l("M32 10l5-6","#3f8a36",4)+l("M12 31q0-4 6-5","#9a76b8",2.5)),
+ I("redkvicky","Ředkvičky",p("M24 22Q12 14 15 4q9 2 9 12 0-10 9-12 3 10-9 18","#4d9a3a")+c(24,30,10,"#d62d5e")+p("M17 36h14q-4 4-6 9h-2q-2-5-6-9","#fdeef2")),
+ I("repa","Červená řepa",p("M24 20Q13 13 16 4q8 2 8 12 0-10 8-12 3 9-8 16","#4d9a3a")+l("M24 20V8","#b3245a",2.5)+p("M24 18q14 0 14 12 0 8-10 10-3 1-4 6-1-5-4-6-10-2-10-10 0-12 14-12","#7d1c45")),
+ I("celer","Celer",l("M20 18 14 5M24 17V4M28 18 34 5","#6db04b",3.5)+c(24,30,14,"#d9c79c")+c(18,28,2,"#b39c68")+c(28,34,2,"#b39c68")+c(29,25,1.5,"#b39c68")+l("M18 43l-2 3M30 43l2 3","#b39c68")),
+ I("petrzel","Petržel",p("M17 17q8-6 15 2 0 6-22 23-2-2 7-25","#f1e6c6")+l("m17 25 5 3M15 32l4 2","#c9b681")+l("M27 16q0-7 4-10M29 17q6-6 11-5M28 16q4-6 9-9","#439a3b",3)),
+ I("houby","Žampiony",p("M18 24h12l1 15q-7 4-14 0z","#efe3d3")+p("M5 26Q6 8 24 8t19 18q-19 5-38 0","#d9c2a5")+l("M13 18q3-5 8-6","#f6e9d8",3)),
+ I("kukurice","Kukuřice",p("M24 4q8 6 8 20t-8 17q-8-3-8-17T24 4","#f8cf33")+l("M20 12v22M24 8v28M28 12v22M17 18h14M16 24h16M17 30h14","#d79f15",1.3)+p("M24 44Q8 38 10 20q12 8 14 24M24 44q16-6 14-24-12 8-14 24","#5ca345")),
+ I("hrasek","Hrášek",p("M4 17q20 26 40 6-8 20-24 17Q8 37 4 17","#4d9a3a")+c(14,28,4,"#a4d65e")+c(21,32,4.5,"#a4d65e")+c(29,32,4.5,"#a4d65e")+c(36,28,3.5,"#a4d65e")),
+ I("fazolky","Fazolky",l("M8 12q6 22 30 22M12 8q10 18 30 17M6 21q6 18 26 21","#4f9d3c",5)+l("M11 17q6 12 18 15","#93cc72",1.500)),
+ I("spenat","Špenát",p("M24 5q14 9 10 22-3 7-10 8-7-1-10-8Q10 14 24 5","#2f7d3a")+l("M24 12v32M24 22l-6-5M24 22l6-5M24 30l-6-5M24 30l6-5","#8dc96f")),
+ I("bylinky","Čerstvé bylinky",l("M24 32V10M24 30 14 15M24 30l10-15","#4d9a3a",2.5)+c(24,9,5,"#5cb24b")+c(13,14,5,"#4d9a3a")+c(35,14,5,"#4d9a3a")+c(18,21,4,"#6fc25d")+c(30,21,4,"#6fc25d")+p("M12 29h24l-3 15H15z","#c96a3c")+r(10,27,28,5,"#dd8150",1)),
+ I("zazvor","Zázvor",p("M7 28q0-8 9-7l1-9q5-5 9 0l-1 8 8 1q3-7 9-4 4 5-2 10l-6 4 2 8q-4 5-9 1l-3-6-9 2q-8 0-8-8","#d8ad6c")+l("M13 24v8M20 17h5M31 24l3 5","#a87c3f",1.8)),
+ I("dyne","Dýně",`<ellipse cx="13" cy="29" rx="9" ry="13" fill="#e67a1c"/><ellipse cx="35" cy="29" rx="9" ry="13" fill="#e67a1c"/><ellipse cx="24" cy="29" rx="10" ry="15" fill="#f6953a"/>`+l("M24 15q0-6 4-9","#4d7a34",4))]],
+["Pečivo",[
+ I("chleba","Chleba",p("M8 22Q4 9 24 9t16 13v17H8z","#b86b2c")+p("M12 22q-3-9 12-9t12 9v13H12z","#f3cf95")+c(19,24,1.3,"#c99a5a")+c(28,20,1.3,"#c99a5a")+c(27,29,1.3,"#c99a5a")),
+ I("rohliky","Rohlíky",`<g transform="rotate(-25 24 24)">${r(4,11,40,11,"#dc9a47",6)}${r(4,26,40,11,"#c98434",6)}${l("m13 13 4 7M22 13l4 7M31 13l4 7M13 28l4 7M22 28l4 7M31 28l4 7","#fbe0ae")}</g>`),
+ I("housky","Housky",`<ellipse cx="24" cy="28" rx="19" ry="13" fill="#d08b3c"/>`+l("M10 28q6-9 13-1t14-1M14 21q8 14 20 13","#f5cf90",3.5)+[[18,20],[28,20],[24,34]].map(([x,y])=>c(x,y,1.2,"#5b3a1c")).join("")),
+ I("bageta","Bageta",`<g transform="rotate(-40 24 24)">${r(1,17,46,13,"#cc8535",7)}${l("m9 19 5 8M18 19l5 8M27 19l5 8M36 19l4 7","#fae0b0",2.5)}</g>`),
+ I("toast","Toustový chléb",p("M13 12q0-6 15-6t15 6v26H13z","#c98434")+p("M5 16q0-6 14-6t14 6v27H5z","#a8632a")+p("M8 17q0-4 11-4t11 4v23H8z","#fbe6bb")),
+ I("tortilly","Tortilly",c(24,28,17,"#dcb67a")+c(24,24,17,"#f5dcac")+[[17,18],[29,17],[24,26],[14,27],[33,28],[22,34]].map(([x,y])=>c(x,y,2,"#cf9a55")).join("")),
+ I("kolace","Koláče",c(24,25,18,"#d9964a")+c(24,25,12,"#53306b")+c(24,25,5,"#fff1cf")+l("M10 18q4-7 11-8","#f5c987")),
+ I("koblihy","Koblihy",c(24,27,17,"#d9933f")+p("M8 24Q9 9 24 9t16 15q-4 6-8 1-4 6-8 1-5 5-8-1-4 5-8-1","#e2598b")+l("M17 16l2 2M27 14l-1 3M33 20l-3 1M21 22h3","#fff")),
+ I("croissanty","Croissanty",p("M4 35Q5 12 24 11q19 1 20 24-4 2-8-3-4-8-12-8t-12 8q-4 5-8 3","#d8903b")+l("M14 16l4 10M24 11v13M34 16l-4 10M7 26l7 3M41 26l-7 3","#a9621f")),
+ I("zavin","Závin",p("M5 23q0-9 9-9h23q7 0 7 9v14H5z","#d59547")+c(14,28,9,"#f3d298")+l("M14 28q-3-3 1-5 5 0 5 5t-6 6-7-6","#a8632a",2)+l("M27 18l4 5M35 18l4 5","#fbe6bb",2.5)),
+ I("strouhanka","Strouhanka",sack("#c9833a","#8a5426",c(24,26,10,"#f7dca7")+[[19,23],[24,20],[29,24],[21,29],[27,30],[24,26]].map(([x,y])=>c(x,y,1.6,"#b8732c")).join(""))),
+ I("drozdi","Droždí",r(7,14,34,22,"#e7d5ac",2)+r(7,14,12,22,"#d9322b",2)+p("M7 14l5-5h34l-5 5z","#f5e8c9")+l("M24 21h12M24 26h12M24 31h7","#a48a56"))]],
+["Mléčné a vejce",[
+ I("mleko","Mléko",p("m14 15 5-8h12l4 8z","#c9dcec")+r(18,4,14,5,"#2d6fb8",1)+r(13,15,22,28,"#f7fbff")+r(13,24,22,11,"#2d6fb8",0)+c(24,29.5,3.5,"#fff")),
+ I("maslo","Máslo",p("m5 24 9-7h29l-6 7z","#fff0a8")+r(5,24,32,13,"#f9d34f",1)+p("m37 24 6-7v13l-6 7z","#dcae28")+l("M14 25v11","#dcae28")),
+ I("tuk","Rostlinný tuk",tub("#f7cf3d","#2f7d3a",c(24,28,6,"#fff")+p("M20 30q1-7 8-6-1 7-8 6","#4d9a3a"))),
+ I("syr","Sýr",p("M4 25 33 9q10 4 11 16z","#ffe07a")+r(4,25,40,14,"#f5b92c",1)+c(14,32,3.2,"#cf8f12")+c(26,35,2.2,"#cf8f12")+c(35,30,3.2,"#cf8f12")),
+ I("mozzarella","Mozzarella",c(17,28,12,"#fdfaf0")+c(32,30,11,"#f1ead8")+c(26,18,10,"#fff")+l("M10 26q1-5 5-6","#d8cfb8")+p("M30 13q6-7 12-3-4 7-12 3","#4d9a3a")),
+ I("hermelin","Hermelín",c(23,26,17,"#f3ead2")+c(23,23,17,"#fffaf0")+p("M23 23 40 18q2 8-3 14z","#f7d978")+l("M23 23l17-5M23 23l14 9","#d9b64e")),
+ I("taveny","Tavený sýr",c(24,25,19,"#2d6fb8")+c(24,25,15,"#ffe58a")+l("M24 10v30M11 17.500l26 15M11 32.500l26-15","#d9a72c")+c(24,25,4,"#2d6fb8")),
+ I("parmazan","Parmazán",p("M5 35 34 8q9 9 8 27z","#f3d27a")+p("M34 8q9 9 8 27h-7q1-15-6-22z","#c98f2e")+[[24,28],[17,31],[29,22],[29,31]].map(([x,y])=>c(x,y,1.4,"#d3a03e")).join("")),
+ I("tvaroh","Tvaroh",r(7,15,34,21,"#fff",2)+r(7,15,34,7,"#3f8fd0",1)+p("M7 15l5-5h34l-5 5z","#dbe9f3")+c(17,29,4,"#efe9da")+c(24,30,4,"#f7f2e6")+c(31,29,4,"#efe9da")+l("M7 36h34","#b9cad6")),
+ I("jogurt","Jogurt",p("M11 14h26l-4 28H15z","#f8f3f5")+r(8,9,32,6,"#d9436e",2)+p("m12.500 24h23l-1.500 10H14z","#f3a3ba")+c(24,29,3.500,"#c8224f")),
+ I("recky","Bílý jogurt",tub("#fff","#2d6fb8",r(12,23,24,9,"#cfe3f3",0)+l("M17 28q3-3 6 0t8 0","#2d6fb8",2.5))),
+ I("smetana","Smetana",crt("#7a4aa0",p("M24 24q5 6 0 11-6-4 0-11","#fff"))),
+ I("zakysana","Zakysaná smetana",tub("#fff","#3f8a36",r(12,23,24,9,"#d8ecca",0)+c(24,27.5,3.5,"#3f8a36"))),
+ I("slehacka","Šlehačka",r(15,16,18,28,"#d9322b",3)+p("M15 16q2-7 9-7t9 7z","#f4f6f8")+r(21,3,6,8,"#fff",2)+c(24,30,6,"#fff")+c(21,28,2.5,"#fbe3e2")),
+ I("kefir","Kefír",bot("#f8fbfd","#3f8a36","#8dc96f",l("M19 29q3-3 5 0t5 0","#fff",2.5))),
+ I("puding","Puding",p("M12 20h24l-4 17H16z","#e9a93b")+p("M12 20q0-7 12-7t12 7q-3 6-6 1-3 6-6 1-3 6-6 0-3 4-6-1","#6b3518")+`<ellipse cx="24" cy="39" rx="19" ry="4" fill="#cfdbe4"/>`),
+ I("termix","Termix",tub("#5b2e19","#d9322b",r(12,23,24,9,"#f7dca7",0)+c(24,27.5,3,"#5b2e19"))),
+ I("vejce","Vejce",`<ellipse cx="14" cy="22" rx="7.500" ry="10" fill="#f1cfa8"/><ellipse cx="34" cy="22" rx="7.500" ry="10" fill="#f1cfa8"/><ellipse cx="24" cy="21" rx="7.500" ry="10" fill="#fbe5cd"/>`+p("M3 25h42l-4 14H7z","#8f8377")+l("M17 27v9M31 27v9","#6d6258")),
+ I("rostlinne","Rostlinné mléko",crt("#4d9a3a",p("M18 33q0-9 12-9 0 10-12 9","#fff")))]],
+["Maso a ryby",[
+ I("kure","Kuřecí",p("M27 8q15-1 14 13-2 14-17 11-9-2-6-13 2-10 9-11","#d58438")+l("m18 31-8 8","#f7ead9",5)+c(8,38,3.500,"#f7ead9")+c(11,41,3.500,"#f7ead9")+l("M27 13q-5 3-5 8","#f3b873",2.500)),
+ I("kureprsa","Kuřecí prsa",p("M8 27q-1-13 13-16 17-2 19 12 1 14-14 16-15 1-18-12","#f6b9a8")+l("M14 26q5-9 14-9M18 32q6-7 15-7","#fbdcd2",3)),
+ I("veprove","Vepřové",p("M7 26Q6 11 22 10q18-1 20 12 0 11-13 12-3 6-10 5-11-1-12-13","#e97f7a")+l("M9 26q0-13 14-13 15 0 16 9","#fde3dc",4)+c(19,28,4,"#fde3dc")),
+ I("hovezi","Hovězí",p("M6 25Q7 9 25 9q17 0 17 13 0 9-9 11-4 1-7 5-3 3-9 2Q6 37 6 25","#a92a2c")+l("M9 24q2-11 16-11 13 0 14 9","#f5d8cc",3)+l("M18 27l7-3M22 33l6-5","#e08f88")),
+ I("mlete","Mleté maso",r(5,28,38,11,"#2f3b45",2)+l("M10 27q2-9 7-3t7-3 7 3 7 2M13 20q3-6 7-1t7-2 7 3M19 14q4-5 9 0","#d2473f",5)),
+ I("rizky","Řízky",p("M6 27q0-13 15-15 18-3 21 10 1 13-16 16Q8 39 6 27","#d6943e")+[[15,22],[22,18],[30,20],[35,26],[27,28],[19,30],[27,34]].map(([x,y])=>c(x,y,1.6,"#f8d592")).join("")),
+ I("ryba","Ryba",p("m32 24 13-10-3 10 3 10z","#3c7fa6")+p("M3 24q16-20 32 0-16 20-32 0","#5ba7cc")+p("M8 28q12 8 23 0-11 13-23 0","#cfe8f2")+c(11,22,2,"#12303f")+l("M18 17q4 7 0 14","#2f6d91")),
+ I("losos","Losos",p("M5 32Q7 15 26 11q14-2 17 7-2 9-13 13-12 5-25 1","#f28a5c")+l("M13 21l5 10M21 15l6 14M30 12l5 14","#fbd0b8",2.5)+l("M5 33q13 5 26 0 11-4 13-14","#8a97a3",2.5)),
+ I("krevety","Krevety",l("M33 14Q14 9 12 24t19 13","#ef7f5f",9)+l("M20 13l3 7M12 21l8 2M14 31l6-4M23 36l1-7","#fbc6b2")+p("m30 34 12-2-4 6 3 6-11-2z","#d9583d")+c(33,13,1.4,"#2b1512")+l("M36 12q6-1 8-6","#d9583d"))]],
+["Uzeniny a lahůdky",[
+ I("sunka","Šunka",p("M8 24Q7 9 25 8t17 15q-1 17-18 17T8 24","#f7c5bd")+p("M12 24q-1-11 13-12t13 11q-1 13-14 13T12 24","#e9817d")+l("M19 20q5 2 9-1M20 29q6 2 11-2","#f9d5cf")),
+ I("salam","Salám",r(14,14,31,20,"#8f2723",9)+c(16,24,11,"#c9473f")+[[12,20],[19,19],[16,25],[11,28],[20,29]].map(([x,y])=>c(x,y,1.8,"#f9d6cb")).join("")),
+ I("parky","Párky",l("M9 14q0 22 26 25","#c9573a",8)+l("M17 8q1 20 25 22","#dd6f4c",8)+l("M17 11q3 12 15 16","#f3a283",2)),
+ I("klobasy","Klobásy",l("M7 20q17 21 34 0","#8c2f1e",11)+l("M12 24q12 10 24 0","#c96a4c",2.5)+l("M5 17l-1-3M43 17l1-3","#5e1d11",2.5)),
+ I("slanina","Slanina",l("M9 14q8-6 15 0t15 0","#b8322d",8)+l("M9 14q8-6 15 0t15 0","#fbd9cd",2.5)+l("M9 26q8-6 15 0t15 0","#b8322d",8)+l("M9 26q8-6 15 0t15 0","#fbd9cd",2.5)+l("M9 38q8-6 15 0t15 0","#b8322d",8)+l("M9 38q8-6 15 0t15 0","#fbd9cd",2.5)),
+ I("pastika","Paštika",r(8,17,32,20,"#cf9a3a",4)+`<ellipse cx="24" cy="17" rx="16" ry="6" fill="#e8edf1"/><ellipse cx="24" cy="17" rx="10" ry="3" fill="#b9c5ce"/>`+r(8,25,32,7,"#8f2723",0)),
+ I("pomazanka","Pomazánka",tub("#fff6e0","#e2963f",r(12,23,24,9,"#f5c987",0)+m("chleba",24,27.500,.24))),
+ I("hummus","Hummus",p("M5 22h38q-2 18-19 18T5 22","#3f7fae")+`<ellipse cx="24" cy="22" rx="19" ry="7" fill="#e7c98c"/>`+l("M15 22q8-5 11 0t8 0","#b98d3e",2.5)+c(24,19,2,"#d9322b")),
+ I("tofu","Tofu",p("M6 20l8-7h28l-6 7z","#fffaf0")+r(6,20,30,18,"#efe4cb",1)+p("m36 20 6-7v18l-6 7z","#d6c7a3")+l("M16 20v18M26 20v18M6 29h30","#d6c7a3",1.500)),
+ I("salatlahudky","Lahůdkový salát",tub("#fdf6df","#d9322b",c(18,27,3,"#f2a7a0")+c(25,25,3,"#8dc96f")+c(30,29,3,"#f6c65b")+c(22,32,3,"#e9cf9a")))]],
+["Mražené",[
+ I("mrazzelenina","Mražená zelenina",ice(m("hrasek",20,25,.36)+m("mrkev",29,29,.36))),
+ I("mrazspenat","Mražený špenát",ice(m("spenat",24,27,.42))),
+ I("hranolky","Hranolky",l("M14 23 12 8M19 23 18 5M24 23V7M29 23l1-18M34 23l2-15","#f7cb45",4)+p("M9 20q15 7 30 0l-4 24H13z","#d9322b")),
+ I("pizza","Pizza",p("M5 14q19-12 38 0L24 45z","#f7c94f")+p("M4 15q20-13 40 0l-2 5Q24 9 6 20z","#c97f33")+c(20,22,3.5,"#c5302b")+c(30,22,3.5,"#c5302b")+c(24,32,3.5,"#c5302b")+c(25,17,1.6,"#3f8a36")),
+ I("rybiprsty","Rybí prsty",`<g transform="rotate(-18 24 24)">${r(5,8,38,9,"#e09a3c",3)}${r(5,20,38,9,"#d38a2c",3)}${r(5,32,38,9,"#e09a3c",3)}${l("M11 12h4M22 13h5M34 12h3M14 24h5M28 25h5M11 36h4M23 37h5M35 36h3","#f9d794")}</g>`),
+ I("knedliky","Knedlíky",r(4,16,30,19,"#efe2c0",9)+c(34,26,10,"#fff8e6")+l("M12 17v17M20 17v17","#cdb988")+c(32,24,1.3,"#d8c79b")+c(36,28,1.3,"#d8c79b")),
+ I("zmrzlina","Zmrzlina",p("M14 24h20L24 46z","#dda253")+l("M18 28l9 10M30 28l-9 10","#b0752c",1.500)+c(17,20,8,"#f49ab5")+c(31,20,8,"#fbeec4")+c(24,12,8,"#7a4526")),
+ I("nanuky","Nanuky",r(21,30,6,15,"#e2bd84",2)+r(13,4,22,30,"#5b2e19",11)+l("M19 12v11","#9a6446",3)),
+ I("mrazovoce","Mražené ovoce",ice(m("jahody",20,25,.38)+m("boruvky",29,30,.34))),
+ I("led","Kostky ledu",r(6,22,18,18,"#a9daf3",3)+r(25,24,17,17,"#8cc8ea",3)+r(15,6,18,17,"#c9eafa",3)+l("M10 27v5M19 11v5M29 29v5","#fff",2.5)),
+ I("listovetesto","Listové těsto",r(6,14,33,20,"#f3dfae",9)+c(38,24,9,"#e2c27c")+l("M38 24q-2-2 0-4 4 0 4 4t-5 5","#b08b45",1.8)+r(14,14,12,20,"#3f8fd0",0))]],
+["Trvanlivé potraviny",[
+ I("testoviny","Těstoviny",r(10,5,28,38,"#2a62a5",3)+r(14,18,20,18,"#fff2cf",2)+l("M17 22q4-3 7 0t7 0M17 27q4-3 7 0t7 0M17 32q4-3 7 0t7 0","#e3a42c",2.500)+r(14,9,20,5,"#f2c84b",1)),
+ I("spagety","Špagety",l("M15 6v36M19 4v40M23 5v38M27 4v40M31 5v38","#efc75a",3)+r(11,19,25,10,"#d9322b",2)+l("M16 24h15","#fff")),
+ I("ryze","Rýže",p("M11 9h26l2 32q-15 4-30 0z","#f3ead8")+p("M11 9h26l-2 6H13z","#c7b492")+p("M10 22h28l.7 11H9.500z","#c93a2f")+l("m17 26 2 3M23 25l1 4M30 26l-2 3","#fff",2.500)),
+ I("mouka","Mouka",p("M11 10h26v32H11z","#fbf6ea")+p("M11 10h26l-3-5H14z","#d8c9a8")+l("M24 37V20M24 25l-5-4M24 25l5-4M24 31l-5-4M24 31l5-4","#c98f25",2.500)),
+ I("cukr","Cukr",p("m6 26 11-5 11 5-11 5z","#fff")+p("m6 26 11 5v12L6 38z","#d5e2ec")+p("m28 26-11 5v12l11-5z","#b8cad8")+p("m22 12 10-5 11 5-11 5z","#fff")+p("m22 12 10 5v12l-10-5z","#d5e2ec")+p("m43 12-11 5v12l11-5z","#b8cad8")),
+ I("moucka","Moučkový cukr",sack("#f7a8c0","#d9436e",c(24,26,9,"#fff")+p("M17 29q7-11 14 0z","#e8eef3"))),
+ I("sul","Sůl",p("M14 14h20l3 28H11z","#eaf1f6")+p("M16 14q0-9 8-9t8 9z","#8494a1")+c(21,10,1,"#fff")+c(24,8.500,1,"#fff")+c(27,10,1,"#fff")+r(12.500,23,23,11,"#2d6fb8",0)+l("M18 28.500h12","#fff",2.5)),
+ I("olej","Olej",r(19,3,10,6,"#3f8a36")+p("M20 9h8v6q7 4 7 11v14q0 4-4 4H17q-4 0-4-4V26q0-7 7-11z","#f4bd2a")+r(13,27,22,10,"#fff6d5",0)+c(24,32,3,"#3f8a36")),
+ I("olivovy","Olivový olej",win("#5c7a2a","#2b3b14","#f4efd0",`<ellipse cx="24" cy="33.500" rx="4" ry="3" fill="#7d9a34"/>`)),
+ I("ocet","Ocet",bot("#f3e6c0","#d9322b","#fff",p("M24 24q5 6 0 9-5-3 0-9","#c98f25"))),
+ I("lusteniny","Čočka a fazole",sack("#a9643a","#6f3c1e",c(24,26,11,"#fbe9cb")+[[19,23],[26,21],[30,27],[22,29],[27,32]].map(([x,y],i)=>`<ellipse cx="${x}" cy="${y}" rx="3" ry="2.200" fill="${i%2?"#7d2c22":"#8a7a35"}"/>`).join(""))),
+ I("vlocky","Ovesné vločky",box("#e9c27a","#b5762c",p("M11 29h26q-2 11-13 11T11 29","#3f7fae")+`<ellipse cx="24" cy="29" rx="13" ry="3.500" fill="#fff4d8"/>`+l("M24 25V15M24 20l-4-3M24 20l4-3","#a8632a"))),
+ I("musli","Müsli",box("#c9572f","#8f3517",p("M11 27h26q-2 12-13 12T11 27","#fff")+`<ellipse cx="24" cy="27" rx="13" ry="4" fill="#d9a55b"/>`+c(20,26,2,"#7d1c45")+c(27,27,2,"#5b2e19")+c(24,25,1.500,"#fff4d8"))),
+ I("cerealie","Cereálie",box("#2d6fb8","#1b4c85",p("M11 28h26q-2 11-13 11T11 28","#fff")+[[17,26],[24,24],[31,26]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="none" stroke="#f5b92c" stroke-width="2.500"/>`).join(""))),
+ I("konzkukurice","Konzerva kukuřice",can("#4d9a3a",m("kukurice",24,26,.5))),
+ I("konzhrasek","Konzerva hrášek",can("#a9d173",m("hrasek",24,26,.5))),
+ I("konzfazole","Fazole v konzervě",can("#8f2723",`<ellipse cx="20" cy="24" rx="4" ry="2.700" fill="#fbe6cf"/><ellipse cx="28" cy="27" rx="4" ry="2.700" fill="#fbe6cf"/><ellipse cx="21" cy="31" rx="4" ry="2.700" fill="#fbe6cf"/>`)),
+ I("konzrajcata","Loupaná rajčata",can("#fff0d8",m("rajcata",24,25,.5))),
+ I("tunak","Tuňák",`<ellipse cx="24" cy="30" rx="19" ry="10" fill="#1f5f9c"/>`+r(5,21,38,9,"#1f5f9c",0)+`<ellipse cx="24" cy="20" rx="19" ry="9" fill="#e3eaef"/>`+m("ryba",24,20,.42)),
+ I("protlak","Rajčatový protlak",jar("#c5302b","#3f8a36",m("rajcata",24,29.500,.3))),
+ I("okurky","Kyselé okurky",jar("#8fae3c","#d9a72c",m("okurka",24,29.500,.32))),
+ I("olivy","Olivy",jar("#7d9a34","#2f3b45",c(21,29,3.500,"#5c7a2a")+c(28,30,3.500,"#5c7a2a")+c(21,29,1.200,"#d9322b")+c(28,30,1.200,"#d9322b"))),
+ I("kysanezeli","Kysané zelí",jar("#e6e2a8","#4d9a3a",m("zeli",24,29.500,.3))),
+ I("polevky","Instantní polévky",sack("#f0a62b","#c5302b",p("M14 24h20q-1 11-10 11T14 24","#fff")+l("M20 20q-2-2 0-4M27 20q-2-2 0-4","#fff"))),
+ I("bujon","Bujón",r(6,14,36,24,"#f2c230",2)+r(6,14,36,7,"#c5302b",1)+r(13,25,9,9,"#8a5426",1)+r(26,25,9,9,"#8a5426",1)),
+ I("nudle","Instantní nudle",p("M10 15h28l-4 29H14z","#d9322b")+r(8,11,32,5,"#fff",2)+l("M16 26q4-4 8 0t8 0M17 32q4-4 7 0t7 0","#fbd774",2.5)),
+ I("kuskus","Kuskus a bulgur",box("#3a8f8a","#1f5f5b",c(24,27,10,"#fff4d8")+[[20,24],[25,22],[29,26],[22,29],[27,31],[24,26]].map(([x,y])=>c(x,y,1.600,"#d9a03e")).join(""))),
+ I("orisky","Ořechy",p("M24 6q17 3 16 20-3 15-16 17Q11 41 8 26 7 9 24 6","#b5793a")+l("M24 6v37M17 14q-6 8 0 13t0 11M31 14q6 8 0 13t0 11","#7d4c1e",2.2)),
+ I("susene","Sušené ovoce",sack("#8a4a78","#5e2c50",c(24,26,10,"#fff")+c(20,24,3,"#5b2e4b")+c(27,24,3,"#e8973a")+c(24,30,3,"#b5442f")))]],
+["Na pečení a koření",[
+ I("prasek","Prášek do pečiva",r(9,8,30,34,"#f8d33c",2)+l("M9 13h30","#d9a413")+m("kolace",24,28,.48)),
+ I("vanilkovy","Vanilkový cukr",r(9,8,30,34,"#fff3c9",2)+l("M9 13h30","#d9c27a")+c(24,20,4,"#f7cb45")+l("M20 37q0-9 4-13M27 37q2-8-1-13","#5b2e19",2.5)),
+ I("kakao","Kakao",box("#6b3518","#43200e",p("M14 24h16v8q0 6-8 6t-8-6z","#fff")+l("M30 26q5 0 4 4t-4 3","#fff")+`<ellipse cx="22" cy="24" rx="8" ry="2" fill="#a8632a"/>`)),
+ I("med","Med",jar("#f0a51f","#8a5426",p("m24 23 5.500 3v6.500l-5.500 3-5.500-3V26z","#f0a51f"))),
+ I("marmelada","Marmeláda",jar("#b81f33","#d9322b",m("jahody",24,29.500,.3))),
+ I("nutella","Oříškový krém",jar("#5b2e19","#fff",m("orisky",24,29.500,.3))),
+ I("arasidove","Arašídové máslo",jar("#cf9348","#2d6fb8",c(24,27,3.200,"#b5793a")+c(24,32,3.200,"#b5793a"))),
+ I("pepr","Pepř",jar("#4a4644","#c5302b",[[20,27],[25,26],[28,31],[22,32]].map(([x,y])=>c(x,y,1.800,"#2b2523")).join(""))),
+ I("mletapaprika","Mletá paprika",jar("#c9401f","#2f3b45",m("paprika",24,29.500,.3))),
+ I("koreni","Koření",p("M8 24h32q-2 18-16 18T8 24","#8494a1")+`<ellipse cx="24" cy="24" rx="16" ry="4" fill="#5e6d79"/>`+l("M27 24 38 6","#b8c4cd",5)+p("M14 21q3-8 9 1z","#4d9a3a")),
+ I("kecup","Kečup",p("m21 9 2-7h2l2 7z","#fff")+p("M18 9h12q5 5 5 12v19q0 4-4 4H17q-4 0-4-4V21q0-7 5-12","#d32a24")+r(13,24,22,13,"#fff",0)+m("rajcata",24,30.500,.26)),
+ I("horcice","Hořčice",p("m21 9 2-7h2l2 7z","#d9322b")+p("M18 9h12q5 5 5 12v19q0 4-4 4H17q-4 0-4-4V21q0-7 5-12","#f0b81f")+r(13,24,22,13,"#fff4cf",0)+l("M18 31q3-4 6 0t6 0","#c98f0d",2.500)),
+ I("majoneza","Majonéza",jar("#fdf3c8","#2d6fb8",`<ellipse cx="24" cy="29.500" rx="4.500" ry="5.500" fill="#f1cfa8"/>`)),
+ I("tatarka","Tatarská omáčka",jar("#f2f3d5","#3f8a36",l("M19 30q3-4 5 0t5 0","#8a9a5b",2.500)+c(22,26,1,"#3f8a36")+c(27,34,1,"#3f8a36"))),
+ I("sojova","Sójová omáčka",win("#3a1d12","#d9322b","#f5e6c4",c(24,33.500,3.500,"#d9322b"))),
+ I("omacka","Omáčka na těstoviny",jar("#d9502f","#8f2723",m("rajcata",21,29,.24)+p("M25 32q0-7 7-7 0 8-7 7","#4d9a3a"))),
+ I("dresink","Dresink",bot("#f3ecc2","#4d9a3a","#4d9a3a",m("salat",24,28.500,.26)))]],
+["Sladké a slané",[
+ I("cokolada","Čokoláda",r(11,4,26,28,"#5b2e19")+l("M24 5v26M12 13h24M12 22h24","#8b5132")+p("m9 25 5 3 5-3 5 3 5-3 5 3 5-3v18H9z","#c42d4f")),
+ I("susenky","Sušenky",c(24,25,17,"#d29a50")+[[17,19],[27,17],[32,26],[22,28],[16,31],[28,35]].map(([x,y])=>c(x,y,2.500,"#5b2e19")).join("")),
+ I("oplatky","Oplatky",`<g transform="rotate(-25 24 24)">${r(4,14,40,6,"#e0a95c",1)}${r(4,20,40,4,"#6b3518",0)}${r(4,24,40,5,"#e0a95c",0)}${r(4,29,40,3,"#6b3518",0)}${r(4,32,40,5,"#c98a3a",1)}${l("M12 14v5M20 14v5M28 14v5M36 14v5","#b5762c",1.500)}</g>`),
+ I("bonbony","Bonbony",p("M14 24 3 15v18zM34 24l11-9v18z","#f08fb0")+c(24,24,12,"#d9436e")+l("M18 16q6 8 0 16M27 13q6 11 0 22","#fff",2.500)),
+ I("gumove","Gumoví medvídci",c(17,10,4,"#d9322b")+c(31,10,4,"#d9322b")+c(24,15,9,"#e8453d")+`<ellipse cx="24" cy="32" rx="11" ry="12" fill="#e8453d"/>`+l("M13 27l-3 4M35 27l3 4","#d9322b",6)+c(17,42,4,"#d9322b")+c(31,42,4,"#d9322b")+c(21,14,1.200,"#5e0f0b")+c(27,14,1.200,"#5e0f0b")+c(24,31,5,"#f5817a")),
+ I("tycinky","Tyčinky",p("M4 17l4 3-4 4 4 4-4 3h40l-4-3 4-4-4-4 4-3z","#c5302b")+r(12,17,24,14,"#e8453d",0)+l("M16 24h16","#ffd23f",4)),
+ I("zvykacky","Žvýkačky",`<g transform="rotate(-20 24 24)">${r(4,16,40,16,"#3aa38f",3)}${r(4,16,10,16,"#fff",3)}${l("M20 24h17","#fff",3)}</g>`),
+ I("brambucky","Brambůrky",sack("#f2b71f","#c5302b",`<ellipse cx="21" cy="25" rx="7" ry="5" fill="#fbe08a" transform="rotate(-20 21 25)"/><ellipse cx="28" cy="31" rx="7" ry="5" fill="#fff0b8" transform="rotate(15 28 31)"/>`)),
+ I("slanetycinky","Slané tyčinky",l("M13 26 8 6M19 24 17 4M25 24V4M31 24l3-20M35 26l6-19","#b5702c",3)+p("M9 22h30l-3 22H12z","#2d6fb8")+l("M15 32h18","#fff",3)),
+ I("krekry","Krekry",r(8,8,32,32,"#e3ac58",4)+[[16,16],[24,16],[32,16],[16,24],[24,24],[32,24],[16,32],[24,32],[32,32]].map(([x,y])=>c(x,y,1.600,"#a8692a")).join("")),
+ I("arasidy","Arašídy",p("M15 8q9-3 11 6 1 4 5 7 8 5 5 14-5 9-14 5-6-3-7-11-1-4-4-7-6-10 4-14","#d3a35a")+l("M15 14q2 8 8 13t6 10M22 12l-8 8M31 27l-9 7","#a4742f",1.500)),
+ I("popcorn","Popcorn",[[14,16],[24,12],[34,16],[19,19],[29,19]].map(([x,y],i)=>c(x,y,6.500,i%2?"#fff1b8":"#fff8dc")).join("")+p("M9 20h30l-4 24H13z","#fff")+p("M9 20h6l2 24h-4zM21 20h6l-1 24h-4zM33 20h6l-4 24h-4z","#d9322b"))]],
+["Pití",[
+ I("voda","Voda",r(19,3,10,5,"#1f66b5")+p("M20 8h8q1 5 5 8v25q0 3-3 3H18q-3 0-3-3V16q4-3 5-8","#a9daf3")+r(15,22,18,10,"#1f66b5",0)+l("M18 27q3-3 6 0t6 0","#fff")),
+ I("perliva","Perlivá voda",bot("#8fd0c4","#2f7d3a","#2f7d3a",c(20,30,2,"#fff")+c(25,26,2,"#fff")+c(29,31,2,"#fff"))),
+ I("dzus","Džus",l("m27 12 3-9h6","#d9322b",2.500)+r(12,11,24,33,"#f58d1f",3)+c(24,28,8,"#ffd27a")+c(24,28,6,"#f9a83a")+l("M24 22v12M18 28h12","#ffe6b3",1.500)),
+ I("limonada","Limonáda",bot("#f7c13a","#3f8a36","#fff",m("citrony",24,28.500,.28))),
+ I("kola","Kola",bot("#3a1711","#d9322b","#d9322b",l("M18 30q3-4 6-1t6-2","#fff",2.500))),
+ I("ledovycaj","Ledový čaj",bot("#c9803a","#f7c13a","#fff3cf",m("citrony",24,28.500,.28))),
+ I("sirup","Sirup",win("#c22c55","#fff","#fff",m("maliny",24,33.500,.22))),
+ I("energy","Energetický nápoj",dc("#22304a",p("m27 14-9 13h6l-3 11 10-14h-6z","#ffd23f"))),
+ I("kava","Káva",p("M34 21h4q6 0 6 6t-10 7z","#b34a2c")+p("M34 25h3q3 0 3 2.500t-6 3.500z","#fdeee6")+p("M8 18h28v14q0 9-9 9H17q-9 0-9-9z","#d9603b")+`<ellipse cx="22" cy="18" rx="14" ry="4" fill="#4a2413"/>`+l("M17 11q-3-3 0-6M26 11q-3-3 0-6","#a58f86",2.500)),
+ I("zrnkova","Zrnková káva",sack("#5b2e19","#d9a03e",`<ellipse cx="24" cy="26" rx="8" ry="10" fill="#c98f5a" transform="rotate(25 24 26)"/>`+l("M27 18q-6 7-1 9t-5 8","#5b2e19",2.500))),
+ I("kapsle","Kávové kapsle",p("M7 24h16l-2 15H9z","#d9a03e")+r(5,21,20,4,"#f3d18a",1)+p("M27 24h16l-2 15H29z","#7a4aa0")+r(25,21,20,4,"#b28ccd",1)+p("M16 8h16l-2 12H18z","#c5302b")+r(14,5,20,4,"#ee8a80",1)),
+ I("caj","Čaj",l("M24 17Q24 5 36 8","#9a8574")+r(33,4,11,10,"#3f8a36",1)+p("m17 16h14l5 7v20H12V23z","#f6ead0")+p("M12 30h24v13H12z","#9b5a2a"))]],
+["Alkohol",[
+ I("pivo","Pivo",r(9,14,23,30,"#f2ac22",3)+l("M32 21h6q3 0 3 3v9q0 3-3 3h-6","#d9e4ec",4)+c(13,13,5,"#fff8e6")+c(21,11,6,"#fff8e6")+c(28,13,5,"#fff8e6")+r(9,13,23,5,"#fff8e6",0)+l("M16 24v13M24 24v13","#fbd57c",3)),
+ I("nealko","Nealko pivo",dc("#3f8fd0",r(14,18,20,16,"#fff",0)+`<text x="24" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#1f5f9c">0,0</text>`)),
+ I("cervenevino","Červené víno",win("#33402a","#8f1d33","#f5ead2",m("hrozny",24,33.500,.22))),
+ I("bilevino","Bílé víno",win("#c3cf72","#d9b64e","#fff",p("M20 30h8q0 5-4 5t-4-5","#e6d36a")+l("M24 35v2","#a8923a"))),
+ I("sekt","Sekt",p("M20 3h8l2 14H18z","#e0b43c")+p("M19 16h10q5 4 5 11v14q0 4-4 4H18q-4 0-4-4V27q0-7 5-11","#2f5a3a")+r(14,28,20,10,"#f7e7b5",0)+c(24,33,3,"#e0b43c")),
+ I("tvrdy","Tvrdý alkohol",r(20,3,8,8,"#2f3b45",1)+p("M20 11h8v4h6q2 0 2 3v23q0 3-3 3H15q-3 0-3-3V18q0-3 2-3h6z","#c9772a")+r(12,24,24,12,"#f7e6c2",0)+l("M17 30h14","#8a4b20",2.500))]],
+["Drogerie",[
+ I("papir","Toaletní papír",p("M12 12h24v24q0 6-12 6t-12-6z","#eef1f4")+`<ellipse cx="24" cy="12" rx="12" ry="6" fill="#fff"/><ellipse cx="24" cy="12" rx="4.500" ry="2.300" fill="#b08a63"/>`+p("M36 12h6v28l-3-2-3 2z","#d3dae1")+l("M36 26h6","#a9b5c0",1.500)),
+ I("kapesniky","Kapesníky",p("M16 22q2-14 8-12 7-4 8 12z","#fff")+r(6,20,36,22,"#4aa3c7",3)+`<ellipse cx="24" cy="22" rx="11" ry="2.500" fill="#2b7797"/>`+l("M13 33q5-5 11 0t11 0","#bfe4f1",2.500)),
+ I("mydlo","Mýdlo",l("M24 14V7h9","#5c6b78",3.500)+r(18,12,12,6,"#5c6b78",1)+r(12,17,24,27,"#57bfae",6)+r(16,25,16,11,"#fff",2)+c(24,30.500,3,"#57bfae")),
+ I("sprchovy","Sprchový gel",p("M15 12h18q3 0 3 3l-2 25q0 4-4 4H18q-4 0-4-4l-2-25q0-3 3-3","#7fb8e6")+r(18,4,12,8,"#2d6fb8",2)+c(21,27,4,"#fff")+c(28,31,3,"#fff")+c(27,22,2,"#fff")),
+ I("sampon","Šampon",bot("#a56bbf","#5e2f78","#f3e3fa",l("M19 32q0-6 5-6t5 6","#5e2f78",2.500))),
+ I("kondicioner","Kondicionér",bot("#f1c5a2","#b5762c","#fff",l("M20 32q-2-4 0-7M24 32q-2-4 0-7M28 32q-2-4 0-7","#b5762c"))),
+ I("pasta","Zubní pasta",`<g transform="rotate(-30 24 24)">${p("M4 15h4l26 4v10L8 33H4z","#f4f8fb")}${p("m14 16 14 2v12l-14 2z","#d9322b")}${r(34,20,7,8,"#2d6fb8",1)}</g>`),
+ I("kartacek","Zubní kartáček",`<g transform="rotate(-40 24 24)">${r(1,23,46,5,"#3aa38f",2.500)}${r(32,14,13,9,"#fff",1)}${l("M36 15v7M41 15v7","#2d6fb8",2.500)}</g>`),
+ I("deodorant","Deodorant",r(15,17,18,27,"#3b4a6b",3)+p("M17 17q0-7 7-7t7 7z","#cdd7e0")+r(20,5,8,6,"#3b4a6b",2)+r(15,25,18,9,"#f08fb0",0)),
+ I("krem","Krém",`<ellipse cx="24" cy="32" rx="18" ry="9" fill="#1f4f9c"/>`+r(6,23,36,9,"#1f4f9c",0)+`<ellipse cx="24" cy="22" rx="18" ry="9" fill="#2d6fb8"/><ellipse cx="24" cy="21" rx="13" ry="6" fill="#fff"/>`+l("M17 22q4-5 8-1t6-1","#d5e2ec",2.500)),
+ I("holeni","Holicí potřeby",`<g transform="rotate(35 24 24)">${r(21,14,6,31,"#2d6fb8",3)}${r(11,5,26,10,"#cdd7e0",2)}${l("M14 8h20M14 12h20","#6d7c88",1.500)}</g>`),
+ I("vlozky","Dámské vložky",r(17,4,14,40,"#fff",7)+p("M17 17q-9 7 0 14zM31 17q9 7 0 14z","#f6bfd2")+r(20.500,9,7,30,"#f9d5e1",3.500)),
+ I("tampony","Tampony",box("#e8739a","#b83e68",r(14,18,8,16,"#fff",4)+r(26,18,8,16,"#fff",4)+l("M18 34v4M30 34v4","#fff",1.500))),
+ I("vatove","Vatové tyčinky",l("M12 38 34 10M19 41l17-28M10 31 28 9","#7fb8e6",2.500)+[[12,38],[34,10],[19,41],[36,13],[10,31],[28,9]].map(([x,y])=>c(x,y,3.500,"#fff")).join("")),
+ I("naplasti","Náplasti",`<g transform="rotate(-35 24 24)">${r(2,16,44,16,"#e9b183",8)}${r(16,16,16,16,"#f9dcc0",1)}${c(21,21,1.300,"#c58a5a")+c(27,21,1.300,"#c58a5a")+c(21,27,1.300,"#c58a5a")+c(27,27,1.300,"#c58a5a")}</g>`)]],
+["Domácnost",[
+ I("praci","Prací prášek",r(9,10,30,33,"#2f7fd0",3)+r(9,6,30,8,"#1c5795",2)+c(24,28,10,"#fff")+l("M18 28q3-4 6 0t6 0","#2f7fd0",3)),
+ I("gelprani","Gel na praní",p("M12 14h17q9 3 9 12v14q0 4-4 4H14q-4 0-4-4V16z","#3aa38f")+r(13,5,13,9,"#f08a3c",2)+r(29,21,5,12,"#fdf7f2",2.500)+c(20,29,6,"#fff")),
+ I("avivaz","Aviváž",bot("#f4a9c4","#d9436e","#fff",[[24,25.500],[21,28.500],[27,28.500],[24,31.500]].map(([x,y])=>c(x,y,2.300,"#f08fb0")).join("")+c(24,28.500,1.600,"#ffd23f"))),
+ I("jar","Prostředek na nádobí",bot("#6cc24a","#f6d02f","#fff",c(24,28.500,5,"#d5e2ec")+c(24,28.500,2.500,"#9fb4c4"))),
+ I("tablety","Tablety do myčky",r(6,16,36,20,"#eaf1f6",4)+r(6,16,36,9,"#2d6fb8",4)+c(24,26,6,"#d9322b")),
+ I("cistic","Čisticí sprej",r(20,10,8,8,"#d9322b",1)+p("M12 4h18v7H16z","#d9322b")+l("M17 12l-3 5","#8f1d18",2.500)+p("M19 17h10q6 5 6 12v12q0 3-3 3H16q-3 0-3-3V29q0-7 6-12","#7fd0e6")+r(13,28,22,10,"#fff",0)+l("M24 29.500v7M20.500 33h7","#2b9bb8",2.500)),
+ I("wccistic","WC čistič",p("m20 11-6-7 5-2 9 9z","#d9322b")+p("M17 11h14l4 12v18q0 3-3 3H16q-3 0-3-3V23z","#2f7fd0")+r(13,26,22,12,"#fff",0)+`<text x="24" y="35.500" text-anchor="middle" font-size="10" font-weight="700" fill="#1b4c85">WC</text>`),
+ I("houbicky","Houbičky",r(6,20,36,18,"#f8cf33",4)+r(6,14,36,9,"#3f8a36",3)+[[14,29],[21,33],[28,28],[35,32]].map(([x,y])=>c(x,y,1.800,"#d39c12")).join("")),
+ I("uterky","Papírové utěrky",r(13,8,22,34,"#fff",2)+`<ellipse cx="24" cy="8" rx="11" ry="4.500" fill="#eef1f4"/><ellipse cx="24" cy="8" rx="4" ry="1.700" fill="#b08a63"/><ellipse cx="24" cy="42" rx="11" ry="3" fill="#d3dae1"/>`+l("M17 19q3-3 7 0t7 0M17 30q3-3 7 0t7 0","#7fb8e6",2)),
+ I("pytle","Pytle na odpad",p("M20 13q-15 8-13 24 1 7 17 7t17-7q2-16-13-24z","#40474f")+p("m17 5 7 5 7-5-3 9h-8z","#5b646e")+l("M19 14h10","#e23b32",3)+l("M15 25q-3 5-2 11","#7d8894",2.500)),
+ I("alobal","Alobal",r(5,19,38,18,"#8fa1af",3)+p("M9 19V9h28l3 10z","#dfe7ed")+l("M14 13l5 5M24 11l5 7","#fff")+r(5,25,38,7,"#d9322b",0)),
+ I("pecicipapir","Pečicí papír",p("M12 8h30v26H12z","#e6cfa4")+r(6,6,9,31,"#c9a468",4)+c(10.500,8,2.500,"#8a6a38")+p("M12 34h30l-4 7H8z","#f3e4c4")),
+ I("sacky","Sáčky na potraviny",p("M12 12h24v31H12z","#cfe8f5")+r(10,8,28,6,"#2d6fb8",2)+m("jablka",24,30,.42)),
+ I("baterie","Baterie",r(10,12,12,31,"#2b2f36",2)+r(10,12,12,9,"#d9932b",2)+r(13.500,8,5,5,"#b9c5ce",1)+r(26,12,12,31,"#2b2f36",2)+r(26,12,12,9,"#d9932b",2)+r(29.500,8,5,5,"#b9c5ce",1)),
+ I("zarovky","Žárovky",p("M24 4q14 1 14 14 0 7-6 12-1 1-1 4H17q0-3-1-4-6-5-6-12Q10 5 24 4","#ffdf5e")+l("M20 33v-9l4 3 4-3v9","#d99a17")+r(17,34,14,9,"#8494a1",2)+l("M18 38.500h12","#5e6d79")),
+ I("svicky","Svíčky",p("M24 3q7 8 0 13-7-5 0-13","#f8a72b")+l("M24 14v5","#3a2a22")+r(16,18,16,26,"#c5302b",2)+p("M16 20q0-3 3-3h10q3 0 3 3v5q-2 4-4 0-3 6-6 0-3 3-6 0z","#e2665c"))]],
+["Děti",[
+ I("pleny","Pleny",p("M5 13h38v9q-11 2-13 17H18Q16 24 5 22z","#fff")+p("M5 13h8v8l-8 1zM43 13h-8v8l8 1z","#7fc4e6")+l("M19 17h10","#7fc4e6",3)),
+ I("vlhcene","Vlhčené ubrousky",r(5,18,38,22,"#8fd0e6",4)+r(13,14,22,9,"#fff",3)+p("M18 16q1-9 6-8 6-3 7 8z","#fff")+c(24,31,4.500,"#fff")),
+ I("presnidavka","Přesnídávka",jar("#f3b04a","#4d9a3a",m("jablka",24,29.500,.3))),
+ I("kojenecke","Kojenecké mléko",p("M19 10q1-7 5-7t5 7z","#e9b183")+r(16,10,16,6,"#4aa3c7",2)+r(14,16,20,28,"#f7fbff",5)+r(14,28,20,16,"#fff1cf",5)+l("M28 22h4M28 28h4M28 34h4","#4aa3c7")),
+ I("kase","Dětská kaše",p("M6 25h36q-2 16-18 16T6 25","#f08a3c")+`<ellipse cx="24" cy="25" rx="18" ry="5" fill="#fdeebf"/>`+l("M30 23 41 7","#8fd0e6",4))]],
+["Zvířata",[
+ I("krmivo","Krmivo pro zvíře",r(7,13,34,27,"#c98a2e",4)+`<ellipse cx="24" cy="13" rx="17" ry="5" fill="#d9dfe4"/>`+c(24,32,5,"#fff")+c(17,27,2.500,"#fff")+c(22,23.500,2.500,"#fff")+c(27,23.500,2.500,"#fff")+c(31.500,27,2.500,"#fff")),
+ I("kapsicky","Kapsičky pro kočky",sack("#8a5ab0","#5e2f78",p("M15 20l5 4h8l5-4v11q-2 6-9 6t-9-6z","#f7c78a")+c(20.500,29,1.300,"#2b1512")+c(27.500,29,1.300,"#2b1512")+c(24,32,1.300,"#d9436e"))),
+ I("granule","Granule pro psy",sack("#c5302b","#7d1c18",l("M18 28h12","#fff",5)+c(17,25,3,"#fff")+c(17,31,3,"#fff")+c(31,25,3,"#fff")+c(31,31,3,"#fff"))),
+ I("pamlsky","Pamlsky",l("M14 34 34 14","#e2b878",8)+c(10,32,5,"#e2b878")+c(16,38,5,"#e2b878")+c(32,10,5,"#e2b878")+c(38,16,5,"#e2b878")),
+ I("stelivo","Stelivo",p("M5 27h38l-4 15H9z","#3f8fd0")+p("M8 27q6-10 16-8t16 8z","#d8cbb2")+c(18,23,1.500,"#a8977a")+c(26,22,1.500,"#a8977a")+c(32,25,1.500,"#a8977a")+r(3,25,42,4,"#1f5f9c",2))]]];
+const esc=s=>String(s).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
+const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const svg=x=>`<svg viewBox="0 0 48 48" aria-hidden="true">${x}</svg>`;
+const KNOWN=new Map(CAT.flatMap(([,a])=>a.map(x=>[x[0],x])));
+const bag=n=>p("M9 16h30l3 28H6z","#e2963f")+l("M17 20v-6q0-8 7-8t7 8v6","#8a4b20",3)+`<text x="24" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">${esc([...String(n)][0]?.toUpperCase()||"?")}</text>`;
+const BYNAME=new Map([...KNOWN.values()].map(x=>[norm(x[1]),x[0]]));
+const kid=(id,n)=>KNOWN.has(id)?id:BYNAME.get(norm(n));
+const pic=(id,n)=>svg(KNOWN.get(kid(id,n))?.[2]??bag(n));
+let items=new Map(), col=null, ready=false, last=null, undo=null, timer;
+const busy=new Map(), chain=new Map();
+// Řazení seznamu; vlastní věci bez oddělení jdou na konec, koupené jsou vždy dole
+let order="at", shop=false;
+try{const s=localStorage.getItem("razeni");if(s==="dept"||s==="abc")order=s}catch{}
+const PLACE=new Map(CAT.flatMap(([h,a],g)=>a.map((x,k)=>[x[0],{h,o:g*1000+k}])));
+const place=(id,n)=>PLACE.get(kid(id,n))||{h:"Ostatní",o:1e6};
+const clean=d=>({name:String(d?.name??"").slice(0,60),n:Math.min(99,Math.max(1,d?.n|0)),done:!!d?.done,at:+d?.at||0});
+
+$("jump").innerHTML=`<button id="jall" data-i="-1" aria-pressed="false">${svg(l("M21 33a11 11 0 1 1 0-22 11 11 0 0 1 0 22M29 30l10 10","currentColor",4))}<span>Vše</span></button>`+CAT.map(([h,g],i)=>`<button id="j${i}" data-i="${i}" aria-pressed="false">${svg(g[0][2])}<span>${h}</span></button>`).join("");
+const cname=i=>i<0?"vse":CAT[i][0], cidx=s=>s==="vse"?-1:CAT.findIndex(x=>x[0]===s);
+let cur=0;
+try{const s=localStorage.getItem("oddeleni");cur=s==="vse"?-1:Math.max(0,cidx(s))}catch{}
+function menu(o){$("menu").classList.toggle("open",o);$("all").setAttribute("aria-expanded",o)}
+// Ukáže jedno oddělení; při hledání se prochází všechna
+function show(i){
+  cur=i;menu(false);
+  document.querySelectorAll("#jump button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.i===i));
+  const j=$("jump"),b=i<0?$("jall"):$("j"+i);j.scrollLeft+=b.getBoundingClientRect().left-j.getBoundingClientRect().left-(j.clientWidth-b.offsetWidth)/2;
+  $("next").textContent=`Další: ${CAT[(i+1)%CAT.length][0]}`;
+  find();
+}
+function go(i){show(i);if($("top").getBoundingClientRect().top<=0)$("pick").scrollIntoView();try{localStorage.setItem("oddeleni",cname(i))}catch{}keep()}
+$("jump").onclick=e=>{const b=e.target.closest("button");if(b)go(+b.dataset.i)};
+$("next").onclick=()=>go((cur+1)%CAT.length);
+$("all").onclick=()=>menu(!$("menu").classList.contains("open"));
+addEventListener("keydown",e=>{if(e.key==="Escape")menu(false)});
+$("cat").innerHTML=CAT.map(([h,a],i)=>`<div class="g" id="g${i}"><h3>${h}</h3><div class="grid">${a.map(([id,n])=>`<button class="t" id="t-${id}" data-id="${id}" aria-pressed="false">${pic(id,n)}<span>${n}</span><b hidden></b></button>`).join("")}</div></div>`).join("");
+
+function draw(){
+  const by=new Map([...items].map(([id,i])=>[kid(id,i.name),i]));
+  document.querySelectorAll(".t").forEach(t=>{const i=by.get(t.dataset.id),b=t.querySelector("b");t.setAttribute("aria-pressed",!!i);b.hidden=!i;b.textContent=i?i.done?"✓":i.n:""});
+  if(!ready)return;
+  const sort=shop?"dept":order;
+  const a=[...items].sort(([x,i],[y,j])=>i.done-j.done||(sort==="abc"?i.name.localeCompare(j.name,"cs"):sort==="dept"?place(x,i.name).o-place(y,j.name).o:0)||i.at-j.at||(x<y?-1:1)), left=a.filter(([,i])=>!i.done).length;
+  let prev="";
+  const head=(id,i)=>{if(sort!=="dept")return "";const h=i.done?"Koupené":place(id,i.name).h;if(h===prev)return "";prev=h;return `<li class="h"><h3>${h}</h3></li>`};
+  const f=document.activeElement?.closest?.("#ul")&&document.activeElement.id;
+  $("ul").innerHTML=a.map(([id,i])=>{const e=esc(id),n=esc(i.name);return head(id,i)+`<li class="${i.done?"done":""}"><button class="ck" id="k-${e}" data-id="${e}" data-a="ck" aria-pressed="${i.done}"><i>${svg(l("M8 25l11 11 21-24","#fff",7))}</i>${pic(id,i.name)}<span>${n}</span></button><button class="q" id="m-${e}" data-id="${e}" data-a="-" aria-label="${i.n>1?"Ubrat":"Odebrat"}: ${n}">${i.n>1?"−":"×"}</button><span class="n${i.n>1?"":" one"}">${i.n}</span><button class="q" id="p-${e}" data-id="${e}" data-a="+" aria-label="Přidat kus: ${n}">+</button></li>`}).join("");
+  if(f)$(f)?.focus({preventScroll:true});
+  $("empty").hidden=a.length>0;
+  $("sum").hidden=$("sort").hidden=!a.length;
+  document.querySelectorAll("#sort button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===sort));
+  $("sum").textContent=left?`Zbývá ${left} z ${a.length}`:shop?"Máš všechno!":"Všechno je koupené";
+  $("clear").hidden=left===a.length;
+  $("bar").hidden=!shop||!a.length;$("bar").firstChild.style.width=(a.length?100*(a.length-left)/a.length:0)+"%";
+  $("tools").hidden=false;$("enter").hidden=!left;
+  if(shop&&!a.length)shopping(false);
+  drawSets();
+  $("tlist").textContent=left?`Seznam (${left})`:"Seznam";
+}
+function toast(t,u){$("tt").textContent=t;undo=u||null;$("undo").hidden=!u;$("toast").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,6000)}
+function apply(){
+  if(!last)return;
+  const m=new Map(last);
+  for(const id of busy.keys()){if(items.has(id))m.set(id,items.get(id));else m.delete(id)}
+  items=m;draw();
+}
+// null = smazat položku
+function put(id,v){
+  if(!ready)return;
+  if(v)items.set(id,v);else items.delete(id);
+  draw();
+  if(!col){try{localStorage.setItem("nakup",JSON.stringify([...items]))}catch{}return}
+  busy.set(id,(busy.get(id)||0)+1);
+  const run=async()=>{
+    let bad=false;
+    try{await(v?col.doc(id).set(v):col.doc(id).delete());if(last){if(v)last.set(id,v);else last.delete(id)}}catch{bad=true}
+    const n=busy.get(id)-1;if(n)busy.set(id,n);else busy.delete(id);
+    if(bad)toast("Změnu se nepodařilo uložit. Zkontroluj připojení nebo právo upravovat.");
+    if(!n)apply();
+  };
+  chain.set(id,(chain.get(id)||Promise.resolve()).then(run));
+}
+const add=(id,name)=>put(id,{name,n:1,done:false,at:Date.now()});
+function remove(ids,t){const old=ids.map(id=>[id,items.get(id)]);ids.forEach(id=>put(id,null));toast(t,()=>old.forEach(([id,v])=>put(id,v)))}
+
+$("cat").onclick=e=>{const t=e.target.closest(".t");if(!t||!ready)return;const k=t.dataset.id,id=items.has(k)?k:[...items].find(([x,v])=>kid(x,v.name)===k)?.[0]??k,i=items.get(id);
+  if(!i)add(id,KNOWN.get(id)[1]);else if(i.done)put(id,{...i,done:false,n:1,at:Date.now()});else remove([id],`Odebráno: ${i.name}`)};
+$("ul").onclick=e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.id,i=items.get(id);if(!i)return;
+  if(b.dataset.a==="ck")put(id,{...i,done:!i.done});
+  else if(b.dataset.a==="+")put(id,{...i,n:Math.min(99,i.n+1)});
+  else if(i.n>1)put(id,{...i,n:i.n-1});else remove([id],`Odebráno: ${i.name}`)};
+$("sort").onclick=e=>{const b=e.target.closest("button");if(!b)return;order=b.dataset.s;try{localStorage.setItem("razeni",order)}catch{}draw()};
+// Režim v obchodě: jen seznam po odděleních, velké písmo a odškrtávání
+let lock=null;
+async function awake(){try{if(shop&&!document.hidden)lock=await navigator.wakeLock?.request("screen");else if(!shop){await lock?.release();lock=null}}catch{}}
+function shopping(on){
+  shop=on;document.body.classList.toggle("shop",on);
+  try{if(on)sessionStorage.setItem("obchod","1");else sessionStorage.removeItem("obchod")}catch{}
+  tab("list");scrollTo(0,0);awake();keep();
+}
+$("enter").onclick=()=>{shopping(true);draw();$("leave").focus({preventScroll:true})};
+$("leave").onclick=()=>{shopping(false);draw();$("enter").focus({preventScroll:true})};
+document.addEventListener("visibilitychange",awake);
+
+// Uložené nákupy: {name, at, items:[{id,name,n}]}
+let sets=new Map(), scol=null, slast=null, sopen=false;
+const cleanSet=d=>({name:String(d?.name??"").slice(0,40),at:+d?.at||0,items:(Array.isArray(d?.items)?d.items:[]).slice(0,400).map(x=>({id:String(x?.id??""),name:String(x?.name??"").slice(0,60),n:Math.min(99,Math.max(1,x?.n|0))})).filter(x=>x.id&&x.name)});
+const pieces=n=>n===1?"1 věc":n<5?`${n} věci`:`${n} věcí`;
+function drawSets(){
+  $("sets").hidden=!sopen;$("stog").setAttribute("aria-expanded",sopen);
+  $("stog").textContent=sets.size?`Uložené nákupy (${sets.size})`:"Uložené nákupy";
+  $("snone").hidden=sets.size>0;$("sform").hidden=!items.size;
+  const f=document.activeElement?.closest?.("#sul")&&document.activeElement.id;
+  $("sul").innerHTML=[...sets].sort(([,a],[,b])=>a.name.localeCompare(b.name,"cs")).map(([id,v])=>{const e=esc(id),n=esc(v.name);return `<li><div><strong>${n}</strong><small>${pieces(v.items.length)}</small><div class="pics">${v.items.slice(0,5).map(x=>pic(x.id,x.name)).join("")}</div></div><button class="use" id="u-${e}" data-id="${e}" data-a="use" aria-label="Přidat do seznamu: ${n}">Přidat</button><button class="q" id="r-${e}" data-id="${e}" data-a="del" aria-label="Smazat uložený nákup: ${n}">×</button></li>`}).join("");
+  if(f)$(f)?.focus({preventScroll:true});
+}
+let schain=Promise.resolve();
+function putSet(id,v){
+  if(!ready)return;
+  if(v)sets.set(id,v);else sets.delete(id);
+  drawSets();
+  if(!col){try{localStorage.setItem("nakupy",JSON.stringify([...sets]))}catch{}return}
+  schain=schain.then(async()=>{
+    try{await(v?scol.doc(id).set(v):scol.doc(id).delete());if(slast){if(v)slast.set(id,v);else slast.delete(id)}}
+    catch{if(slast)sets=new Map(slast);drawSets();toast("Uložený nákup se nepodařilo změnit. Zkontroluj připojení nebo právo upravovat.")}
+  });
+}
+$("stog").onclick=()=>{sopen=!sopen;drawSets();keep()};
+$("sname").oninput=()=>keep();
+$("sform").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("sname").value.trim();if(!ready||!items.size)return;
+  if(!name){$("sname").focus();return toast("Napiš název nákupu, třeba Týdenní nákup")}
+  const same=[...sets].find(([,v])=>norm(v.name)===norm(name)),id=same?.[0]??"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),old=same?.[1];
+  putSet(id,{name,at:Date.now(),items:[...items].sort(([,a],[,b])=>a.at-b.at).map(([id,i])=>({id,name:i.name,n:i.n}))});
+  $("sname").value="";keep();
+  toast(`${old?"Přepsáno":"Uloženo"}: ${name}`,()=>putSet(id,old||null));
+};
+function useSet(v){
+  const was=[];let k=0;
+  for(const x of v.items){
+    const key=[...items].find(([id,i])=>id===x.id||norm(i.name)===norm(x.name))?.[0]??x.id,i=items.get(key);
+    if(i&&!i.done&&i.n>=x.n)continue;
+    was.push([key,i||null]);
+    put(key,i&&!i.done?{...i,n:x.n}:{name:x.name,n:x.n,done:false,at:Date.now()+k++});
+  }
+  if(was.length)toast(`Přidáno ze seznamu ${v.name}: ${pieces(was.length)}`,()=>was.forEach(([id,i])=>put(id,i)));
+  else toast("Všechno už v seznamu máš");
+}
+$("sul").onclick=e=>{const b=e.target.closest("button"),v=b&&sets.get(b.dataset.id);if(!v)return;
+  if(b.dataset.a==="use")useSet(v);else{putSet(b.dataset.id,null);toast(`Smazáno: ${v.name}`,()=>putSet(b.dataset.id,v))}};
+
+$("clear").onclick=()=>remove([...items].filter(([,i])=>i.done).map(([id])=>id),"Koupené věci odebrány");
+$("undo").onclick=()=>{$("toast").hidden=true;undo?.();undo=null};
+
+function find(){
+  const v=$("q").value.trim(),k=norm(v);let same=false;
+  document.querySelectorAll(".g").forEach(g=>{let any=false;g.querySelectorAll(".t").forEach(t=>{const n=norm(KNOWN.get(t.dataset.id)[1]);t.hidden=!n.includes(k);any||=!t.hidden;same||=n===k});g.hidden=k?!any:cur>=0&&g.id!=="g"+cur});
+  $("menu").hidden=!!k;$("next").hidden=!!k||cur<0;$("own").hidden=!k||same;$("own").textContent=`+ Přidat „${v}“`;
+  if(k&&$("top").getBoundingClientRect().top<=0)$("pick").scrollIntoView();
+}
+function own(){
+  const v=$("q").value.trim(),k=norm(v);if(!k||!ready)return;
+  const known=[...KNOWN.values()].find(x=>norm(x[1])===k), have=[...items].find(([,i])=>norm(i.name)===k);
+  if(have){if(have[1].done)put(have[0],{...have[1],done:false});toast(`${have[1].name} už v seznamu je`)}
+  else{add(known?known[0]:"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),known?known[1]:v);toast(`Přidáno: ${known?known[1]:v}`)}
+  $("q").value="";find();keep();
+}
+$("q").oninput=()=>{find();keep()};
+$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)own()};
+$("own").onclick=own;
+function tab(t){$("main").dataset.tab=t;$("tpick").setAttribute("aria-pressed",t==="pick");$("tlist").setAttribute("aria-pressed",t==="list")}
+$("tpick").onclick=()=>{tab("pick");scrollTo(0,0);keep()};$("tlist").onclick=()=>{tab("list");scrollTo(0,0);keep()};
+const hot=window.claude?.hot;
+function keep(){hot?.snapshot?.(()=>({q:$("q").value,tab:$("main").dataset.tab,cat:cname(cur),sname:$("sname").value,sopen}))}
+show(cur);
+const back=d=>{const n=cidx(d?.cat);if(n>=0||d?.cat==="vse")show(n);if(d?.q){$("q").value=d.q;find()}if(d?.tab==="list")tab("list");if(d?.sname)$("sname").value=d.sname;if(d?.sopen){sopen=true;drawSets()}};
+if(hot?.ready)hot.ready(back);else back(hot?.data);
+
+// Noční režim: bez vlastní volby se řídí zařízením
+const root=document.documentElement,mq=matchMedia("(prefers-color-scheme:dark)");
+const auto=()=>root.dataset.theme||(mq.matches?"dark":"light"),mode=()=>root.dataset.mode||auto();
+const paint=()=>$("night").setAttribute("aria-pressed",mode()==="dark");
+$("night").onclick=()=>{
+  const m=mode()==="dark"?"light":"dark",same=m===auto();
+  if(same)delete root.dataset.mode;else root.dataset.mode=m;
+  try{if(same)localStorage.removeItem("rezim");else localStorage.setItem("rezim",m)}catch{}
+  paint();
+};
+mq.addEventListener("change",paint);
+const themeWatch=new MutationObserver(paint);themeWatch.observe(root,{attributes:true,attributeFilter:["data-theme"]});
+paint();
+
+function open(){ready=true;try{if(items.size&&sessionStorage.getItem("obchod"))shopping(true)}catch{}$("main").setAttribute("aria-busy","false")}
+function local(){
+  if(ready)return;
+  col=null;
+  try{items=new Map(JSON.parse(localStorage.getItem("nakup")||"[]").map(([id,v])=>[id,clean(v)]))}catch{}
+  try{sets=new Map(JSON.parse(localStorage.getItem("nakupy")||"[]").map(([id,v])=>[id,cleanSet(v)]))}catch{}
+  $("note").textContent="Seznam se teď ukládá jen v tomto zařízení.";$("note").hidden=false;
+  open();draw();
+}
+(async()=>{
+  if(!window.claude?.use)return local();
+  const wait=setTimeout(local,10000);
+  try{
+    const db=await claude.use("db");
+    if(ready)return;
+    if(!db){clearTimeout(wait);return local()}
+    scol=db.collection("sets");
+    scol.onSnapshot(s=>{slast=new Map(s.docs.map(d=>[d.id,cleanSet(d.data())]));schain.then(()=>{if(col||!ready){sets=new Map(slast);drawSets()}})},()=>{});
+    const c0=db.collection("items");
+    c0.onSnapshot(s=>{
+      if(ready&&!col)return;
+      if(!ready&&s.metadata?.fromCache)return;
+      clearTimeout(wait);col=c0;
+      last=new Map(s.docs.map(d=>[d.id,clean(d.data())]));
+      if(!ready){items=new Map(last);open()}
+      apply();
+    },()=>{clearTimeout(wait);if(!ready)local();else toast("Spojení se seznamem vypadlo. Načti stránku znovu.")});
+  }catch{clearTimeout(wait);local()}
+})();
+}
+</script>
+</body>
+</html>

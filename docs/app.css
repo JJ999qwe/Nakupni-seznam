@@ -1,0 +1,14 @@
+@font-face{font-family:"Baloo 2";font-weight:700;font-display:swap;src:url(fonts/b7e.woff2);unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:"Baloo 2";font-weight:700;font-display:swap;src:url(fonts/b7.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Nunito;font-weight:500;font-display:swap;src:url(fonts/n5e.woff2);unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Nunito;font-weight:500;font-display:swap;src:url(fonts/n5.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(fonts/n7e.woff2);unicode-range:U+0100-02BA,U+1E00-1E9F}
+@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(fonts/n7.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+#net{margin:0;padding:10px 16px;background:var(--on);font-weight:700;text-align:center}
+#fam{border:2px solid var(--line);border-radius:18px;padding:14px;margin:0 0 16px}
+#fam h3{margin:0 0 8px}#fam p{margin:0 0 10px}#fam .act{margin:4px 0 10px}
+#fam input{width:100%;height:48px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px}
+#fjoin{display:grid;gap:8px;margin-top:8px}#fjoin label{font-weight:700}
+#fjoin button,.fq{width:100%;height:48px;margin-top:8px;border-radius:12px;background:var(--tile);font-weight:700}
+#fmsg{font-weight:700;margin:10px 0 0!important}
+.shop #fam{display:none}

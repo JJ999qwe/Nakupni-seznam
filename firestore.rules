@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Kdo zná kód rodiny (24 náhodných znaků z odkazu), smí její seznam číst i měnit. Seznam rodin vypsat nejde.
+    match /families/{code}/{col}/{id} {
+      function known() { return code.matches('^[a-z0-9]{24}$') && col in ['items', 'sets']; }
+      allow read, delete: if known();
+      allow create, update: if known() && id.size() <= 60
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.at is number
+        && (col == 'items'
+          ? request.resource.data.keys().hasOnly(['name', 'n', 'done', 'at']) && request.resource.data.n is number && request.resource.data.done is bool
+          : request.resource.data.keys().hasOnly(['name', 'at', 'items']) && request.resource.data.items is list && request.resource.data.items.size() <= 400);
+    }
+  }
+}
