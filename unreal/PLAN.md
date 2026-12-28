@@ -1,0 +1,67 @@
+# Rytířské klání v Unreal Engine 5.9
+
+Cíl: realistický středověk, tlumené barvy, opotřebovaný kov, bláto, mlha, těžký pohyb. PC, silná grafika (RTX 4070 a lepší), 1440p a 60 snímků/s. Vše zdarma.
+Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, časování, komba) a `../hra/js/data.js` (zbraně, soupeři).
+
+## Spuštění
+1. Epic Games Launcher > Unreal Engine > nainstalovat 5.9.
+2. Otevřít `Klani.uproject`. První start dlouho kompiluje shadery.
+3. Tools > Execute Python Script: `Content/Python/atmosfera.py`, potom `materialy.py`.
+4. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
+
+Stav: jména tříd a vlastností ve skriptech jsou ověřená proti Python rozhraní UE 5.6. V editoru skripty zatím nikdo nespustil.
+
+## Kroky podle poměru efekt/práce
+
+### 1. Světlo, mlha, barvy (hotový skript, minuty)
+Hodnoty jsou nahoře v `atmosfera.py`. Ladit v pořadí: sklon slunce (-10 až -25°), Fog Density (0,02 až 0,05), saturace (0,7 až 0,85), Exposure Bias.
+
+### 2. Materiál zbroje (hotový skript, hodina ladění)
+`M_Zbroj` a instance. Parametry: Rez 0 až 0,6; Drsnost_lesk/mat; Vyska_blata v cm od chodidel; Odstin.
+Se skenovanou ORM texturou nastavte Drsnost_lesk i Drsnost_mat na 1, jinak bude kov moc lesklý. U postavy s počátkem u nohou dejte Stred_nad_zemi = 0.
+Šum je počítaný. Až bude vzhled hotový, zapéct ho do textury a ušetřit výkon.
+
+### 3. Zem a aréna z Megascans (odpoledne)
+Fab > Quixel: bahnitá zem, prkna, kameny, sláma. Nanite zapnuto u všech pevných modelů. Zem: Landscape, dvě vrstvy (bláto, udusaná hlína), kaluže s Roughness 0,08. Decaly stop a kolejí.
+
+### 4. Skutečný model rytíře (den)
+Import FBX na kostru UE5 Manny, nebo IK Retargeter. Sloty materiálů: pláty, kroužky, látka, kůže. LOD: 100 / 50 / 20 %. Obličej pod otevřenou přilbou: MetaHuman.
+Suknice a varkoč: Chaos Cloth, Max Distance 0 u pasu až 25 cm dole, Gravity Scale 1,3, Damping 0,1.
+
+### 5. Animace s váhou (dny)
+Pohyb: Max Walk Speed 170 (běh 330), Max Acceleration 500, Braking Deceleration 900, Rotation Rate 200°/s.
+Útok jako Montage s root motion: nápřah 0,45 až 0,60 s, švih 0,12 s, dojezd 0,40 s; Blend In 0,12, Blend Out 0,25. Krok do dosahu řeší Motion Warping.
+Zásah: Physical Animation na páteři a paži, impulz 8000 až 15000, útlum 0,25 s. Chodidla drží na zemi Foot Placement.
+
+### 6. Efekty zásahu (den, Niagara)
+Jiskry: 15 až 30 částic, život 0,2 až 0,5 s, gravitace -980, kolize s hloubkou scény. Bláto od nohou: 6 až 10 kusů. Dech: 1 oblak za 3 s.
+Zastavení při zásahu: Global Time Dilation 0,05 na 0,05 s (silný zásah 0,09 s).
+
+### 7. Kamera (půl dne)
+První osoba v hlavě postavy, zorné pole 80°, výška 168 cm. Náklon do pohybu 1 až 1,5°, zpoždění za cílem Interp Speed 9.
+Otřes (Perlin): 0,25 s, posun 1 až 2 cm, rotace 0,8 až 1,5°, frekvence 12 až 18. Hloubka ostrosti jen v nabídce a při smrti: f/2,8.
+
+### 8. Zvuk (den)
+MetaSounds, každý zásah ze tří vrstev: náraz, zvon kovu, hlína nebo látka. Výška ±8 %, hlasitost ±2 dB, 4 až 6 variant bez opakování.
+Attenuation: vnitřní poloměr 150 cm, dosah 3000 cm. Dav jako smyčka se třemi úrovněmi nadšení. Vlastní dech a cinkání zbroje o 9 dB tišeji.
+
+## Výkon (cíl 16,6 ms na 1440p)
+Orientační rozpočet: Lumen 4,5; stíny 2,5; mlha a mraky 1,5; Nanite a základ 3; obraz a TSR 2; postavy a látky 1,5 ms. Měřit `stat gpu`, `stat unit`, `ProfileGPU`.
+Když nestíhá, v tomto pořadí: `r.ScreenPercentage 67`; `sg.ShadowQuality 2`; `sg.GlobalIlluminationQuality 2`; Volumetric Fog Distance 4000; diváky vzadu nahradit Instanced Static Mesh s animací ve vertexech.
+
+## Assety a licence
+Licenci vždy zkontrolovat na stránce konkrétního assetu, autoři ji můžou změnit. Vyhýbat se NC (nekomerční), ND a „Editorial“.
+
+| Co | Zdroj | Licence |
+|---|---|---|
+| Prostředí, povrchy | Quixel Megascans na Fabu | zdarma od listopadu 2026, licence Fabu |
+| Povrchy, HDRI | Poly Haven | CC0 |
+| Rytíř s kostrou | Sketchfab, Andy Woodhead: Medieval Knight - rigged for UE4/5 | CC BY, autora uvést v titulcích |
+| Tváře | MetaHuman | součást licence Unrealu |
+| Chůze, běh, kroky | Game Animation Sample (Epic, Fab) | zdarma, podmínky na Fabu |
+| Souboj | Mixamo, balíčky s mečem | zdarma i komerčně, nešířit samotné soubory |
+| Zvuky | Sonniss GDC bundle | bez poplatků, nešířit samotné zvuky |
+| Zvuky | Freesound, filtr CC0 | CC0 |
+
+## Titulky
+„Medieval Knight - rigged for UE4/5“, Andy Woodhead, CC BY (doplnit odkaz a verzi licence ze stránky modelu).

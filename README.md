@@ -11,3 +11,7 @@ Aplikace do mobilu: funguje bez internetu a umí společný rodinný seznam (Fir
 
 Samostatná 3D hra, se seznamem nesouvisí. Bez sestavení: stačí otevřít `hra/index.html` (three.js a písma se načítají z internetu).
 Pravidla souboje jsou v `hra/js/combat.js`, zbraně, zbroje a soupeři v `hra/js/data.js`.
+
+## Rytířské klání v Unrealu (`unreal/`)
+
+Začátek realistické verze pro PC. Postup, nastavení a licence jsou v `unreal/PLAN.md`.
