@@ -6,3 +6,8 @@ Aplikace do mobilu: funguje bez internetu a umí společný rodinný seznam (Fir
 - `src/config.js` údaje z Firebase; dokud jsou prázdné, sdílení je vypnuté
 - `firestore.rules` pravidla, která se vkládají do Firebase (Firestore → Rules)
 - Sestavení: `npm install && node build.mjs`
+
+## Rytířské klání (`hra/`)
+
+Samostatná 3D hra, se seznamem nesouvisí. Bez sestavení: stačí otevřít `hra/index.html` (three.js a písma se načítají z internetu).
+Pravidla souboje jsou v `hra/js/combat.js`, zbraně, zbroje a soupeři v `hra/js/data.js`.

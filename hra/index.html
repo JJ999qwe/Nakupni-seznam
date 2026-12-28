@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Rytířské klání</title>
+<meta name="claude:search" content="Rytířské klání is a 3D first-person medieval sword fighting game in Czech, set in a tournament arena with a crowd, banners and a castle. The player picks attack directions, times perfect blocks and master strikes, chains combos, manages stamina, climbs a ladder of eight knights, survives waves and buys weapons and armour. Plays with mouse and keyboard or touch. Knight duel, melee combat, directional swordplay, arena fighter.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1b1210">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,500;0,800;1,500&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<p id="load">Připravuji arénu…</p>
+
+<div id="hud" hidden>
+  <div id="vig"></div>
+  <div id="foes"></div>
+  <svg id="star" viewBox="-80 -80 160 160" width="160" height="160" aria-hidden="true">
+    <circle id="ring" r="30"/>
+    <path id="pU" d="M0-66 17-42 0-33-17-42Z"/><path id="pD" d="M0 66 17 42 0 33-17 42Z"/><path id="pL" d="M-66 0-42-17-33 0-42 17Z"/><path id="pR" d="M66 0 42-17 33 0 42 17Z"/>
+    <path id="green" d="M-17-20H17V-1C17 11 8 18 0 23-8 18-17 11-17-1Z"/>
+  </svg>
+  <div id="big"></div><div id="say" role="status"></div>
+  <div id="tip" hidden></div>
+  <div id="combos"></div>
+  <div id="me"><div id="hp"><s></s><i></i></div><div id="st"><s></s><i></i></div></div>
+  <div id="joy" hidden><i></i></div>
+  <button id="bPause" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
+  <button id="bSwap" hidden>Jiný soupeř</button>
+  <div id="pad"><button id="bKick">Kop</button><button id="bDodge">Úskok</button><button id="bBlock">Kryt</button></div>
+</div>
+
+<section id="menu" class="screen" hidden><div class="flag">
+  <h1>Rytířské klání</h1>
+  <nav>
+    <button data-go="show:ladder" class="main"><b>Turnaj</b><span id="mNext"></span></button>
+    <button data-go="start:preziti"><b>Přežití</b><span id="mBest"></span></button>
+    <button data-go="start:cvik"><b>Cvičiště</b><span id="mTrain"></span></button>
+    <button data-go="show:armory"><b>Zbrojnice</b><span id="mGros"></span></button>
+    <button data-go="show:help"><b>Ovládání</b><span>Klávesy, dotyk, zvuk</span></button>
+  </nav>
+  <div id="diffs" role="group" aria-label="Obtížnost"></div>
+</div></section>
+
+<section id="ladder" class="screen side" hidden><div class="panel">
+  <header><button data-go="show:menu">Zpět</button><h2>Turnaj</h2></header>
+  <div id="foelist"></div>
+</div></section>
+
+<section id="armory" class="screen side" hidden><div class="panel">
+  <header><button data-go="show:menu">Zpět</button><h2>Zbrojnice</h2><strong id="aGros"></strong></header>
+  <div id="wlist" class="cards"></div><h2>Zbroj</h2><div id="alist" class="cards"></div>
+</div></section>
+
+<section id="help" class="screen side" hidden><div class="panel">
+  <header><button data-go="show:menu">Zpět</button><h2>Ovládání</h2></header>
+  <dl id="keys"></dl>
+  <h2>Jak vyhrát</h2>
+  <ul><li>Červený směr ukazuje, odkud přijde rána.</li><li>Zelený štít je okamžik pro dokonalý kryt. Nestojí výdrž a otevře soupeře.</li><li>Útok z opačné strany v tu samou chvíli je mistrovský úder. Nedá se vykrýt.</li><li>Útočte tam, kde soupeř zrovna nedrží zbraň.</li><li>Bez výdrže se kryt prolomí. Občas ustupte a vydechněte.</li><li>Na pláty berte palcát, na kroužky bodejte.</li></ul>
+  <label for="vol">Hlasitost</label><input type="range" id="vol" min="0" max="100">
+</div></section>
+
+<section id="pause" class="screen mid" hidden><div class="box"><h2>Pauza</h2><div class="btns"><button class="main" data-go="resume">Pokračovat</button><button data-go="again">Začít znovu</button><button data-go="menu">Vzdát souboj</button></div></div></section>
+<section id="result" class="screen mid" hidden><div class="box"><h2 id="rT"></h2><p id="rD"></p><div id="rS"></div><div class="btns" id="rB"></div></div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/knight.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
