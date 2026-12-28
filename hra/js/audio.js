@@ -17,6 +17,8 @@ const Snd = {
     const s = c.createBufferSource(), f = c.createBiquadFilter(), f2 = c.createBiquadFilter(), g = this.crowd = c.createGain();
     s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = .6; f2.type = 'lowpass'; f2.frequency.value = 1300;
     g.gain.value = .035; s.connect(f); f.connect(f2); f2.connect(g); g.connect(m); s.start();
+    // vítr v aréně
+    const w = c.createBufferSource(), wf = c.createBiquadFilter(), wg = c.createGain(), lf = c.createOscillator(), lg = c.createGain(); w.buffer = b; w.loop = true; w.playbackRate.value = .6; wf.type = 'bandpass'; wf.frequency.value = 260; wf.Q.value = 1.4; wg.gain.value = .05; lf.frequency.value = .11; lg.gain.value = 110; lf.connect(lg); lg.connect(wf.frequency); w.connect(wf); wf.connect(wg); wg.connect(m); w.start(); lf.start();
   },
   setVol(v) { this.vol = v; if (this.out) this.out.gain.value = v; },
   nz(dur, type, f0, f1, q, g, at = 0) {
@@ -31,20 +33,24 @@ const Snd = {
     a.gain.setValueAtTime(.0001, t); a.gain.linearRampToValueAtTime(g, t + atk); a.gain.exponentialRampToValueAtTime(.0001, t + dur);
     o.connect(a); a.connect(this.out); a.connect(this.rev); o.start(t); o.stop(t + dur + .05);
   },
+  // úder kovu: ostrý náraz, zvonění ze sady nesouzvučných tónů, tupé tělo
   clang(p = 1, g = 1) {
-    const b = rand(560, 760) * p;
-    [[1, .13, .55], [2.76, .1, .4], [5.4, .07, .24], [8.9, .045, .14], [1.51, .06, .5]].forEach(([m, a, d]) => this.tone('sine', b * m, b * m * .995, d, a * g));
-    this.nz(.05, 'highpass', 3500, 6000, .5, .35 * g); this.tone('triangle', 180, 70, .1, .25 * g);
+    const b = rand(430, 620) * p, d = rand(.8, 1.15); this.nz(.018, 'highpass', 5200, 7800, .6, .5 * g); this.nz(.07, 'bandpass', 2600 * p, 1700, 1.2, .34 * g);
+    [[1, .1, .5], [1.483, .055, .62], [2.09, .085, .42], [2.756, .07, .55], [3.61, .05, .34], [4.77, .045, .28], [5.404, .05, .36], [7.21, .03, .2], [8.93, .024, .15]].forEach(([m, a, t]) => { const f = b * m * rand(.985, 1.015); this.tone('sine', f, f * .997, t * d, a * g * .8); this.tone('sine', f * 1.006, f * 1.002, t * d * .8, a * g * .35); });
+    this.tone('triangle', 165, 62, .11, .3 * g); if (g > .5) for (let k = 0; k < 3; k++) this.nz(.03, 'bandpass', rand(3200, 5600), 3000, 7, .07 * g, rand(.05, .22));
   },
-  perfect() { this.clang(1.5, 1.1); this.tone('sine', 2100, 2090, .9, .06); },
+  perfect() { this.clang(1.35, 1.15); this.nz(.3, 'bandpass', 5200, 2600, 5, .12, .03); this.tone('sine', 1870, 1862, 1.1, .035); },
   whoosh(h) { this.nz(h ? .34 : .22, 'bandpass', h ? 500 : 800, h ? 1700 : 2600, 1.4, h ? .3 : .2); },
-  hit(armor, blunt) {
-    this.tone('sine', 150, 45, .18, .6); this.nz(.12, 'lowpass', 1400, 200, .7, .5);
-    if (armor === 2) this.clang(.62, .55); else if (armor === 1) this.nz(.16, 'bandpass', 5200, 3000, 2, .3);
-    if (blunt) this.tone('sine', 90, 34, .28, .6);
+  hit(armor, blunt) { // náraz + zbroj + tělo
+    this.tone('sine', rand(120, 150), 38, .2, .7); this.nz(.1, 'lowpass', 1100, 160, .7, .6); this.nz(.05, 'bandpass', 480, 300, 1.5, .5, .012);
+    if (armor === 2) { this.clang(.5, .6); this.rattle(6, .13); } else if (armor === 1) { this.nz(.14, 'bandpass', 5600, 3400, 1.6, .26); this.rattle(9, .11); } else this.nz(.13, 'bandpass', 900, 380, 1, .4);
+    if (blunt) { this.tone('sine', 82, 30, .32, .75); this.nz(.09, 'lowpass', 420, 90, .8, .6); }
   },
-  kick() { this.tone('sine', 120, 40, .2, .7); this.nz(.1, 'lowpass', 700, 150, .7, .4); },
-  step(g = .07) { this.nz(.09, 'lowpass', 700, 180, .8, g); this.nz(.05, 'bandpass', 4200, 3000, 3, g * .35, .02); },
+  rattle(n, g) { for (let i = 0; i < n; i++) this.nz(rand(.012, .035), 'bandpass', rand(2600, 6400), rand(2400, 4200), rand(5, 11), g * rand(.4, 1), rand(0, .16)); }, // cinkání zbroje
+  kick() { this.tone('sine', 115, 36, .22, .75); this.nz(.1, 'lowpass', 700, 150, .7, .45); this.rattle(4, .06); },
+  step(g = .07, armor = 0) { this.tone('sine', rand(75, 95), 42, .08, g * 1.6); this.nz(.11, 'lowpass', 620, 130, .9, g * 1.5); this.nz(.09, 'bandpass', rand(900, 1500), 420, 3.5, g * .8, .035); if (armor) this.rattle(armor * 2 + 1, g * .28); },
+  fall(armor) { this.tone('sine', 70, 26, .4, .8); this.nz(.22, 'lowpass', 520, 90, .7, .7); if (armor) { this.rattle(14, .15); this.clang(.42, .3); } },
+  breath() { this.nz(.42, 'bandpass', 950, 620, 1.1, .055); this.nz(.36, 'bandpass', 560, 380, 1.2, .07, .5); },
   cheer(k = 1) {
     if (!this.ctx) return; const g = this.crowd.gain, t = this.ctx.currentTime;
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.035 + .15 * k, t + .18); g.exponentialRampToValueAtTime(.035, t + 1.2 + 2 * k);

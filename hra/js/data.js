@@ -61,6 +61,7 @@ const DUMMY = { name: 'Mistr Bernard', title: 'Učitel šermu', bio: '', hp: 999
   ai: { wind: .95, cd: [1.4, 2], block: 0, perfect: 0, master: 0, dodge: 0, feint: 0, heavy: 0, chain: 1, kick: 0 } };
 const HERO_ARMS = { a: '#a3182a', b: '#f0e9d8', div: 'quarter', charge: 'lionish', c: '#f2c230' };
 
+const uTime = { value: 0 };
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const lerp = (a, b, t) => a + (b - a) * t;

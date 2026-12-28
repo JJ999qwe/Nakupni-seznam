@@ -6,7 +6,7 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 ## Spuštění
 1. Epic Games Launcher > Unreal Engine > nainstalovat 5.9.
 2. Otevřít `Klani.uproject`. První start dlouho kompiluje shadery.
-3. Tools > Execute Python Script: `Content/Python/atmosfera.py`, potom `materialy.py`.
+3. Tools > Execute Python Script: `Content/Python/vse.py` (spustí `atmosfera.py` i `materialy.py`).
 4. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
 
 Stav: jména tříd a vlastností ve skriptech jsou ověřená proti Python rozhraní UE 5.6. V editoru skripty zatím nikdo nespustil.

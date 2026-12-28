@@ -16,27 +16,29 @@ const STEPS = [
   { t: 'Kop', d: 'Mistr se teď pořád kryje. Přistupte blízko a ' + (TOUCH ? 'klepněte na Kop.' : 'stiskněte E.') + ' Kop kryt prolomí.', n: 1, guard: 1, on: (e, me, o, x) => e === 'kick' && me.isPlayer && x }
 ];
 
+const free = o => o.traverse(m => m.geometry && m.geometry.dispose()); // uvolní geometrii z grafické paměti
 const Game = {
-  phase: 'menu', diff: DIFFS.rytirska, foes: [], ais: [], me: null, zone: 'R', keys: {}, joy: null, ax: 0, ay: 0, trauma: 0, slowK: 1, slowT: 0, stop: 0, camYaw: 0, camPitch: 0, roll: 0, lookX: 0, lookY: 0, holding: false, sprint: false,
+  phase: 'menu', diff: DIFFS.rytirska, foes: [], ais: [], me: null, zone: 'R', keys: {}, joy: null, ax: 0, ay: 0, trauma: 0, slowK: 1, slowT: 0, stop: 0, camYaw: 0, camPitch: 0, roll: 0, cv: [0, 0], ck: [0, 0], lag: [0, 0, 0], lookX: 0, lookY: 0, holding: false, sprint: false,
 
   init() {
-    try { this.r = new T3.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); } catch { $('load').textContent = 'Hra potřebuje WebGL, a to tento prohlížeč nemá zapnuté.'; return; }
+    try { this.r = new T3.WebGLRenderer({ canvas: $('c'), antialias: innerWidth < 700 || TOUCH, powerPreference: 'high-performance' }); } catch { $('load').textContent = 'Hra potřebuje WebGL, a to tento prohlížeč nemá zapnuté.'; return; }
     const r = this.r; this.low = TOUCH || innerWidth < 700; this.pr = Math.min(devicePixelRatio, this.low ? 1.5 : 1.75); r.setPixelRatio(this.pr); r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-    World.init(this.low); this.cam = new T3.PerspectiveCamera(68, 1, .03, 700); this.cam.rotation.order = 'YXZ'; World.scene.add(this.cam); World.setSky('dusk', r);
+    if (!this.low) Post.init(r); World.init(this.low); this.cam = new T3.PerspectiveCamera(68, 1, .03, 700); this.cam.rotation.order = 'YXZ'; World.scene.add(this.cam); World.setSky('dusk', r);
     const caster = this.caster = new T3.Mesh(new T3.CapsuleGeometry(.24, 1.2, 4, 10), new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); caster.castShadow = true; caster.visible = false; World.scene.add(caster);
     this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); this.slowF = 0; requestAnimationFrame(t => this.loop(t));
   },
-  resize() { const w = innerWidth, h = innerHeight, a = w / h; this.r.setSize(w, h, false); this.cam.aspect = a; this.portrait = a < .8; this.fov = a > 1.2 ? 64 : lerp(82, 66, clamp((a - .45) / .75, 0, 1)); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); World.pts.material.uniforms.h.value = h * this.pr; },
+  resize() { const w = innerWidth, h = innerHeight, a = w / h; this.r.setSize(w, h, false); this.cam.aspect = a; this.portrait = a < .8; this.fov = a > 1.2 ? 64 : lerp(82, 66, clamp((a - .45) / .75, 0, 1)); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); if (!this.low) Post.size(w, h, this.pr); },
+  draw() { this.low ? this.r.render(World.scene, this.cam) : Post.render(World.scene, this.cam); },
 
   // ---- režimy ----
   spec() { return { hp: 100, weapon: save.weapon, armor: save.armor, sharp: save.sharp[save.weapon] || 0, arms: HERO_ARMS, helm: ['kettle', 'bascinet', 'great'][save.armor] }; },
   clear() {
-    const kill = f => { World.scene.remove(f.view.root); f.trail && World.scene.remove(f.trail.m); f.view.root.traverse(o => o.geometry && o.geometry.dispose()); };
-    this.foes.forEach(kill); this.foes = []; this.ais = []; if (this.me) { this.cam.remove(this.me.view.root); World.scene.remove(this.me.trail.m); this.me = null; } if (this.hero) { World.scene.remove(this.hero.root); this.hero = null; } this.caster.visible = false;
+    const kill = f => { World.scene.remove(f.view.root); f.trail && World.scene.remove(f.trail.m); free(f.view.root); f.trail && f.trail.m.geometry.dispose(); };
+    this.foes.forEach(kill); this.foes = []; this.ais = []; if (this.me) { kill(this.me); this.cam.remove(this.me.view.root); this.me = null; } if (this.hero) { World.scene.remove(this.hero.root); free(this.hero.root); this.hero = null; } this.caster.visible = false;
   },
   toMenu() { this.clear(); this.phase = 'menu'; World.setSky('dusk', this.r); this.showHero(); document.exitPointerLock?.(); UI.show('menu'); },
   showHero(w, a) { // náhled vlastního rytíře v menu a zbrojnici
-    if (this.hero) World.scene.remove(this.hero.root); const s = this.spec(); if (w) s.weapon = w; if (a !== undefined) { s.armor = a; s.helm = ['kettle', 'bascinet', 'great'][a]; }
+    if (this.hero) { World.scene.remove(this.hero.root); free(this.hero.root); } const s = this.spec(); if (w) s.weapon = w; if (a !== undefined) { s.armor = a; s.helm = ['kettle', 'bascinet', 'great'][a]; }
     const h = this.hero = new Knight(s); h.P = POSES[WEAPONS[s.weapon].type]; h.cur = { p: h.P.guard.U.p.clone(), q: h.P.guard.U.q.clone() }; h.s = { p: SH.idle.p.clone(), q: SH.idle.q.clone() }; h.z = 'R'; h.zt = 3; World.scene.add(h.root);
   },
   start(mode, i = 0) {
@@ -48,7 +50,7 @@ const Game = {
   },
   nextWave() { const w = ++this.wave, m = Math.min(FOES.length, 1 + Math.ceil(w * .8)), n = w >= 3 && w % 2 ? 2 : 1, L = []; for (let k = 0; k < n; k++) { let i = clamp(m - 1 - (Math.random() * 3 | 0) - (n > 1 ? 1 : 0), 0, FOES.length - 1); if (L.some(x => x.name === FOES[i].name)) i = (i + 1) % FOES.length; const F = FOES[i]; L.push({ ...F, hp: Math.round(F.hp * (n > 1 ? .6 : .85) * (1 + Math.max(0, w - 8) * .06)) }); } World.setSky(['day', 'grey', 'dusk'][(w - 1) / 3 % 3 | 0], this.r); this.spawn(L); },
   spawn(L) {
-    this.foes.forEach(f => { World.scene.remove(f.view.root); World.scene.remove(f.trail.m); }); const me = this.me; const base = me.pos.length() < .5 ? 0 : Math.atan2(-me.pos.x, -me.pos.z);
+    this.foes.forEach(f => { World.scene.remove(f.view.root); World.scene.remove(f.trail.m); free(f.view.root); f.trail.m.geometry.dispose(); }); const me = this.me; const base = me.pos.length() < .5 ? 0 : Math.atan2(-me.pos.x, -me.pos.z);
     this.foes = L.map((s, i) => { const f = new Fighter(s, this, false), a = base + (L.length > 1 ? (i - .5) * .8 : 0); f.pos.set(Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4); f.yaw = f.angTo(me); f.dmgK = this.diff.dmg * (1 + .06 * Math.max(0, FOES.findIndex(x => x.name === s.name))); f.trail = new Trail(World.scene, '#ffe9d8'); World.scene.add(f.view.root); return f; });
     this.ais = this.foes.map(f => new AI(f, this.diff)); this.lockOn = this.foes[0]; this.tokI = 0; this.tokT = 3; UI.foes();
   },
@@ -79,23 +81,25 @@ const Game = {
       case 'attack': if (a.isPlayer) for (const i of this.ais) i.threat(a); break;
       case 'tired': if (a.isPlayer) { UI.flash('st'); UI.say('Došel vám dech', 'bad'); } break;
       case 'feint': if (a.isPlayer) UI.say('Klam'); break;
-      case 'swing': if (a.isPlayer) this.roll += { L: -.03, R: .03, U: 0, D: 0 }[a.atk.z]; break;
-      case 'perfect': Snd.perfect(); World.emit(between(a, b), away(a, b), 26, a.isPlayer ? 'green' : 'spark'); this.stop = .07; this.shake(.25); if (a.isPlayer) { this.stats.perfect++; UI.say('Dokonalý kryt', 'good'); UI.pulse(); this.cheer(.4); } else UI.say('Soupeř vás vykryl', 'bad'); break;
-      case 'blocked': Snd.clang(rand(.85, 1.1)); World.emit(between(a, b), away(a, b), 13, 'spark'); this.stop = .035; this.shake(a.isPlayer ? .3 : .14); break;
+      case 'swing': if (a.isPlayer) { const k = a.atk.heavy ? 1.7 : 1; this.roll += { L: -.035, R: .035, U: 0, D: 0 }[a.atk.z] * k; this.punch({ U: -.5, D: -.25, L: -.12, R: -.12 }[a.atk.z] * k, { L: -.4, R: .4, U: 0, D: 0 }[a.atk.z] * k); } break;
+      case 'perfect': Snd.perfect(); this.body(b, a, 3.4); World.emit(between(a, b), away(a, b), 34, a.isPlayer ? 'green' : 'spark'); this.stop = .07; this.shake(.25); if (a.isPlayer) { this.stats.perfect++; UI.say('Dokonalý kryt', 'good'); UI.pulse(); this.cheer(.4); } else UI.say('Soupeř vás vykryl', 'bad'); break;
+      case 'blocked': Snd.clang(rand(.85, 1.1)); World.emit(between(a, b), away(a, b), 15, 'spark'); this.body(a, b, 2.2); this.body(b, a, -1.2); if (a.isPlayer) this.punch(.55, rand(-.5, .5)); this.stop = .035; this.shake(a.isPlayer ? .3 : .14); break;
       case 'break': Snd.clang(.6, 1.2); Snd.kick(); this.shake(.5); UI.say(a.isPlayer ? 'Prolomený kryt!' : 'Kryt prolomen', a.isPlayer ? 'bad' : 'good'); this.cheer(.6); break;
       case 'master': Snd.perfect(); Snd.clang(1.8, .8); World.emit(between(a, b), away(a, b), 30, a.isPlayer ? 'green' : 'spark'); this.slow(.3, .5); UI.say(a.isPlayer ? 'Mistrovský úder!' : 'Soupeřův mistrovský úder', a.isPlayer ? 'good big' : 'bad'); if (a.isPlayer) { this.stats.master++; this.cheer(1); } break;
       case 'combo': if (a.isPlayer) { UI.say(x.n + '!', 'good big'); this.cheer(.9); this.slow(.4, .28); } break;
       case 'hit': {
-        Snd.hit(b.spec.armor, a.spec.weapon === 'palcat' || x.heavy); const h = { U: 1.58, L: 1.28, R: 1.28, D: 1.12 }[x.z], p = new V3().lerpVectors(b.pos, a.pos, .14).setY(h); this.stop = x.heavy || x.master ? .1 : .055;
-        if (b.isPlayer) { this.shake(clamp(x.dmg / 24, .4, .9)); this.roll += { L: .09, R: -.09, U: .03, D: 0 }[x.z]; UI.hurt(clamp(x.dmg / 22, .35, 1)); this.cheer(.3); } else { World.emit(p, away(b, a), x.heavy || x.master ? 26 : 14, 'blood'); if (b.spec.armor) World.emit(p, away(b, a), 9, 'spark'); this.shake(x.heavy ? .35 : .18); this.stats.hits++; this.cheer(x.heavy ? .6 : .25); this.ais[this.foes.indexOf(b)]?.hurt(); }
+        Snd.hit(b.spec.armor, a.spec.weapon === 'palcat' || x.heavy); const h = { U: 1.58, L: 1.28, R: 1.28, D: 1.12 }[x.z], p = new V3().lerpVectors(b.pos, a.pos, .14).setY(h); this.stop = x.heavy || x.master ? .11 : .065; this.body(b, a, x.heavy || x.master ? 6.5 : 4.2, { L: -1, R: 1, U: 0, D: 0 }[x.z]); World.splat(b.pos, x.heavy ? 1.3 : .8);
+        if (b.isPlayer) { this.shake(clamp(x.dmg / 24, .4, .9)); this.roll += { L: .11, R: -.11, U: .03, D: 0 }[x.z]; this.punch({ U: -1.5, D: .9, L: .3, R: .3 }[x.z], { L: 1.3, R: -1.3, U: 0, D: 0 }[x.z]); UI.hurt(clamp(x.dmg / 22, .35, 1)); this.cheer(.3); } else { World.emit(p, away(b, a), x.heavy || x.master ? 26 : 14, 'blood'); if (b.spec.armor) World.emit(p, away(b, a), 9, 'spark'); this.shake(x.heavy ? .35 : .18); this.stats.hits++; this.cheer(x.heavy ? .6 : .25); this.ais[this.foes.indexOf(b)]?.hurt(); }
         break;
       }
-      case 'kick': Snd.kick(); World.emit(mid(b).setY(.15), new V3(0, .5, 0), 6, 'dust'); this.shake(b.isPlayer ? .6 : .25); if (x) UI.say(b.isPlayer ? 'Prolomený kryt!' : 'Kryt prolomen', b.isPlayer ? 'bad' : 'good'); else if (!b.isPlayer) this.ais[this.foes.indexOf(b)]?.hurt(); break;
-      case 'death': this.slow(.22, 1.1); this.cheer(1); uCheer.value = 1; World.emit(mid(a).setY(.1), new V3(0, .4, 0), 10, 'dust'); Snd.drum(.05);
+      case 'kick': Snd.kick(); this.body(b, a, 6); World.emit(mid(b).setY(.15), new V3(0, .5, 0), 6, 'dust'); this.shake(b.isPlayer ? .6 : .25); if (x) UI.say(b.isPlayer ? 'Prolomený kryt!' : 'Kryt prolomen', b.isPlayer ? 'bad' : 'good'); else if (!b.isPlayer) this.ais[this.foes.indexOf(b)]?.hurt(); break;
+      case 'death': this.slow(.22, 1.1); this.cheer(1); uCheer.value = 1; setTimeout(() => { Snd.fall(a.spec.armor); this.shake(.3); World.emit(mid(a).setY(.08), new V3(0, .6, 0), 26, 'mud'); }, 1500); for (let i = 0; i < 3; i++) World.splat(a.pos, 1.5); Snd.drum(.05);
         if (a.isPlayer) { UI.big('Padl jste', ''); this.finish(false); break; } this.kills++; { const n = this.foes.find(f => !f.dead); if (n) this.lockOn = n; else if (this.mode === 'turnaj') { UI.big('Vítězství', ''); this.finish(true); } else if (this.mode === 'preziti') { const me = this.me; UI.big('Vlna zdolána', 'Zdraví částečně obnoveno'); this.phase = 'between'; setTimeout(() => { if (this.me !== me || me.dead) return; me.hp = Math.min(me.maxHp, me.hp + 38); me.st = 100; me.bleed = 0; this.nextWave(); this.intro(); }, 2600); } }
     }
   },
   cheer(k) { Snd.cheer(k); uCheer.value = Math.min(1, uCheer.value + k * .7); },
+  punch(p, y) { if (!REDUCED) { this.cv[0] += p; this.cv[1] += y; } }, // trhnutí hlavy: svisle, do strany
+  body(d, src, k, y = 0) { if (d.isPlayer) return; const wx = d.pos.x - src.pos.x, wz = d.pos.z - src.pos.z, l = Math.hypot(wx, wz) || 1, s = Math.sin(d.yaw), c = Math.cos(d.yaw); d.view.shove((wx * c - wz * s) / l, (wx * s + wz * c) / l, y, k); },
   shake(k) { if (!REDUCED) this.trauma = Math.min(1, this.trauma + k); },
   slow(k, t) { if (REDUCED) return; this.slowK = k; this.slowT = t; },
 
@@ -133,7 +137,7 @@ const Game = {
   // ---- smyčka ----
   loop(t) {
     requestAnimationFrame(q => this.loop(q)); const real = Math.min(.05, (t - this.last) / 1000 || .016); this.slowF = this.slowF * .97 + ((t - this.last) > 27 ? .03 : 0); this.last = t; if (this.slowF > .7 && this.pr > .75) { this.pr *= .85; this.slowF = 0; this.r.setPixelRatio(this.pr); this.resize(); }
-    this.frame(real); this.r.render(World.scene, this.cam);
+    this.frame(real); this.draw();
   },
   frame(real) {
     if (this.phase === 'menu') { World.update(real); this.menuCam(real); return; } if (this.phase === 'pause') return;
@@ -142,17 +146,18 @@ const Game = {
     if (!me.dead) this.readMove(); if (this.phase === 'intro') me.want.set(0, 0, 0);
     this.tokT -= dt; const h = this.foes[this.tokI]; if (!h || h.dead || (this.tokT < 0 && h.state === 'idle')) { this.tokT = rand(2.5, 4.5); const L = this.foes.map((f, i) => i).filter(i => !this.foes[i].dead && i !== this.tokI); if (L.length) this.tokI = pick(L); }
     this.ais.forEach(a => { if (a.passive) a.cd = 9; if (this.phase === 'intro') { a.cd = rand(.5, 1.4); a.f.want.set(0, 0, 0); a.f.yaw = a.f.angTo(me); } else { a.update(dt); if (this.mode === 'cvik' && STEPS[this.step]?.guard && a.f.state === 'idle') { a.f.block(true); a.hold = 1; } } });
-    me.update(dt); this.foes.forEach(f => f.update(dt));
+    me.update(dt); this.foes.forEach(f => { f.update(dt); if (!f.dead && (f.bt = (f.bt ?? 1) - dt * (1.6 - f.st / 100)) < 0) { f.bt = 1.7; const d = new V3(-Math.sin(f.yaw), -.15, -Math.cos(f.yaw)); World.emit(new V3(f.pos.x, 1.56, f.pos.z).addScaledVector(d, .24), d, 5, 'breath'); } }); if (me.st < 30 && !me.dead && (this.brT = (this.brT || 0) - dt) < 0) { this.brT = 1.05; Snd.breath(); }
     const all = [me, ...this.foes].filter(f => !f.dead); for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || .01, m = i ? 1.7 : 1.28; if (d < m) { const s = (m - d) / d / 2 * (i ? Math.min(1, dt * 4) : 1); a.pos.x -= dx * s; a.pos.z -= dz * s; b.pos.x += dx * s; b.pos.z += dz * s; } }
     this.camera(real, dt); World.scene.updateMatrixWorld(); for (const f of [me, ...this.foes]) f.trail.update(f.view.weapon, f.state === 'strike' || f.state === 'follow', real); UI.hud(this);
   },
   camera(real, dt) {
     const me = this.me, c = this.cam, f = this.lockOn; this.trauma = Math.max(0, this.trauma - real * 1.9); this.lookX *= Math.exp(-real * 3); this.lookY *= Math.exp(-real * 3); this.roll *= Math.exp(-real * 6);
     if (f && !me.dead) { const d = me.dist(f), e = me.angTo(f) - me.yaw; me.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * (1 - Math.exp(-dt * 11)); const pt = Math.atan2((f.dead ? .55 : 1.36) - 1.66, Math.max(d, 1)); this.camPitch += (pt - this.camPitch) * (1 - Math.exp(-dt * 6)); }
-    const s = this.trauma * this.trauma, T = performance.now() / 1000, n = k => Math.sin(T * 47 * k + k * 9) * Math.sin(T * 31 * k), sp = Math.hypot(me.vel.x, me.vel.z), bob = REDUCED ? 0 : Math.sin(me.stepD / .92 * Math.PI) * .025 * Math.min(1, sp / 2);
+    for (let i = 0; i < 2; i++) { this.cv[i] += (-this.ck[i] * 150 - this.cv[i] * 15) * real; this.ck[i] += this.cv[i] * real; } { const q = 1 - Math.exp(-real * 6), L = this.lag; L[0] += (me.vel.x - L[0]) * q; L[1] += (me.vel.z - L[1]) * q; L[2] += (this.lookX - L[2]) * q; }
+    const s = this.trauma * this.trauma, T = performance.now() / 1000, n = k => Math.sin(T * 47 * k + k * 9) * Math.sin(T * 31 * k), sp = Math.hypot(me.vel.x, me.vel.z), stp = Math.sin(me.stepD / .8 * Math.PI), bob = REDUCED ? 0 : -(stp ** 2) * .034 * Math.min(1, sp / 1.8);
     let y = 1.66 + bob - (me.blocking ? .03 : 0), roll = this.roll + n(1.1) * s * .06 - me.vel.x * .004; if (me.dead) { const q = clamp(me.deadT / 1, 0, 1), e = q * q; y = lerp(1.66, .3, e); roll = e * 1.15; this.camPitch += (.12 - this.camPitch) * real * 3; }
-    c.position.set(me.pos.x, y, me.pos.z); c.rotation.set(this.camPitch + this.lookY + n(1.3) * s * .05, me.yaw + this.lookX + n(1.7) * s * .05, roll); const fv = this.fov - (this.slowT > 0 ? 5 : 0); if (Math.abs(c.fov - fv) > .05) { c.fov += (fv - c.fov) * Math.min(1, real * 9); c.updateProjectionMatrix(); }
-    const R = me.view.root, sw = REDUCED ? 0 : Math.sin(me.stepD / .92 * Math.PI) * .012 * Math.min(1, sp); R.position.set(me.view.off.x + this.lookX * .25 - (this.portrait ? .06 : 0), me.view.off.y - sw - this.lookY * .2 - (me.dead ? me.deadT * .5 : 0), me.view.off.z - (this.portrait ? .1 : 0)); this.caster.position.set(me.pos.x, .85, me.pos.z); this.caster.visible = !me.dead;
+    c.position.set(me.pos.x, y, me.pos.z); c.rotation.set(this.camPitch + this.lookY + this.ck[0] * .35 + n(1.3) * s * .05, me.yaw + this.lookX + this.ck[1] * .35 + n(1.7) * s * .05, roll); const fv = this.fov - (this.slowT > 0 ? 5 : 0); if (Math.abs(c.fov - fv) > .05) { c.fov += (fv - c.fov) * Math.min(1, real * 9); c.updateProjectionMatrix(); }
+    const R = me.view.root, sw = REDUCED ? 0 : stp ** 2 * .016 * Math.min(1, sp), L = this.lag; R.rotation.set(this.ck[0] * -.25, (this.lookX - L[2]) * -1.1, -L[0] * .018); R.position.set(me.view.off.x + this.lookX * .25 - L[0] * .011 - (this.portrait ? .06 : 0), me.view.off.y - sw - this.lookY * .2 - (me.dead ? me.deadT * .5 : 0), me.view.off.z - L[1] * .012 - (this.portrait ? .1 : 0)); this.caster.position.set(me.pos.x, .85, me.pos.z); this.caster.visible = !me.dead;
   },
   menuCam(dt) {
     const h = this.hero, c = this.cam; if ((h.zt -= dt) < 0) { h.zt = rand(2.6, 5); h.z = pick(['U', 'R', 'L', 'D']); } const g = h.P.guard[h.z], k = 1 - Math.exp(-dt * 3.4); h.cur.p.lerp(g.p, k); h.cur.q.slerp(g.q, k); h.set(h.cur, h.s, { vx: 0, vz: 0, twist: TWIST[h.z][0] * .25, lean: -.03, crouch: .02 }, dt);

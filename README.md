@@ -10,7 +10,7 @@ Aplikace do mobilu: funguje bez internetu a umí společný rodinný seznam (Fir
 ## Rytířské klání (`hra/`)
 
 Samostatná 3D hra, se seznamem nesouvisí. Bez sestavení: stačí otevřít `hra/index.html` (three.js a písma se načítají z internetu).
-Pravidla souboje jsou v `hra/js/combat.js`, zbraně, zbroje a soupeři v `hra/js/data.js`.
+Pravidla souboje jsou v `hra/js/combat.js`, zbraně, zbroje a soupeři v `hra/js/data.js`. Vzhled: `world.js` (aréna), `knight.js` (postavy), `geo.js` (tvary), `post.js` (stíny, opotřebení, mlha, barvy).
 
 ## Rytířské klání v Unrealu (`unreal/`)
 

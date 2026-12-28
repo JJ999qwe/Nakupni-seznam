@@ -1,4 +1,4 @@
-:root{color-scheme:dark;--red:#8e1526;--deep:#5c0c18;--bone:#f5ecda;--ink:#1b1210;--gold:#efc04a;--green:#5fe08a;
+:root{color-scheme:dark;--red:#5e1a1f;--deep:#3b1014;--bone:#ece4d4;--ink:#15110f;--gold:#c9a24e;--green:#5fe08a;
   --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -12,7 +12,7 @@ button:disabled{cursor:default;opacity:.55}
 
 /* menu: korouhev */
 .screen{position:fixed;inset:0;overflow-y:auto;z-index:5}
-.flag{position:relative;width:min(400px,100%);min-height:100%;margin-left:max(5vw,var(--l));padding:calc(34px + var(--t)) 34px 96px;background:linear-gradient(90deg,#7a101f,var(--red) 22%,#99182b 55%,#7f1222);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 62px),0 100%);display:flex;flex-direction:column}
+.flag{position:relative;width:min(400px,100%);min-height:100%;margin-left:max(5vw,var(--l));padding:calc(34px + var(--t)) 34px 96px;background:repeating-linear-gradient(90deg,#0000 0 2px,#0000001a 2px 3px),repeating-linear-gradient(0deg,#0000 0 2px,#00000014 2px 3px),linear-gradient(90deg,#431216,#641c21 18%,#57181d 38%,#6b2025 60%,#4a1418);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 62px),0 100%);display:flex;flex-direction:column}
 h1{font-size:clamp(48px,8vh,68px)}
 nav{display:grid;margin:26px 0 22px}
 nav button{text-align:left;padding:11px 0;min-height:44px;border-top:1px solid #ffffff2b;display:flex;flex-direction:column;transition:padding .15s}
@@ -63,7 +63,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--gold)}
 .box p{margin:12px auto 0;max-width:36ch;font-size:18px}
 .btns{display:grid;gap:8px;margin-top:22px}
 .btns button{min-height:50px;font-size:18px;background:var(--deep)}
-.btns .main{background:var(--gold);color:var(--ink)}.btns .main:hover{background:#ffd978}
+.btns .main{background:var(--gold);color:var(--ink)}.btns .main:hover{background:#e0bb68}
 #rS{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px}
 #rS b{display:block;font:700 38px/1 "Grenze Gotisch",Georgia,serif;color:var(--gold)}#rS span{font-size:15px;line-height:1.15;display:block}
 
@@ -76,18 +76,18 @@ input[type=range]{width:100%;height:44px;accent-color:var(--gold)}
 .foe+.foe,.foe:has(+.foe){width:min(250px,36vw)}
 .foe img{width:38px}.foe>div{flex:1}.foe b{font:600 23px/1.1 "Grenze Gotisch",Georgia,serif;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .foe.dead{opacity:.35}.foe.tgt b{color:var(--gold)}
-.hp,.st,#hp,#st{position:relative;display:block;background:#120a08b8;height:9px;overflow:hidden}
-.st{height:5px;margin-top:3px}
+.hp,.st,#hp,#st{position:relative;display:block;background:#120a08b8;height:7px;overflow:hidden}
+.st{height:4px;margin-top:3px}
 .hp i,.hp s,.st i,#me i,#me s{position:absolute;inset:0;transform-origin:left}
-.hp i,#hp i{background:#c9202f}.hp s,#hp s{background:#f7d7b5;transition:transform .55s .18s}.st i,#st i{background:#e4d3a4}
+.hp i,#hp i{background:#93262a}.hp s,#hp s{background:#f7d7b5;transition:transform .55s .18s}.st i,#st i{background:#b8a878}
 #me{position:absolute;left:50%;bottom:calc(20px + var(--b));transform:translateX(-50%);width:min(360px,60vw);pointer-events:none}
-#hp{height:15px}#st{height:9px;margin-top:4px}#st s{background:#ffffff2e}
+#hp{height:9px}#st{height:6px;margin-top:4px}#st s{background:#ffffff2e}
 #hp.bleed i{animation:bl .5s infinite alternate}@keyframes bl{to{background:#ff6a5c}}
 #st.fl{animation:fl .4s}@keyframes fl{50%{background:#ff4b3a}}
 #star{position:absolute;left:-95px;top:-95px;width:190px;height:190px;pointer-events:none;transition:opacity .2s;overflow:visible}
 #star path{fill:#ffffff24;stroke:#ffffff70;stroke-width:1.5}
 #star .sel{fill:#ffffffd9;stroke:#1b1210}
-#star .in{fill:#e8202f;stroke:#fff;stroke-width:3}
+#star .in{fill:#d3222b;stroke:#fff;stroke-width:3}
 #green{opacity:0;fill:#23b45c!important;stroke:#eafff0!important;stroke-width:3!important}#green.on{opacity:1}
 #ring{fill:none;stroke:var(--green);stroke-width:5;opacity:0}#ring.go{animation:ring .5s ease-out}@keyframes ring{from{opacity:1;r:24px}to{opacity:0;r:78px}}
 #say{position:absolute;left:0;right:0;top:22%;text-align:center;font:600 34px/1 "Grenze Gotisch",Georgia,serif;opacity:0;pointer-events:none}

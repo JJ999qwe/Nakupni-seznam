@@ -58,8 +58,8 @@ class Fighter {
         if (a.charging && !a.held) { a.charging = false; if (this.t > a.wind + .26) a.heavy = true; }
         if (this.t >= a.wind + (a.charging ? .3 : 0)) { if (a.charging) { a.heavy = true; a.charging = false; this.use(this.W.stam * .5); } this.go('strike'); Snd.whoosh(a.heavy || a.master); this.game.on('swing', this); } break;
       case 'strike': if (this.t >= a.strike) { this.go('follow'); this.resolve(a); } break;
-      case 'follow': if (this.t >= .14) { this.go('recover'); this.atk = null; } break;
-      case 'recover': if (this.t >= (this.isPlayer ? .24 : .3)) this.go('idle'); break;
+      case 'follow': if (this.t >= .18) { this.go('recover'); this.atk = null; } break;
+      case 'recover': if (this.t >= (this.isPlayer ? .28 : .36)) this.go('idle'); break;
       case 'recoil': if (this.t >= (this.lock ? .75 : .6)) { this.lock = 0; this.go('idle'); } break;
       case 'hurt': if (this.t >= (this.isPlayer ? .26 : .4)) this.go('idle'); break;
       case 'stun': if (this.t >= 1.15) this.go('idle'); break;
@@ -71,20 +71,20 @@ class Fighter {
     this.move(dt); this.animate(dt);
   }
   move(dt) {
-    let sp = { idle: this.blocking ? 1.5 : 2.5, wind: 1.3, strike: .6, follow: .5, recover: 1.4 }[this.state] || 0; if (this.isPlayer && this.game.sprint && this.state === 'idle' && !this.blocking) sp = 4.2;
+    let sp = { idle: this.blocking ? 1.35 : 2.2, wind: 1.2, strike: .6, follow: .5, recover: 1.4 }[this.state] || 0; if (this.isPlayer && this.game.sprint && this.state === 'idle' && !this.blocking) sp = 3.7; sp *= 1 - this.spec.armor * .04;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let x = this.want.x * sp, z = this.want.z * sp; if (this.state === 'dodge') { const k = 5.4 * (1 - this.t / .36 * .7); x = this.dd[0] * k; z = this.dd[1] * k; }
     const foe = this.game.target(this); if ((this.state === 'wind' || this.state === 'strike') && foe && !foe.dead) { const d = this.dist(foe) - this.W.reach * .74; if (d > 0 && d < 2) z -= Math.min(d * 5, 3); }
-    const k = 1 - Math.exp(-11 * dt); this.vel.x += (x - this.vel.x) * k; this.vel.z += (z - this.vel.z) * k; const wx = this.vel.x * c + this.vel.z * s, wz = -this.vel.x * s + this.vel.z * c;
+    const k = 1 - Math.exp(-(this.state === 'dodge' ? 16 : 7.5) * dt); this.vel.x += (x - this.vel.x) * k; this.vel.z += (z - this.vel.z) * k; let wx = this.vel.x * c + this.vel.z * s, wz = -this.vel.x * s + this.vel.z * c;
     if (!this.dead) { this.pos.x += wx * dt; this.pos.z += wz * dt; } this.pos.addScaledVector(this.push, dt); this.push.multiplyScalar(Math.exp(-7 * dt)); const r = Math.hypot(this.pos.x, this.pos.z); if (r > ARENA_R) { this.pos.x *= ARENA_R / r; this.pos.z *= ARENA_R / r; }
-    this.stepD += Math.hypot(this.vel.x, this.vel.z) * dt; if (this.stepD > .92 && !this.dead) { this.stepD = 0; Snd.step(this.isPlayer ? .1 : .05); World.emit(new V3(this.pos.x, .04, this.pos.z), new V3(0, .3, 0), 1, 'dust'); }
+    this.stepD += Math.hypot(this.vel.x, this.vel.z) * dt; if (this.stepD > .8 && !this.dead) { this.stepD = 0; Snd.step(this.isPlayer ? .1 : .06, this.spec.armor); World.emit(new V3(this.pos.x, .03, this.pos.z), new V3(-wx * .2, .7, -wz * .2), 3, 'mud'); if (this.isPlayer) this.game.foot = 1; }
   }
   animate(dt) {
-    const P = this.P, a = this.atk, S = this.state, cur = this.cur, f = this.from; let to, k = null, tw = 0, ln = -.05, cr = .02, kick = 0, sh = SH.idle;
+    const P = this.P, a = this.atk, S = this.state, cur = this.cur, f = this.from; let to, k = null, tw = 0, ln = -.05, cr = .03, kick = 0, step = 0, sh = SH.idle;
     const z = a ? a.z : this.guard;
-    if (S === 'wind') { to = P.wind[z]; k = ease.out(clamp(this.t / a.wind, 0, 1)); tw = TWIST[z][0]; ln = z === 'U' ? .06 : -.03; cr = .05; sh = SH.atk; if (a.charging) tw *= 1.25; }
-    else if (S === 'strike') { to = P.hit[z]; k = ease.in(clamp(this.t / a.strike, 0, 1)); tw = -TWIST[z][0] * .5; ln = -.24; cr = .1; sh = SH.atk; }
-    else if (S === 'follow') { to = P.end[z]; k = ease.out(clamp(this.t / .14, 0, 1)); tw = -TWIST[z][0]; ln = -.22; cr = .1; sh = SH.atk; }
-    else if (S === 'recover') { to = P.guard[this.guard]; k = ease.io(clamp(this.t / .3, 0, 1)); }
+    if (S === 'wind') { to = P.wind[z]; const q = clamp(this.t / a.wind, 0, 1); k = this.isPlayer ? ease.out(q) : ease.io(Math.min(1, q * 1.18)); tw = TWIST[z][0] * 1.25; step = -.25; ln = z === 'U' ? .06 : -.03; cr = .05; sh = SH.atk; if (a.charging) tw *= 1.25; }
+    else if (S === 'strike') { to = P.hit[z]; k = ease.in(clamp(this.t / a.strike, 0, 1)); tw = -TWIST[z][0] * .7; ln = -.27; cr = .12; step = 1; sh = SH.atk; }
+    else if (S === 'follow') { to = P.end[z]; k = ease.out(clamp(this.t / .18, 0, 1)); tw = -TWIST[z][0] * 1.15; ln = -.3; cr = .13; step = 1; sh = SH.atk; }
+    else if (S === 'recover') { to = P.guard[this.guard]; k = ease.io(clamp(this.t / .36, 0, 1)); }
     else if (S === 'recoil') { to = P.wind[this.guard]; k = null; tw = TWIST[this.guard][0]; ln = .16; }
     else if (S === 'hurt') { to = P.hurt.U; tw = .3; ln = .16; cr = .06; }
     else if (S === 'stun') { to = P.stun.U; ln = -.34 + Math.sin(this.t * 9) * .04; cr = .16; sh = SH.atk; }
@@ -96,7 +96,7 @@ class Fighter {
     else { const r = 1 - Math.exp(-dt * (this.blocking ? 24 : S === 'dead' ? 7 : 12)); cur.p.lerp(to.p, r); cur.q.slerp(to.q, r); }
     const r2 = 1 - Math.exp(-dt * (this.blocking ? 22 : 10)); this.scur.p.lerp(sh.p, r2); this.scur.q.slerp(sh.q, r2); this.kickK = kick;
     if (S === 'idle' && !this.blocking) { const b = Math.sin(uTime.value * 1.9 + (this.isPlayer ? 0 : 2)) * .0009; cur.p.y += b; }
-    const v = this.view; if (this.isPlayer) v.set(cur, this.scur, { kick }); else { v.root.position.set(this.pos.x, v.root.position.y, this.pos.z); v.root.rotation.y = this.yaw; v.root.rotation.order = 'YXZ'; v.set(cur, this.scur, { vx: this.vel.x, vz: this.vel.z, twist: tw, lean: ln, crouch: cr, kick, dead: this.deadT, back: this.fallBack }, dt); }
+    const v = this.view; if (this.isPlayer) v.set(cur, this.scur, { kick, br: Math.sin(uTime.value * (1.7 + (1 - this.st / 100) * 2.4)) * (.002 + (1 - this.st / 100) * .007) }); else { v.root.position.set(this.pos.x, v.root.position.y, this.pos.z); v.root.rotation.y = this.yaw; v.root.rotation.order = 'YXZ'; v.set(cur, this.scur, { vx: this.vel.x, vz: this.vel.z, twist: tw, lean: ln, crouch: cr, kick, step, tired: 1 - this.st / 100, dead: this.deadT, back: this.fallBack }, dt); }
   }
 
   // ---- vyhodnocení zásahu ----
