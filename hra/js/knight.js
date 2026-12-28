@@ -160,34 +160,63 @@ class Knight {
       else { mesh(loft([[-.1, .062, .058, .08], [-.17, .061, .055, .078], [-.28, .05, .048, .058], [-.4, .046, .048, .05]], { seg: 24, roll: .004, f: (q, v) => 1 + Math.sin(v * 22 + q) * .02 }), MAT.leather, 0, 0, 0, b); mesh(loft([[-.095, .066, .061, .084], [-.13, .066, .061, .084]], { seg: 22, sub: 2 }), MAT.leatherD, 0, 0, 0, b); }
       const fm = tier === 2 ? S : MAT.leather, sb = loft([[.06, .036, .036], [.02, .041, .045, .04], [-.02, .044, .045, .04, -.005], [-.07, .046, .038, .04, -.018], [-.12, .042, .024, .04, -.03], [-.175, .025, .012, .036, -.036], [-.2, .004, .003, .02, -.04]].map(q => [q[0], q[1], q[2], q[3], q[4]]), { seg: 20, sub: 3, f: tier === 2 ? (q, v) => 1 + (v * 9 % 1) * .035 : null }); // podél chodidla
       sb.rotateX(Math.PI / 2); { const P = sb.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, Math.max(P.getY(i) * 1 - .035, -.083)); sb.computeVertexNormals(); } mesh(sb, fm, 0, 0, 0, f); mesh(loft([[.045, .043, .046], [-.03, .047, .05], [-.082, .044, .05]], { seg: 18, sub: 2 }), fm, 0, 0, 0, f); R.add(a, b, f); return { a, b, f, foot: new V3() }; });
-    this.weapon = buildWeapon(weapon); R.add(this.weapon); const f1 = fist(tier, S); this.weapon.add(f1);
-    this.W = WEAPONS[weapon]; if (this.weapon.userData.off) { const f2 = fist(tier, S); f2.position.y = this.weapon.userData.off; this.weapon.add(f2); }
+    this.weapon = buildWeapon(weapon); R.add(this.weapon); this.hands = [bake(fist(tier, S))]; // dlaně jsou zvlášť, aby padlý mohl zbraň pustit
+    this.W = WEAPONS[weapon]; if (this.weapon.userData.off) this.hands.push(bake(fist(tier, S))); R.add(...this.hands);
     if (this.W.type === 'one') { this.shield = buildShield(A); R.add(this.shield); }
     this.arm.forEach(a => { bake(a.A); bake(a.B); }); this.leg.forEach(l => { bake(l.a); bake(l.b); bake(l.f); }); bake(this.weapon); this.shield && bake(this.shield); bake(this.head, [this.face]); bake(sk); bake(T, [this.head, this.cloak]);
-    this.CH = new V3(0, 1.38, 0); this.phase = 0; this.tw = this.ln = this.drop = 0; this.im = [0, 0, 0]; this.iv = [0, 0, 0]; this.hd = [0, 0]; this.lunge = 0;
+    this.CH = new V3(0, 1.38, 0); this.im = [0, 0, 0]; this.iv = [0, 0, 0]; this.hd = [0, 0]; this.feet = new Feet(); this.lv = [0, 0]; this.ac = [0, 0]; this.dropP = null;
+    const n = x => ({ x, v: 0 }); this.b = { hip: n(0), tw: n(0), ln: n(0), rl: n(0), cr: n(.03), sh: n(0), sx: n(0), y: n(.88), hx: n(0), kn: n(0) }; // pružiny těla
   }
   shove(x, z, y, k) { this.iv[0] += z * k; this.iv[1] += y * k; this.iv[2] -= x * k; } // náraz do těla: lokální směr a síla
-  // p: poloha a natočení zbraně, sh: štít, m: {vx, vz (lokální rychlost), twist, lean, crouch, kick, dead}
+  // P: poloha a natočení zbraně, sh: štít, m: {vx, vz (místní rychlost), hip, twist (boky a hrudník), lean, roll, crouch, shift (váha vpřed/vzad), lead, step, w (tuhost), kick, dead, back}
   set(P, sh, m, dt) {
     if (this.face) { const hurt = Math.abs(this.iv[0]) + Math.abs(this.iv[1]) + Math.abs(this.iv[2]); this.face.anim(dt, clamp(Math.max((m.step || 0) * .95, hurt * .5, (m.tired || 0) * .45 * (.6 + .4 * Math.sin(uTime.value * 4))), 0, 1), clamp(.35 + (m.step ? .65 : 0) + hurt * .3, 0, 1), m.dead || 0); }
-    const k = 1 - Math.exp(-14 * dt), R = this.root; this.tw += (m.twist - this.tw) * k; this.ln += (m.lean - this.ln) * k; this.drop += (m.crouch - this.drop) * k;
-    for (let i = 0; i < 3; i++) { this.iv[i] += (-this.im[i] * 130 - this.iv[i] * 13) * dt; this.im[i] += this.iv[i] * dt; } this.lunge += ((m.step || 0) - this.lunge) * (1 - Math.exp(-13 * dt));
-    const T0 = uTime.value + this.root.id, sx = Math.sin(T0 * .75) * .016, tired = m.tired || 0;
-    const sp = Math.hypot(m.vx, m.vz), dead = m.dead || 0; this.phase += sp * dt * 3.4; const w = Math.min(1, sp / 1.2);
-    const hip = .93 - .05 - this.drop - Math.abs(Math.sin(this.phase)) * .02 * w - (dead ? Math.min(.36, dead * 1.1) : 0), br = Math.sin(T0 * (1.7 + tired * 2.2)) * (.007 + tired * .022), roll = Math.sin(this.phase) * .035 * w;
-    const T = this.torso; T.position.set(sx + Math.sin(this.phase) * .018 * w, hip + .06 + br * .3, -this.lunge * .1); T.rotation.set(this.ln + br + this.im[0], this.tw + this.im[1], this.im[2] - sx * .8 + roll, 'YXZ'); this.skirt.position.set(T.position.x, hip + .065, T.position.z); this.skirt.rotation.set(this.ln * .3 + m.vz * .035 + Math.sin(this.phase * 2) * .02 * w, this.tw * .45, -m.vx * .04 + roll * -.6, 'YXZ'); this.hd[0] += (this.im[0] - this.hd[0]) * (1 - Math.exp(-7 * dt)); this.hd[1] += (this.tw + this.im[1] - this.hd[1]) * (1 - Math.exp(-9 * dt)); this.head.rotation.set(-this.ln * .8 - br * .7 - this.hd[0] * 1.5, -this.hd[1] * .85, -this.im[2] * 1.3 - roll, 'YXZ'); if (this.cloak) { this.cloak.rotation.x = -this.ln * .8 - clamp(m.vz, -2, 0) * .12 + Math.sin(T0 * 1.3) * .02; }
-    const low = hip - .88; // hrudník klesá s pokrčením
-    this.weapon.position.copy(P.p).add(this.CH); this.weapon.position.y += low; this.weapon.position.z += this.ln * .5 - this.lunge * .1; this.weapon.position.x += T.position.x + this.im[2] * -.3; this.weapon.position.y += br * .35; this.weapon.quaternion.copy(P.q); T.updateMatrix(); this.weapon.updateMatrix();
-    if (this.shield) { this.shield.position.copy(sh.p).add(this.CH); this.shield.position.y += low; this.shield.position.z += this.ln * .5 - this.lunge * .1; this.shield.position.x += T.position.x; this.shield.quaternion.copy(sh.q); this.shield.updateMatrix(); }
-    const s = _v1, h = _v2, pole = _v3;
-    for (let i = 0; i < 2; i++) { s.copy(this.sho[i]).applyMatrix4(T.matrix); if (i === 0) h.set(0, 0, .06).applyMatrix4(this.weapon.matrix); else if (this.shield) h.set(.03, -.02, .06).applyMatrix4(this.shield.matrix); else h.set(0, this.weapon.userData.off || -.12, .06).applyMatrix4(this.weapon.matrix); pole.set(i ? -.65 : .65, -1, .35); ik2(this.arm[i].A, this.arm[i].B, s, h, pole, .3, .28); }
-    const dx = sp > .05 ? m.vx / sp : 0, dz = sp > .05 ? m.vz / sp : 0;
-    this.leg.forEach((L, i) => { const sd = i ? -1 : 1, ph = this.phase + i * Math.PI, sw = Math.sin(ph) * .23 * w, lift = Math.max(0, Math.cos(ph)) * .11 * w; const f = L.foot; f.set(sd * .15 + dx * sw, .085 + lift, (i ? -.17 : .19) * (1 - w * .5) + dz * sw - (i === 0 ? 0 : this.lunge * .42)); if (i === 1) f.y += Math.sin(Math.min(1, this.lunge) * 3.14) * .05;
-      if (i === 0 && m.kick) { f.x = lerp(f.x, .04, m.kick); f.y = lerp(f.y, .78, m.kick); f.z = lerp(f.z, -.8, m.kick); }
-      s.set(sd * .095 + T.position.x, hip, T.position.z); h.copy(f); pole.set(sd * .22, .1, -1); ik2(L.a, L.b, s, h, pole, .445, .43); L.f.position.copy(f); L.f.rotation.set(lift * 2.4 + (i === 0 && m.kick ? m.kick * 1.3 : 0), -sd * .28 - (i ? 0 : .25), 0, 'YXZ'); });
-    if (dead) { const t = clamp((dead - .34) / .72, 0, 1), bn = clamp((dead - 1.06) / .3, 0, 1), e = t * t * (1 - .035 * Math.sin(bn * 3.14)); R.rotation.z = e * .16 * (m.back ? 1 : -1); R.rotation.x = e * 1.5 * (m.back ? 1 : -1); R.position.y = e * .13 + (t >= 1 ? 0 : Math.sin(t * 3.14) * .03); }
+    const R = this.root, T = this.torso, B = this.b, dead = m.dead || 0, tired = m.tired || 0, T0 = uTime.value + this.root.id, W = m.w || 10;
+    for (let i = 0; i < 3; i++) { this.iv[i] += (-this.im[i] * 130 - this.iv[i] * 13) * dt; this.im[i] += this.iv[i] * dt; }
+    if (dt > .003) { const k = 1 - Math.exp(-9 * dt); this.ac[0] += (clamp((m.vx - this.lv[0]) / dt, -14, 14) - this.ac[0]) * k; this.ac[1] += (clamp((m.vz - this.lv[1]) / dt, -14, 14) - this.ac[1]) * k; this.lv = [m.vx, m.vz]; }
+    const kneel = sm(0, .44, dead), ft = clamp((dead - .42) / .6, 0, 1), fall = ft * ft, bk = m.back ? 1 : -1;
+    // nohy stojí ve světě, tělo se nad nimi nese
+    const sway = Math.sin(T0 * .75), wob = m.stun ? Math.sin(T0 * 5.2) : 0; if (!dead) this.feet.update(R, m.lead || 1, .145 + (m.crouch || 0) * .35, .185 + (m.crouch || 0) * .4 + Math.sin(T0 * .23) * .035, (m.step || 0) * .26, !!m.rush, dt); if (this.feet.land && !dead) B.cr.v += this.feet.land * .55;
+    const F = this.feet.f, lone = F[0].t < 1 ? -1 : F[1].t < 1 ? 1 : 0; Spr.num(B.sx, lone * .035 + sway * .014, 9, .8, dt); Spr.num(B.sh, m.shift || 0, W * 1.1, .9, dt);
+    Spr.num(B.hip, m.hip ?? m.twist * .5, W * 1.35, .85, dt); Spr.num(B.tw, m.twist, W, .72, dt); Spr.num(B.ln, m.lean + clamp(this.ac[1] * .016, -.16, .16), W * .9, .75, dt); Spr.num(B.rl, (m.roll || 0) - clamp(this.ac[0] * .013, -.17, .17) + wob * .07, W * .8, .7, dt); Spr.num(B.cr, m.crouch, Math.max(11, W * .8), .62, dt);
+    const br = Math.sin(T0 * (1.7 + tired * 2.2)) * (.007 + tired * .022) * (dead ? 0 : 1); let hip = .88 - B.cr.x + br * .25; const px = B.sx.x, pz = -B.sh.x;
+    if (!dead) for (let i = 0; i < 2; i++) { const l = F[i].l, d = Math.hypot(l.x - (i ? -1 : 1) * .095 - px, l.z - pz); hip = Math.min(hip, l.y + Math.sqrt(Math.max(.2, .868 ** 2 - d * d))); } Spr.num(B.y, hip, 34, 1, dt); hip = dead ? lerp(lerp(B.y.x, .47, kneel), .84, fall) : Math.min(B.y.x, hip + .02);
+    const hy = B.hip.x, tw = B.tw.x + this.im[1], ln = B.ln.x, rl = B.rl.x;
+    T.position.set(px, hip + .06, pz); T.rotation.set(ln + br + this.im[0] - kneel * (1 - fall) * .3 * (m.back ? -.6 : 1), tw + kneel * .2, this.im[2] + rl - px * .7, 'YXZ');
+    this.skirt.position.set(px, hip + .065, pz); this.skirt.rotation.set(ln * .3 + m.vz * .035 + (F[0].l.z + F[1].l.z) * -.06, hy, -m.vx * .035 - px * .5, 'YXZ');
+    this.hd[0] += (this.im[0] - this.hd[0]) * (1 - Math.exp(-7 * dt)); this.hd[1] += (tw - this.hd[1]) * (1 - Math.exp(-13 * dt)); this.head.rotation.set(-ln * .8 - br * .7 - this.hd[0] * 1.5 + (m.stun ? -.25 : 0) - kneel * .35 * bk * -1, -this.hd[1] * .9 * (1 - fall) + fall * .5, -this.im[2] * 1.3 - rl * .8 + wob * .06, 'YXZ');
+    if (this.cloak) { Spr.num(B.kn, clamp(-m.vz, 0, 3) * .13 - ln * .8 + hy * 0, 7, .5, dt); this.cloak.rotation.x = B.kn.x + Math.sin(T0 * 1.3) * .02; this.cloak.rotation.y = (hy - tw) * .5; }
+    // zbraň se nese s tělem
+    const low = hip - .88, wp = this.weapon, limp = dead ? sm(.2, .75, dead) : 0; if (!this.dropP) { wp.position.copy(P.p).add(this.CH); wp.position.y += low + br * .35; wp.position.z += ln * .5 + pz; wp.position.x += px + (rl + this.im[2]) * -.35; wp.quaternion.copy(P.q); wp.updateMatrix(); }
+    T.updateMatrix(); if (this.shield) { const q = this.shield; q.position.copy(sh.p).add(this.CH); q.position.y += low; q.position.z += ln * .5 + pz; q.position.x += px + rl * -.35; q.quaternion.copy(sh.q); q.updateMatrix(); }
+    const s = _v1, h = _v2, pole = _v3, H = this.hands, pole2 = this.W.type === 'pole'; let off = this.weapon.userData.off || -.12;
+    if (!this.dropP) for (let n = 0; n < 4; n++) for (let i = 0; i < 2; i++) { // paže mají pevnou délku: zbraň zůstane na dosah, po násadě ruka klouže
+      if (i && this.shield) { s.copy(this.sho[1]).applyMatrix4(T.matrix); h.set(.03, -.02, .06).applyMatrix4(this.shield.matrix); const d = h.distanceTo(s); if (d > ARM) { this.shield.position.addScaledVector(_l.subVectors(s, h), 1 - ARM / d); this.shield.updateMatrix(); } continue; }
+      s.copy(this.sho[i]).applyMatrix4(T.matrix); h.set(0, i ? off : 0, .06).applyMatrix4(wp.matrix); let d = h.distanceTo(s); if (d <= ARM) continue;
+      if (i && pole2) { let bo = off, bd = d; for (let q = -.62; q <= -.16; q += .02) { const e = h.set(0, q, .06).applyMatrix4(wp.matrix).distanceTo(s) + Math.abs(q - off) * .15; if (e < bd) { bd = e; bo = q; } } off = bo; h.set(0, off, .06).applyMatrix4(wp.matrix); d = h.distanceTo(s); if (d <= ARM) continue; }
+      wp.position.addScaledVector(_l.subVectors(s, h), 1 - ARM / d); wp.updateMatrix(); }
+    this.offS = this.offS === undefined ? off : this.offS + (off - this.offS) * (1 - Math.exp(-22 * dt)); off = this.offS; if (dead > .3 && !this.dropP) this.release(m.back);
+    for (let i = 0; i < 2; i++) { const o = i ? this.shield ? 0 : off : 0, hd = i && this.shield ? null : H[i]; s.copy(this.sho[i]).applyMatrix4(T.matrix);
+      if (i && this.shield) h.set(.03, -.02, .06).applyMatrix4(this.shield.matrix); else { h.set(0, o, .06).applyMatrix4(this.dropP ? this.grip : wp.matrix); if (limp) { _l.set(i ? -.36 : .42, lerp(-.5, i ? .16 : -.24, fall), lerp(-.1, bk * .1, fall)).add(s); h.lerp(_l, limp); } }
+      s.addScaledVector(_l.subVectors(h, s).normalize(), .028); const up = clamp((h.y - s.y) * 2.6 + .3, 0, 1); pole.set((i ? -1 : 1) * lerp(.6, 1.1, up), lerp(-1, -.15, up), .35); ik2(this.arm[i].A, this.arm[i].B, s, h, pole, .3, .28);
+      if (hd) { hd.position.set(0, o, 0).applyMatrix4(this.dropP ? this.grip : wp.matrix); hd.quaternion.copy(this.dropP ? this.gripQ : wp.quaternion); if (limp) { _q.copy(this.arm[i].B.quaternion).multiply(_qh); hd.quaternion.slerp(_q, limp); hd.position.lerp(h, limp); } } }
+    if (this.dropP) this.fallWeapon(dt);
+    this.leg.forEach((L, i) => { const sd = i ? -1 : 1, g = F[i], f = L.foot; f.copy(g.l); let pt = g.pitch, ry = g.ly; const back = Math.max(0, f.z - pz - .2); if (g.t >= 1 && back && !dead) { const q = Math.min(.55, back * 1.7); pt -= q; f.y += q * .1; }
+      if (i === 0 && m.kick) { f.x = lerp(f.x, .04, m.kick); f.y = lerp(f.y, .8, m.kick); f.z = lerp(f.z, -.82, m.kick); pt += m.kick * 1.3; ry *= 1 - m.kick; }
+      if (dead) { f.set(lerp(g.l.x, sd * .15, kneel), lerp(g.l.y, .1, kneel), lerp(g.l.z, .36, kneel)); f.z = lerp(f.z, i ? .02 : -.04, fall); f.x = lerp(f.x, sd * (i ? .24 : .14), fall); pt = lerp(0, -1.25, kneel) * (1 - fall) - fall * .6; ry = -sd * .5 * fall; }
+      const cy = Math.cos(hy), sy = Math.sin(hy); s.set(px + sd * .095 * cy, hip, pz - sd * .095 * sy); h.copy(f); pole.set(sd * (.22 + .1 * Math.abs(ry)) + Math.sin(-ry) * .5, .1, -1); ik2(L.a, L.b, s, h, pole, .445, .43); L.f.position.copy(f); L.f.rotation.set(pt, ry, 0, 'YXZ'); });
+    if (dead) { const bn = clamp((dead - 1.02) / .3, 0, 1), e = fall * (1 - .035 * Math.sin(bn * 3.14)); R.rotation.z = e * .2 * bk; R.rotation.x = e * 1.5 * bk; R.position.y = e * .13; }
+  }
+  release(back) { // padlý pustí zbraň, ta dopadne sama
+    const w = this.weapon, R = this.root; R.updateMatrixWorld(true); this.grip = w.matrix.clone(); this.gripQ = w.quaternion.clone(); const p = new V3(), q = new Q(); w.matrixWorld.decompose(p, q, new V3()); this.dropP = { p, q, v: new V3(rand(-.5, .5), .5, rand(-.5, .5)), w: new V3(rand(-2, 2), rand(-1, 1), rand(-2, 2)), n: 0 };
+  }
+  fallWeapon(dt) {
+    const D = this.dropP, w = this.weapon, ax = _v1.set(0, 1, 0).applyQuaternion(D.q); if (D.n < 3) { D.v.y -= 9.8 * dt; D.p.addScaledVector(D.v, dt); _q.setFromEuler(new T3.Euler(D.w.x * dt, D.w.y * dt, D.w.z * dt)); D.q.premultiply(_q); }
+    const lo = Math.min(0, ax.y * w.userData.tip, ax.y * (w.userData.off || -.15)); if (D.p.y + lo < .035) { D.p.y = .035 - lo; if (D.v.y < -.6 && D.n < 3) { D.n++; this.onDrop?.(D.n); D.v.y *= -.25; } else D.v.y = Math.max(0, D.v.y); D.v.x *= Math.exp(-7 * dt); D.v.z *= Math.exp(-7 * dt); D.w.multiplyScalar(Math.exp(-9 * dt)); _v2.set(ax.x, 0, ax.z).normalize(); _q.setFromUnitVectors(ax, _v2); _q2.identity().slerp(_q, 1 - Math.exp(-11 * dt)); D.q.premultiply(_q2).normalize(); }
+    this.root.updateMatrixWorld(true); _m.compose(D.p, D.q, _one).premultiply(_m2.copy(this.root.matrixWorld).invert()); _m.decompose(w.position, w.quaternion, _v2); w.updateMatrix();
   }
 }
+const ARM = .6, _l = new V3(), _q = new Q(), _q2 = new Q(), _qh = new Q().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2), _m = new T3.Matrix4(), _m2 = new T3.Matrix4(), _one = new V3(1, 1, 1);
 const _v1 = new V3(), _v2 = new V3(), _v3 = new V3();
 
 class FPRig { // ruce a zbraň v pohledu první osoby

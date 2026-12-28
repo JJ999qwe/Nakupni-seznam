@@ -93,7 +93,9 @@ const Game = {
         break;
       }
       case 'kick': Snd.kick(); this.body(b, a, 6); World.emit(mid(b).setY(.15), new V3(0, .5, 0), 6, 'dust'); this.shake(b.isPlayer ? .6 : .25); if (x) UI.say(b.isPlayer ? 'Prolomený kryt!' : 'Kryt prolomen', b.isPlayer ? 'bad' : 'good'); else if (!b.isPlayer) this.ais[this.foes.indexOf(b)]?.hurt(); break;
-      case 'death': this.slow(.22, 1.1); this.cheer(1); uCheer.value = 1; setTimeout(() => { Snd.fall(a.spec.armor); this.shake(.3); World.emit(mid(a).setY(.08), new V3(0, .6, 0), 26, 'mud'); }, 1500); for (let i = 0; i < 3; i++) World.splat(a.pos, 1.5); Snd.drum(.05);
+      case 'knees': Snd.step(.22, a.spec.armor); World.emit(mid(a).setY(.05), new V3(0, .5, 0), 8, 'mud'); break;
+      case 'land': Snd.fall(a.spec.armor); this.shake(.3); World.emit(mid(a).setY(.08), new V3(0, .6, 0), 26, 'mud'); break;
+      case 'death': this.slow(.3, .8); this.cheer(1); uCheer.value = 1; if (!a.isPlayer) a.view.onDrop = n => Snd.clang(rand(.7, .9), .34 / n); for (let i = 0; i < 3; i++) World.splat(a.pos, 1.5); Snd.drum(.05);
         if (a.isPlayer) { UI.big('Padl jste', ''); this.finish(false); break; } this.kills++; { const n = this.foes.find(f => !f.dead); if (n) this.lockOn = n; else if (this.mode === 'turnaj') { UI.big('Vítězství', ''); this.finish(true); } else if (this.mode === 'preziti') { const me = this.me; UI.big('Vlna zdolána', 'Zdraví částečně obnoveno'); this.phase = 'between'; setTimeout(() => { if (this.me !== me || me.dead) return; me.hp = Math.min(me.maxHp, me.hp + 38); me.st = 100; me.bleed = 0; this.nextWave(); this.intro(); }, 2600); } }
     }
   },
@@ -148,7 +150,7 @@ const Game = {
     this.ais.forEach(a => { if (a.passive) a.cd = 9; if (this.phase === 'intro') { a.cd = rand(.5, 1.4); a.f.want.set(0, 0, 0); a.f.yaw = a.f.angTo(me); } else { a.update(dt); if (this.mode === 'cvik' && STEPS[this.step]?.guard && a.f.state === 'idle') { a.f.block(true); a.hold = 1; } } });
     me.update(dt); this.foes.forEach(f => { f.update(dt); if (!f.dead && (f.bt = (f.bt ?? 1) - dt * (1.6 - f.st / 100)) < 0) { f.bt = 1.7; const d = new V3(-Math.sin(f.yaw), -.15, -Math.cos(f.yaw)); World.emit(new V3(f.pos.x, 1.56, f.pos.z).addScaledVector(d, .24), d, 5, 'breath'); } }); if (me.st < 30 && !me.dead && (this.brT = (this.brT || 0) - dt) < 0) { this.brT = 1.05; Snd.breath(); }
     const all = [me, ...this.foes].filter(f => !f.dead); for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || .01, m = i ? 1.7 : 1.28; if (d < m) { const s = (m - d) / d / 2 * (i ? Math.min(1, dt * 4) : 1); a.pos.x -= dx * s; a.pos.z -= dz * s; b.pos.x += dx * s; b.pos.z += dz * s; } }
-    this.camera(real, dt); World.scene.updateMatrixWorld(); for (const f of [me, ...this.foes]) f.trail.update(f.view.weapon, f.state === 'strike' || f.state === 'follow', real); UI.hud(this);
+    this.camera(real, dt); World.scene.updateMatrixWorld(); for (const f of [me, ...this.foes]) f.trail.update(f.view.weapon, f.state === 'strike' || (f.state === 'follow' && !f.bounce), real); UI.hud(this);
   },
   camera(real, dt) {
     const me = this.me, c = this.cam, f = this.lockOn; this.trauma = Math.max(0, this.trauma - real * 1.9); this.lookX *= Math.exp(-real * 3); this.lookY *= Math.exp(-real * 3); this.roll *= Math.exp(-real * 6);
