@@ -22,7 +22,7 @@ const Game = {
 
   init() {
     try { this.r = new T3.WebGLRenderer({ canvas: $('c'), antialias: innerWidth < 700 || TOUCH, powerPreference: 'high-performance' }); } catch { $('load').textContent = 'Hra potřebuje WebGL, a to tento prohlížeč nemá zapnuté.'; return; }
-    const r = this.r; this.low = TOUCH || innerWidth < 700; this.pr = Math.min(devicePixelRatio, this.low ? 1.5 : 1.75); r.setPixelRatio(this.pr); r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+    const r = this.r; this.low = TOUCH || innerWidth < 700; this.pr = Math.min(devicePixelRatio, this.low ? 1.5 : 1.75); r.setPixelRatio(this.pr); r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = this.low ? 1.5 : 1.05;
     if (!this.low) Post.init(r); World.init(this.low); this.cam = new T3.PerspectiveCamera(68, 1, .03, 700); this.cam.rotation.order = 'YXZ'; World.scene.add(this.cam); World.setSky('dusk', r);
     const caster = this.caster = new T3.Mesh(new T3.CapsuleGeometry(.24, 1.2, 4, 10), new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); caster.castShadow = true; caster.visible = false; World.scene.add(caster);
     this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); this.slowF = 0; requestAnimationFrame(t => this.loop(t));

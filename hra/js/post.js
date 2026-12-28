@@ -62,10 +62,10 @@ const Post = {
       vec3 c=texture2D(t,v).rgb;float far=smoothstep(9.,34.,L)*dof;c=mix(c,texture2D(b0,v).rgb,far*.9);
       if(!sky){float a=0.,w=0.;for(int x=-1;x<=2;x++)for(int y=-1;y<=2;y++){vec2 q=v+(vec2(x,y)-.5)*px*2.;float dz=abs(vp(q).z-P.z),k=1./(.02+dz*8./max(1.,-P.z*.5));a+=texture2D(ao,q).x*k;w+=k;}a/=w;c*=mix(vec3(a),vec3(1.),a*.25)*mix(vec3(1.,.93,.86),vec3(1.),a);}
       float y0=C.y,y1=C.y+dir.y*L,dy=y1-y0,h=abs(dy)<.01?exp(-y0*fh):(exp(-max(y0,-2.)*fh)-exp(-max(y1,-2.)*fh))/(fh*dy);
-      float wsp=.55+.9*fb(vec3(W.xz*.11+vec2(T*.12,T*.05),T*.04));float f=1.-exp(-fd*max(0.,L-1.5)*(h*wsp+.12));float sn=max(dot(dir,sd),0.);vec3 fog=fc+sc*(pow(sn,6.)*.32+pow(sn,40.)*.5);c=mix(c,fog,clamp(f,0.,sky?.93:.97));
+      float wsp=.55+.9*fb(vec3(W.xz*.11+vec2(T*.12,T*.05),T*.04));float f=1.-exp(-fd*max(0.,L-1.5)*(h*wsp+.12));float sn=max(dot(dir,sd),0.);vec3 fog=fc+sc*(pow(sn,6.)*.32+pow(sn,40.)*.5);c=mix(c,fog,clamp(f,0.,sky?.42:.97));
       vec3 bl=texture2D(b1,v).rgb*.3+texture2D(b2,v).rgb*.3+texture2D(b3,v).rgb*.25+texture2D(b4,v).rgb*.15;c=mix(c,bl,.085);
-      c=aces(c);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat*(1.-hurt*.7));c*=mix(vec3(.93,.98,1.06),tint,smoothstep(0.,.55,l));c=mix(c,c*c*(3.-2.*c),.28);
-      vec2 q=v-.5;c*=1.-dot(q,q)*.7;c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));c+=(h3(vec3(gl_FragCoord.xy,rnd))-.5)*.035;gl_FragColor=vec4(c,1.);}`);
+      c=aces(c);float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat*(1.-hurt*.7));c*=mix(vec3(.93,.98,1.06),tint,smoothstep(0.,.55,l));c=mix(c,c*c*(3.-2.*c),.2);
+      vec2 q=v-.5;c*=1.-dot(q,q)*.24;c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c));c+=(h3(vec3(gl_FragCoord.xy,rnd))-.5)*.035;gl_FragColor=vec4(c,1.);}`);
   },
   size(w, h, pr) { const W = Math.max(2, w * pr | 0), H = Math.max(2, h * pr | 0); this.rt.setSize(W, H); this.ao.setSize(W >> 1, H >> 1); this.bl.forEach((b, i) => b.setSize(Math.max(2, W >> i + 1), Math.max(2, H >> i + 1))); this.u.px.value.set(1 / W, 1 / H); this.mAO.uniforms.px.value.set(2 / W, 2 / H); },
   pass(m, t) { this.quad.material = m; this.r.setRenderTarget(t); this.r.render(this.sc, this.cam); },

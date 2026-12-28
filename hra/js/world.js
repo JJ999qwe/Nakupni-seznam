@@ -63,11 +63,16 @@ const armsTex = A => A.tex || (A.tex = canvasTex(256, 320, (g, w, h) => {
   for (let i = 0; i < 26; i++) { const x = rand(0, w), y = h - rand(0, 1) ** 2 * h, q = rand(8, 46), a = g.createRadialGradient(x, y, 0, x, y, q); a.addColorStop(0, 'rgba(50,36,22,.3)'); a.addColorStop(1, 'rgba(50,36,22,0)'); g.fillStyle = a; g.fillRect(x - q, y - q, q * 2, q * 2); }
 }, [1, 1]));
 
+const flagTex = A => canvasTex(256, 320, (g, w, h) => { // čistší barvy než na štítech, jen jemné stárnutí
+  drawArms(g, w, h, A); for (let i = 0; i < 900; i++) { g.fillStyle = pick(['rgba(30,20,10,.05)', 'rgba(255,248,230,.06)']); g.fillRect(rand(0, w), rand(0, h), 1, rand(3, 22)); }
+}, [1, 1]);
+const FEST = ['#b3222c', '#e0ac2c', '#24589c', '#ece2ca', '#2f7a44']; // slavnostní barvy
+
 // ---- nebe ----
 const SKIES = { // fd = hustota mlhy, fh = jak rychle řídne s výškou
-  day: { top: '#8397a8', hor: '#c9ccc6', sun: '#ffe2ba', dir: [.62, .42, .66], int: 3.1, amb: .3, cloud: .78, fog: '#aeb3b0', fd: .03, fh: .16, ex: 1.32, sat: .9, tint: [1.02, 1, .96] },
-  grey: { top: '#6f7a82', hor: '#b4b7b3', sun: '#e9e6df', dir: [-.45, .7, .55], int: 1.9, amb: .5, cloud: 1.05, fog: '#9ba09f', fd: .046, fh: .13, ex: 1.62, sat: .8, tint: [.98, 1, 1] },
-  dusk: { top: '#5b6778', hor: '#d0b59c', sun: '#ffcfa4', dir: [.6, .34, .78], int: 3.9, amb: 1.1, cloud: .8, fog: '#94897f', fd: .034, fh: .17, ex: 1.42, sat: .86, tint: [1.03, 1, .94] }
+  day: { top: '#2f74bb', hor: '#a3c9e6', sun: '#ffeccb', dir: [.62, .55, .66], int: 3.6, amb: .75, cloud: .5, fog: '#c3d3dc', fd: .011, fh: .2, ex: 1.5, sat: 1.06, tint: [1.02, 1, .97] },
+  grey: { top: '#6f9ac0', hor: '#c6d8e4', sun: '#fff4e2', dir: [-.45, .7, .55], int: 2.7, amb: .8, cloud: .8, fog: '#c5cfd4', fd: .018, fh: .16, ex: 1.55, sat: .98, tint: [1, 1, 1] },
+  dusk: { top: '#4f82b8', hor: '#f2c88f', sun: '#ffd49c', dir: [.6, .36, .78], int: 4, amb: 1, cloud: .6, fog: '#d5c3ab', fd: .015, fh: .18, ex: 1.45, sat: 1.04, tint: [1.03, 1, .95] }
 };
 const std = (color, metalness, roughness, o) => new T3.MeshStandardMaterial(Object.assign({ color, metalness, roughness }, o));
 const skyMat = new T3.ShaderMaterial({
@@ -81,7 +86,7 @@ float f(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.;a*=.5
 void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.55));float s=max(dot(v,normalize(dir)),0.);
 c+=sun*(pow(s,8.)*.18+pow(s,90.)*.5+smoothstep(.9993,.9997,s)*6.);
 vec2 q=v.xz/(y+.12)*.9+t*.006;float k=smoothstep(1.-cl*.72,1.08-cl*.3,f(q)+.18);float lit=f(q+dir.xz*.18);
-c=mix(c,mix(sun*1.05,mix(top,hor,.6)*.75,smoothstep(.25,.75,lit)),k*smoothstep(.02,.22,y)*.85);
+c=mix(c,mix(vec3(1.)*.4+sun*.68,mix(top,hor,.8)*.92,smoothstep(.25,.75,lit)),k*smoothstep(.02,.22,y)*.85);
 gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -114,7 +119,8 @@ const World = {
     u.top.value.set(s.top); u.hor.value.set(s.hor); u.sun.value.set(s.sun); u.dir.value.set(...s.dir).normalize(); u.cl.value = s.cloud;
     this.sun.color.set(s.sun); this.sun.intensity = s.int; this.sun.position.copy(u.dir.value).multiplyScalar(34);
     this.hemi.intensity = this.low ? s.amb + .5 : s.amb; if (!this.low) { const p = Post.u, c = new T3.Color(s.sun).multiplyScalar(s.int * .32); p.fc.value.set(s.fog); p.sc.value.copy(c); p.sd.value.copy(u.dir.value); p.fd.value = s.fd; p.fh.value = s.fh; p.ex.value = s.ex; p.sat.value = s.sat; p.tint.value.setRGB(...s.tint); } this.hemi.color.set(s.top).lerp(new T3.Color(s.hor), .6); this.scene.fog && this.scene.fog.color.set(s.fog);
-    const pm = new T3.PMREMGenerator(renderer), old = this.env; this.env = pm.fromScene(this.envScene, .02, .1, 1000); this.scene.environment = this.env.texture; old && old.dispose(); pm.dispose();
+    const pm = new T3.PMREMGenerator(renderer), old = this.env, dull = x => { const l = x.r * .21 + x.g * .72 + x.b * .07; x.lerp(new T3.Color(l, l, l), .62); }; // odrazy a stíny míň modré než obloha
+    dull(u.top.value); dull(u.hor.value); dull(this.hemi.color); this.env = pm.fromScene(this.envScene, .02, .1, 1000); u.top.value.set(s.top); u.hor.value.set(s.hor); this.scene.environment = this.env.texture; old && old.dispose(); pm.dispose();
   },
   ground() { // udusané bláto s kalužemi, výpočet ve světových souřadnicích
     const m = new T3.MeshStandardMaterial({ roughness: 1, envMapIntensity: .9 });
@@ -155,22 +161,30 @@ const World = {
     const arm = (s, up) => { const g = up ? [[1.02, .055, .055], [1.2, .05, .05], [1.42, .035, .035]] : [[1.0, .06, .06], [.78, .055, .055], [.6, .04, .04]]; return loft(g, { seg: 7, sub: 1 }).translate(s * (up ? .24 : .245), 0, up ? -.02 : -.05); };
     const fold = (a, v) => 1 + Math.sin(a * 7 + 1) * .07 * (1 - v), tor = loft([[0, .25, .19], [.35, .22, .16], [.62, .175, .125], [.85, .2, .13], [1.02, .195, .11], [1.09, .1, .08], [1.14, .06, .06]], { seg: 12, sub: 1, f: fold });
     const hood = merge([loft([[1.06, .19, .15, .15], [1.13, .12, .115, .12], [1.24, .115, .06, .13], [1.36, .115, .075, .13], [1.42, .07, .06, .1], [1.45, .01, .01, .03]], { seg: 10, sub: 1 })]), cap = loft([[1.31, .118, .118], [1.35, .125, .13], [1.41, .1, .1], [1.44, .01, .01]], { seg: 10, sub: 1 });
-    const half = [pts.filter((_, i) => i % 3), pts.filter((_, i) => !(i % 3))]; half.forEach((P, h) => { const ph = new Float32Array(P.length).map(() => Math.random() * 2), add = (g, arr) => { g = g.clone(); g.setAttribute('ph', new T3.InstancedBufferAttribute(ph, 1)); const m = inst(g, cm('#fff'), P.length, (o, i) => { const p = P[i]; o.position.set(p[0], p[1], p[2]); o.rotation.y = p[3]; o.scale.setScalar(p[4]); }, false); P.forEach((_, i) => m.setColorAt(i, new T3.Color(pick(arr)))); };
+    const half = [pts.filter((_, i) => i % 3), pts.filter((_, i) => !(i % 3))]; half.forEach((P, h) => { const ph = new Float32Array(P.length).map(() => Math.random() * 2), add = (g, arr) => { g = g.clone(); g.setAttribute('ph', new T3.InstancedBufferAttribute(ph, 1)); const m = inst(g, cm('#fff'), P.length, (o, i) => { const p = P[i]; o.position.set(p[0], p[1], p[2]); o.rotation.y = p[3]; o.scale.setScalar(p[4]); }, false); P.forEach((_, i) => m.setColorAt(i, new T3.Color(pick(arr)).multiplyScalar(1.35))); };
       add(merge([tor, arm(1, h), arm(-1, 0)]), cols); add(loft([[1.1, .05, .06], [1.17, .07, .085], [1.25, .088, .1], [1.35, .085, .095], [1.4, .01, .01]], { seg: 10, sub: 2 }), skin); add(h ? cap : hood, cols); });
     // panská lóže
     const box = new T3.Group(); box.position.set(0, 0, -15.6); S.add(box); const cloth = (c, o) => worn(new T3.MeshStandardMaterial({ color: c, roughness: .95, side: T3.DoubleSide, bumpMap: TEX.weave, bumpScale: .6 }), { mud: 0, grime: .75, ...o });
     const B = (w, h, d, x, y, z, m) => { const b = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; box.add(b); return b; };
-    const red = cloth('#5c1a1e'), stripe = worn(new T3.MeshStandardMaterial({ roughness: .95, side: T3.DoubleSide, map: canvasTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#a89c84' : '#64211f'; g.fillRect(i * 32, 0, 32, h); } }) }), { mud: 0, grime: .8 });
+    const red = cloth('#9c2229', { grime: .4 }), stripe = worn(new T3.MeshStandardMaterial({ roughness: .95, side: T3.DoubleSide, map: canvasTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e6dcc4' : '#a3262b'; g.fillRect(i * 32, 0, 32, h); } }) }), { mud: 0, grime: .4 });
     B(6, 2.1, 4, 0, 1.05, 0, dark); for (const x of [-2.8, 2.8]) for (const z of [-1.8, 1.8]) B(.16, 3.2, .16, x, 3.6, z, wood); B(6, .9, .1, 0, 2.5, 1.95, wood); B(5.4, .75, .03, 0, 2.5, 2.02, red);
     const roof = new T3.Mesh(new T3.CylinderGeometry(.01, 1, 1, 4, 6, true).rotateY(Math.PI / 4), stripe); { const p = roof.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - Math.sin((p.getY(i) + .5) * 3.14) * .13); roof.geometry.computeVertexNormals(); } roof.scale.set(4.7, 1.5, 3.4); roof.position.set(0, 5.9, 0); roof.castShadow = true; box.add(roof);
     B(6.7, .4, .04, 0, 5.05, 2.4, stripe); for (const x of [-1.2, 0, 1.2]) { B(.8, 1.7, .3, x, 2.95, .4, dark); const p = new T3.Mesh(tor, cloth(x ? '#2b3440' : '#4d1c1c')); p.position.set(x, 2.1, .85); p.rotation.y = Math.PI; const h = new T3.Mesh(new T3.SphereGeometry(.105, 14, 12).scale(.85, 1.15, 1), std('#b98a6c', 0, .8)); h.position.set(x, 3.36, .85); const k = new T3.Mesh(cap, cloth('#241f1c')); k.position.set(x, 2.12, .85); box.add(p, h, k); }
     // praporce
     const NF = 14; inst(new T3.CylinderGeometry(.035, .055, 6.4, 7), dark, NF, (o, i) => { const a = (i + .5) / NF * 6.2832; o.position.set(Math.sin(a) * 11.7, 3.2, Math.cos(a) * 11.7); o.rotation.set(rand(-.03, .03), 0, rand(-.03, .03)); });
-    const fg = new T3.PlaneGeometry(1.5, 1.05, 18, 6).translate(.75, 0, 0); for (let i = 0; i < NF; i++) { const a = (i + .5) / NF * 6.2832, m = new T3.Mesh(fg, waveMat(new T3.MeshStandardMaterial({ map: armsTex((i % 2 ? HERO_ARMS : FOES[i / 2 % FOES.length]?.arms) || HERO_ARMS), side: T3.DoubleSide, roughness: .95, color: '#a9a39a' }), .17)); m.position.set(Math.sin(a) * 11.7, 5.7, Math.cos(a) * 11.7); m.rotation.y = -.35; m.castShadow = true; S.add(m); }
+    const FA = [...FOES.filter(f => !f.dark && f.arms.a !== '#17181c').map(f => f.arms), HERO_ARMS, { a: '#24589c', b: '#e0ac2c', div: 'pale', charge: 'none', c: '#fff' }, { a: '#ece2ca', b: '#b3222c', div: 'quarter', charge: 'none', c: '#fff' }], FT = FA.map(flagTex);
+    const fg = new T3.PlaneGeometry(2.1, 1.4, 18, 6).translate(1.05, 0, 0), fm = FT.map(map => waveMat(new T3.MeshStandardMaterial({ map, side: T3.DoubleSide, roughness: .9 }), .2)); for (let i = 0; i < NF; i++) { const a = (i + .5) / NF * 6.2832, m = new T3.Mesh(fg, fm[i * 2 % fm.length]); m.position.set(Math.sin(a) * 11.7, 5.6, Math.cos(a) * 11.7); m.rotation.y = -.35; m.castShadow = true; S.add(m); }
+    // šňůry s praporky mezi žerděmi
+    const NP = 13, at = (t, o) => { const k = Math.floor(t), q = t - k, a0 = (k + .5) / NF * 6.2832, a1 = (k + 1.5) / NF * 6.2832; return o.set(lerp(Math.sin(a0), Math.sin(a1), q) * 11.7, 4.75 - Math.sin(q * 3.1416) * .5, lerp(Math.cos(a0), Math.cos(a1), q) * 11.7); }, tri = new T3.BufferGeometry(); tri.setAttribute('position', new T3.Float32BufferAttribute([-.13, 0, 0, 0, -.36, .03, .13, 0, 0], 3)); tri.setAttribute('uv', new T3.Float32BufferAttribute([0, 1, .5, 0, 1, 1], 2)); tri.computeVertexNormals();
+    const pn = inst(tri, new T3.MeshStandardMaterial({ side: T3.DoubleSide, roughness: .9 }), NF * NP, (o, i) => { at((i + .5) / NP, o.position); o.rotation.set(rand(-.25, .25), Math.atan2(o.position.x, o.position.z), rand(-.08, .08)); }, false); for (let i = 0; i < NF * NP; i++) pn.setColorAt(i, new T3.Color(FEST[i % FEST.length]));
+    const rope = []; for (let i = 0; i < NF * 8; i++) rope.push(at(i / 8, new V3())); S.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(rope, true), NF * 16, .009, 4, true), dark));
+    // korouhve na palisádě
+    const hg = new T3.PlaneGeometry(.78, 1.12, 10, 6); { const p = hg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), v = .5 - y / 1.12; p.setZ(i, Math.sin(x * 13) * .025 * v); if (v > .99) p.setY(i, y + (1 - Math.abs(x) / .39) * .2); } hg.computeVertexNormals(); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, m = new T3.Mesh(hg, worn(new T3.MeshStandardMaterial({ map: FT[(i * 3 + 1) % FT.length], side: T3.DoubleSide, roughness: .9 }), { mud: .3, grime: .3 })); m.position.set(Math.sin(a) * 10.55, .98, Math.cos(a) * 10.55); m.rotation.y = a + Math.PI; m.castShadow = true; S.add(m); }
     // štíty na palisádě
     const sh = shieldGeo(.56, .72); for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * 6.2832 + rand(-.05, .05), m = new T3.Mesh(sh, worn(new T3.MeshStandardMaterial({ map: armsTex(pick(FOES).arms), roughness: .75, side: T3.DoubleSide }), { mud: .5, grime: .8 })); m.position.set(Math.sin(a) * 10.6, .88, Math.cos(a) * 10.6); m.rotation.set(0, a, rand(-.1, .1)); m.castShadow = true; S.add(m); }
     // stany
-    for (const [x, z, c, s] of [[-24, -14, '#8d8372', 1.2], [-29, -4, '#5b2624', 1.5], [25, -11, '#39434c', 1.4], [30, 2, '#8a8272', 1.2], [-26, 10, '#4b4f3a', 1.1], [22, 16, '#7b6641', 1.2]]) { const t = new T3.Mesh(loft([[0, 2.7, 2.7], [2.5, 2.3, 2.3], [2.6, 2.5, 2.5], [2.75, 2.35, 2.35], [4, 1.1, 1.1], [5.5, .05, .05]], { seg: 40, sub: 3, f: (a, v) => 1 + Math.sin(a * 12) * .025 }), cloth(c, { mud: 1.2 })); t.scale.setScalar(s * 1.2); t.position.set(x, 0, z); S.add(t); }
+    for (const [x, z, c, s] of [[-24, -14, '#cfc3a8', 1.2], [-29, -4, '#97302e', 1.5], [25, -11, '#3f6590', 1.4], [30, 2, '#cbbf9f', 1.2], [-26, 10, '#56754a', 1.1], [22, 16, '#c29a45', 1.2]]) { const t = new T3.Mesh(loft([[0, 2.7, 2.7], [2.5, 2.3, 2.3], [2.6, 2.5, 2.5], [2.75, 2.35, 2.35], [4, 1.1, 1.1], [5.5, .05, .05]], { seg: 40, sub: 3, f: (a, v) => 1 + Math.sin(a * 12) * .025 }), cloth(c, { mud: 1.2 })); t.scale.setScalar(s * 1.2); t.position.set(x, 0, z); S.add(t); }
     // hrad
     const st = new T3.MeshStandardMaterial({ map: TEX.stone, color: '#8f877b', roughness: 1 }), rf = new T3.MeshStandardMaterial({ color: '#4a342c', roughness: 1 }), C = new T3.Group(); C.position.set(26, 7, -118); C.rotation.y = -.2; S.add(C);
     const tw = (x, z, r, h, cone) => { const a = new T3.Mesh(new T3.CylinderGeometry(r, r * 1.08, h, 14), st); a.position.set(x, h / 2, z); C.add(a); const b = new T3.Mesh(new T3.CylinderGeometry(r * 1.18, r * 1.1, 2.4, 14), st); b.position.set(x, h, z); C.add(b); if (cone) { const c = new T3.Mesh(new T3.ConeGeometry(r * 1.35, r * 2.4, 14), rf); c.position.set(x, h + 1.2 + r * 1.2, z); C.add(c); } };

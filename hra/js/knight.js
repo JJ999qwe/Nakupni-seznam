@@ -12,7 +12,7 @@ const MAT = {
 const matCache = {}; // stejná látka = jeden materiál
 const fabric = (c, o = {}) => matCache[c + JSON.stringify(o)] ||= worn(std(c, 0, .97, { bumpMap: TEX.weave, bumpScale: 1.2, side: T3.DoubleSide }), { mud: .72, grime: .85, dent: .0016, ...o });
 const muted = (c, s = .55, l = .62) => { const k = new T3.Color(c), h = {}; k.getHSL(h); return '#' + k.setHSL(h.h, h.s * s, clamp(h.l * l, .04, .5)).getHexString(); };
-const gambeson = c => fabric(muted(c, .5, .42));
+const gambeson = c => fabric(muted(c, .7, .66));
 const mesh = (g, m, x = 0, y = 0, z = 0, p) => { const o = new T3.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; p && p.add(o); return o; };
 const lathe = (pts, n = 20, a = 0, l = 6.2832) => new T3.LatheGeometry(pts.map(p => new T3.Vector2(p[0], p[1])), n, a, l);
 const cyl = (a, b, h, n = 12) => new T3.CylinderGeometry(a, b, h, n);
