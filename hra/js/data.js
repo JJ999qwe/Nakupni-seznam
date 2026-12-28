@@ -31,13 +31,13 @@ const DIFFS = {
 
 // ai: wind = délka nápřahu, cd = pauza mezi útoky, block/perfect/master/dodge/feint/heavy = šance, chain = délka série
 const FOES = [
-  { name: 'Vávra z Podlesí', title: 'Zbrojnoš', bio: 'Meč drží teprve od žní. Máchá široce a hlásí každou ránu předem.', hp: 70, armor: 0, helm: 'kettle', weapon: 'mec', reward: 50,
+  { name: 'Vávra z Podlesí', title: 'Zbrojnoš', bio: 'Meč drží teprve od žní. Máchá široce a hlásí každou ránu předem.', hp: 70, armor: 0, helm: 'kettle', face: 'vavra', weapon: 'mec', reward: 50,
     arms: { a: '#8a5a24', b: '#e6d3a1', div: 'pale', charge: 'rake', c: '#4a2c10' }, sky: 'day',
     ai: { wind: .82, cd: [1, 1.9], block: .22, perfect: .02, master: 0, dodge: .04, feint: 0, heavy: .1, chain: 1, kick: .05 } },
-  { name: 'Ota Kovář', title: 'Měšťan', bio: 'Palcát si ukoval sám. Pomalý, ale jeho rány projdou vším.', hp: 95, armor: 0, helm: 'kettle', weapon: 'palcat', reward: 70,
+  { name: 'Ota Kovář', title: 'Měšťan', bio: 'Palcát si ukoval sám. Pomalý, ale jeho rány projdou vším.', hp: 95, armor: 0, helm: 'coif', face: 'ota', weapon: 'palcat', reward: 70,
     arms: { a: '#23262b', b: '#c9541f', div: 'chevron', charge: 'none', c: '#e9e2d2' }, sky: 'day',
     ai: { wind: .8, cd: [.8, 1.7], block: .3, perfect: .04, master: 0, dodge: .02, feint: 0, heavy: .35, chain: 2, kick: .15 } },
-  { name: 'Jindra Sokol', title: 'Zeman', bio: 'Rychlé nohy, rychlejší jazyk. Uskakuje a bodá.', hp: 85, armor: 1, helm: 'bascinet', weapon: 'dlouhy', reward: 95,
+  { name: 'Jindra Sokol', title: 'Zeman', bio: 'Rychlé nohy, rychlejší jazyk. Uskakuje a bodá.', hp: 85, armor: 1, helm: 'open', face: 'jindra', weapon: 'dlouhy', reward: 95,
     arms: { a: '#1f5aa6', b: '#f0e9d8', div: 'bend', charge: 'star', c: '#f2c230' }, sky: 'day',
     ai: { wind: .66, cd: [.6, 1.4], block: .36, perfect: .08, master: 0, dodge: .22, feint: .08, heavy: .1, chain: 2, kick: .05 } },
   { name: 'Hynek Věžník', title: 'Purkrabí', bio: 'Stojí za halapartnou jako za hradbou. Dostaňte se k němu blíž.', hp: 110, armor: 1, helm: 'great', weapon: 'halapartna', reward: 120,
@@ -56,7 +56,7 @@ const FOES = [
     arms: { a: '#121216', b: '#3a0d14', div: 'pale', charge: 'crown', c: '#e2b021' }, dark: true, sky: 'dusk',
     ai: { wind: .5, cd: [.3, .85], block: .5, perfect: .28, master: .13, dodge: .12, feint: .3, heavy: .25, chain: 4, kick: .22 } }
 ];
-const DUMMY = { name: 'Mistr Bernard', title: 'Učitel šermu', bio: '', hp: 9999, armor: 1, helm: 'kettle', weapon: 'dlouhy', reward: 0, sky: 'day',
+const DUMMY = { name: 'Mistr Bernard', title: 'Učitel šermu', bio: '', hp: 9999, armor: 1, helm: 'kettle', face: 'bernard', weapon: 'dlouhy', reward: 0, sky: 'day',
   arms: { a: '#b3202e', b: '#f0e9d8', div: 'chevron', charge: 'none', c: '#f0e9d8' },
   ai: { wind: .95, cd: [1.4, 2], block: 0, perfect: 0, master: 0, dodge: 0, feint: 0, heavy: 0, chain: 1, kick: 0 } };
 const HERO_ARMS = { a: '#a3182a', b: '#f0e9d8', div: 'quarter', charge: 'lionish', c: '#f2c230' };

@@ -7,7 +7,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
   float bs = 0., bn = 0.;
   for ( int i = 0; i < 9; i ++ ) { float r = sqrt( ( float( i ) + .5 ) / 9. ) * .009, a = float( i ) * 2.39996 + ign; float d = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r ) ); if ( d < shadowCoord.z - .0004 ) { bs += d; bn += 1.; } }
   if ( bn > 0. ) { float pen = clamp( ( shadowCoord.z - bs / bn ) * 69. * shadowRadius * .0022, .0007, .011 ); shadow = 0.;
-    for ( int i = 0; i < 16; i ++ ) { float r = sqrt( ( float( i ) + .5 ) / 16. ) * pen, a = float( i ) * 2.39996 + ign; shadow += texture2DCompare( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r, shadowCoord.z ); } shadow /= 16.; }
+    for ( int i = 0; i < 24; i ++ ) { float r = sqrt( ( float( i ) + .5 ) / 24. ) * pen, a = float( i ) * 2.39996 + ign; shadow += clamp( ( unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + vec2( cos( a ), sin( a ) ) * r ) ) - shadowCoord.z ) * 1400. + 1., 0., 1. ); } shadow /= 24.; }
 #elif defined( SHADOWMAP_TYPE_PCF )`);
 
 const NOISE = `
