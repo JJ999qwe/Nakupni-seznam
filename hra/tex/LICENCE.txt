@@ -1,0 +1,31 @@
+Povrchy a obličeje ve hře Rytířské klání
+========================================
+
+Vše v této složce je odvozené z děl uvolněných pod CC0 1.0 (volné dílo, bez povinnosti uvádět autora):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Poly Haven (polyhaven.com)
+  hlina_c, hlina_n     forrest_ground_03
+  sterk_c, sterk_n     rocky_trail
+  trava_c              leafy_grass
+  kamen_n              sandstone_cracks
+  skala_c, skala_n     rock_05
+  omitka_n             plaster_grey_04
+  latka_n              rough_linen
+  kuze_n               brown_leather
+
+ambientCG (ambientcg.com)
+  drevo_c, drevo_n     PaintedWood009C
+  ocel_n               Metal009, Metal041A
+  nasada_n             Wood048
+
+MakeHuman (makehumancommunity.org), autoři základní sítě, tvarů a pleti:
+Data Collection AB, Joel Palmius, Jonas Hauquier
+  tvar_*.webp, js/hlavy.js   jen hlava a krk, přetvarované a přebarvené pro jednotlivé postavy
+
+Vlastní
+  krouzky_n            kroužková zbroj, spočítaná skriptem hra/nastroje/povrchy.py
+
+Skeny byly převzaty z balíčků npm com.mavrodiev.asset-library, aframe-enviropacks,
+fitout-assets a ara3d-data, které je dál šíří pod stejnou licencí. Zmenšení, úpravy
+a skládání: hra/nastroje/povrchy.py a hra/nastroje/hlavy.py.

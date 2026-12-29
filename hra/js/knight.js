@@ -4,16 +4,17 @@
 
 const DS = { side: T3.DoubleSide };
 const MAT = {
-  steel: worn(std('#8d8f91', 1, .36, DS), { rust: .34, mud: .5, dent: .0011 }), steelD: worn(std('#66676a', 1, .46, DS), { rust: .42, mud: .45, dent: .001 }), black: worn(std('#26272a', 1, .42, DS), { rust: .24, mud: .5, dent: .0011 }),
-  blade: worn(std('#c3c6c8', 1, .3, { flatShading: true }), { rust: .1, mud: 0, dent: .0002 }), brass: worn(std('#8a6d3a', 1, .42), { rust: .25, mud: 0 }),
-  leather: worn(std('#3d2617', 0, .72, DS), { mud: .55, dent: .0014, grime: .8 }), leatherD: worn(std('#1f150e', 0, .78, DS), { mud: .4, grime: .7 }), wood: worn(std('#5a4129', 0, .72), { mud: 0, grime: .7 }),
-  mail: worn(std('#8b8d90', .9, .5, { map: TEX.mail, bumpMap: TEX.mail, bumpScale: 5, side: T3.DoubleSide }), { rust: .36, mud: .5, dent: .0008 }), hole: std('#020202', 0, 1, { envMapIntensity: 0 })
+  steel: worn(std('#8d8f91', 1, .36, DS), { rust: .34, mud: .5, dent: .0011, s: 'ocel' }), steelD: worn(std('#66676a', 1, .46, DS), { rust: .42, mud: .45, dent: .001, s: 'ocel' }), black: worn(std('#26272a', 1, .42, DS), { rust: .24, mud: .5, dent: .0011, s: 'ocel' }),
+  blade: worn(std('#cdd0d2', 1, .22, { flatShading: true }), { rust: .06, mud: 0, dent: .0001, s: 'ocel', pol: 1 }), brass: worn(std('#8a6d3a', 1, .42), { rust: .25, mud: 0, s: 'ocel' }),
+  leather: worn(std('#3d2617', 0, .72, DS), { mud: .55, dent: .0014, grime: .8, s: 'kuze' }), leatherD: worn(std('#1f150e', 0, .78, DS), { mud: .4, grime: .7, s: 'kuze' }), wood: worn(std('#5a4129', 0, .72), { mud: 0, grime: .7, s: 'nasada' }),
+  mail: worn(std('#8b8d90', .9, .5, { map: TEX.mail, bumpMap: TEX.mail, bumpScale: 5, side: T3.DoubleSide }), { rust: .36, mud: .5, dent: .0008, s: 'krouzky' }), hole: std('#020202', 0, 1, { envMapIntensity: 0 })
 };
 const matCache = {}; // stejná látka = jeden materiál
-const fabric = (c, o = {}) => matCache[c + JSON.stringify(o)] ||= worn(std(c, 0, .97, { bumpMap: TEX.weave, bumpScale: 1.2, side: T3.DoubleSide }), { mud: .72, grime: .85, dent: .0016, ...o });
+const fabric = (c, o = {}) => matCache[c + JSON.stringify(o)] ||= worn(std(c, 0, .97, { bumpMap: TEX.weave, bumpScale: 1.2, side: T3.DoubleSide }), { mud: .72, grime: .85, dent: .0016, s: 'latka', ...o });
 const muted = (c, s = .55, l = .62) => { const k = new T3.Color(c), h = {}; k.getHSL(h); return '#' + k.setHSL(h.h, h.s * s, clamp(h.l * l, .04, .5)).getHexString(); };
 const gambeson = c => fabric(muted(c, .7, .66));
-const mesh = (g, m, x = 0, y = 0, z = 0, p) => { const o = new T3.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; p && p.add(o); return o; };
+const RING = .088; // velikost výřezu kroužkového pletiva v metrech
+const mesh = (g, m, x = 0, y = 0, z = 0, p) => { if (m === MAT.mail) loftUV(g, RING); const o = new T3.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; p && p.add(o); return o; };
 const lathe = (pts, n = 20, a = 0, l = 6.2832) => new T3.LatheGeometry(pts.map(p => new T3.Vector2(p[0], p[1])), n, a, l);
 const cyl = (a, b, h, n = 12) => new T3.CylinderGeometry(a, b, h, n);
 const sph = (r, a = 16, b = 12) => new T3.SphereGeometry(r, a, b);
@@ -67,8 +68,8 @@ function buildWeapon(kind) {
   return g;
 }
 function buildShield(A) {
-  const g = new T3.Group(), f = mesh(shieldGeo(.56, .74), worn(std('#c4beb4', .05, .62, { map: armsTex(A), side: T3.DoubleSide }), { mud: .5, grime: .8, dent: .0012 }), 0, 0, 0, g);
-  const b = mesh(shieldGeo(.55, .73), std('#8f8577', 0, .9, { map: TEX.wood, side: T3.DoubleSide }), 0, 0, .012, g); b.castShadow = false;
+  const g = new T3.Group(), f = mesh(shieldGeo(.56, .74), worn(std('#c4beb4', .05, .62, { map: armsTex(A), side: T3.DoubleSide }), { mud: .5, grime: .8, dent: .0012, s: 'drevo', r: 1.6 }), 0, 0, 0, g);
+  const b = mesh(shieldGeo(.55, .73), worn(std('#8f8577', 0, .9, { map: TEX.wood, side: T3.DoubleSide }), { mud: .3, grime: .6, s: 'drevo', uv: 1 }), 0, 0, .012, g); b.castShadow = false;
   mesh(new T3.BoxGeometry(.3, .035, .012), MAT.leather, 0, .06, .04, g); mesh(new T3.BoxGeometry(.3, .035, .012), MAT.leather, 0, -.1, .04, g);
   mesh(sph(.045, 18, 10).scale(1, 1, .55), MAT.steelD, 0, .02, -.065, g); for (let i = 0; i < 9; i++) { const v = i / 8, y = .74 * (.43 - v * .55); for (const q of [-1, 1]) mesh(sph(.006, 6, 5), MAT.steelD, q * .265 * (v < .6 ? 1 : 1 - (v - .6) * .55), y, -.06 + (.265 ** 2) * .9 - .004, g); } return g;
 }
@@ -86,7 +87,7 @@ const RAW = {
   hit: { U: [[.02, -.06, -.62], [-.02, .22, -1], [0, -1, -.2]], R: [[.08, -.08, -.62], [.06, .08, -1], [-1, 0, 0]], L: [[-.02, -.08, -.62], [-.06, .08, -1], [1, 0, 0]], D: [[.03, -.08, -.78], [-.02, .1, -1], [0, -1, -.1]] },
   end: { U: [[-.06, -.46, -.5], [-.18, -.55, -.82], [0, -.8, .5]], R: [[-.34, -.28, -.36], [-.93, -.18, -.32], [-.3, 0, 1]], L: [[.32, -.28, -.36], [.93, -.18, -.32], [.3, 0, 1]], D: [[.05, -.12, -.66], [-.02, .08, -1], [0, -1, -.1]] },
   block: { U: [[.27, .2, -.42], [-.95, .2, -.22], [0, .9, -.4]], R: [[.26, -.24, -.46], [.12, .97, -.2], [1, 0, -.2]], L: [[-.2, -.24, -.46], [-.12, .97, -.2], [-1, 0, -.2]], D: [[.2, .02, -.46], [-.42, -.8, -.42], [-1, .3, -.2]] },
-  stun: { U: [[.3, -.46, -.26], [.5, -.72, -.5], [0, -.7, -1]] }, hurt: { U: [[.24, -.22, -.24], [.6, .6, -.4], [0, .3, -1]] }, dead: { U: [[.5, -.28, -.1], [.75, -.1, -.65], [0, 1, 0]] }, kick: { U: [[.26, -.1, -.24], [.5, .85, .1], [0, 0, -1]] }, rest: { U: [[.2, -.36, -.3], [-.12, .97, -.1], [0, 0, -1]] }
+  stun: { U: [[.3, -.46, -.26], [.5, -.72, -.5], [0, -.7, -1]] }, hurt: { U: [[.24, -.22, -.24], [.6, .6, -.4], [0, .3, -1]] }, dead: { U: [[.5, -.28, -.1], [.75, -.1, -.65], [0, 1, 0]] }, kick: { U: [[.26, -.1, -.24], [.5, .85, .1], [0, 0, -1]] }, rest: { U: [[.2, -.36, -.3], [-.12, .97, -.1], [0, 0, -1]] }, win: { U: [[.34, .5, -.06], [.12, 1, -.1], [0, 0, -1]] }, low: { U: [[.27, -.42, -.22], [.3, -.72, -.62], [0, -.6, .8]] }
 };
 const POSES = {}; for (const cls of ['two', 'one', 'pole']) { POSES[cls] = {}; for (const k in RAW) { POSES[cls][k] = {}; for (const z of 'URLD') { let [p, d, e] = RAW[k][z] || RAW[k].U; p = [...p]; d = [...d];
   if (cls === 'one') { p[0] += k === 'guard' || k === 'block' ? .1 : .05; if (k === 'block') { p = [.32, -.2, -.3]; d = [.35, .92, -.1]; e = [0, 0, -1]; } }
@@ -121,13 +122,13 @@ function armPair(tier, S, cloth) {
 }
 function fist(tier, S) { // prsty obemykají jílec kolem osy Y, předloktí přichází od +z
   const g = new T3.Group(), pl = tier > 1, m = tier ? S : MAT.leather, cap = (r, l) => new T3.CapsuleGeometry(r, l, 3, 8);
-  mesh(new T3.BoxGeometry(.05, .082, .06, 3, 3, 3), MAT.leather, .022, 0, .022, g).rotation.y = .5;
+  mesh(loft([[-.046, .008, .01], [-.041, .018, .023], [-.02, .0235, .031], [.018, .0235, .031], [.039, .019, .025], [.045, .008, .01]], { seg: 20, sub: 3, e: 2.7 }), MAT.leather, .02, 0, .025, g).rotation.y = .5;
   for (let i = 0; i < 4; i++) { const y = .033 - i * .0215, R = .031 - (i === 3 ? .003 : 0); [[.35, .022], [-.62, .02], [-1.62, .017]].forEach(([t, l], k) => { const a = t, x = Math.cos(a) * R, z = Math.sin(a) * R, f = mesh(cap(.0102 - k * .0008, l), k < 2 ? m : MAT.leather, x, y, z, g); f.rotation.set(Math.PI / 2, 0, 0); f.rotation.order = 'YXZ'; f.rotation.y = -a; }); if (pl) mesh(sph(.0088, 8, 6), S, Math.cos(-.1) * .044, y, Math.sin(-.1) * .044, g); }
   const th = mesh(cap(.0115, .03), m, -.018, .03, .024, g); th.rotation.set(.5, 0, -1.1);
   if (tier) { mesh(loft([[0, .05, .036, .03], [.05, .046, .036, .03], [.075, .034, .034]], { seg: 18, arc: [-1.7, 1.7], roll: .002 }).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2), S, .018, 0, -.004, g); }
   return g;
 }
-const wreath = A => { const g = new T3.TorusGeometry(.128, .017, 10, 64), P = g.attributes.position, c = new Float32Array(P.count * 3), a = new T3.Color(muted(A.a, .7, .8)), b = new T3.Color(muted(A.b, .7, .7)); for (let i = 0; i < P.count; i++) { const t = Math.atan2(P.getY(i), P.getX(i)), r = Math.hypot(P.getX(i), P.getY(i)) - .128, w = Math.sin(t * 9 + Math.atan2(P.getZ(i), r)); const k = w > 0 ? a : b, q = 1 + Math.abs(w) * .16; P.setXYZ(i, Math.cos(t) * (.128 + r * q), Math.sin(t) * (.128 + r * q), P.getZ(i) * q); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new T3.BufferAttribute(c, 3)); g.computeVertexNormals(); return mesh(g.rotateX(Math.PI / 2), worn(std('#fff', 0, .97, { vertexColors: true, bumpMap: TEX.weave }), { mud: 0, grime: .7 })); };
+const wreath = A => { const g = new T3.TorusGeometry(.128, .017, 10, 64), P = g.attributes.position, c = new Float32Array(P.count * 3), a = new T3.Color(muted(A.a, .7, .8)), b = new T3.Color(muted(A.b, .7, .7)); for (let i = 0; i < P.count; i++) { const t = Math.atan2(P.getY(i), P.getX(i)), r = Math.hypot(P.getX(i), P.getY(i)) - .128, w = Math.sin(t * 9 + Math.atan2(P.getZ(i), r)); const k = w > 0 ? a : b, q = 1 + Math.abs(w) * .16; P.setXYZ(i, Math.cos(t) * (.128 + r * q), Math.sin(t) * (.128 + r * q), P.getZ(i) * q); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new T3.BufferAttribute(c, 3)); g.computeVertexNormals(); return mesh(g.rotateX(Math.PI / 2), worn(std('#fff', 0, .97, { vertexColors: true, bumpMap: TEX.weave }), { mud: 0, grime: .7, s: 'latka' })); };
 function buildHelm(kind, S, A, tier) {
   const h = new T3.Group(), riv = (n, r, y, a0, a1, zk = 1, z0 = 0) => { for (let i = 0; i < n; i++) { const a = lerp(a0, a1, n > 1 ? i / (n - 1) : 0); mesh(sph(.0048, 7, 5), S, Math.sin(a) * r, y, -Math.cos(a) * r * zk + z0, h); } };
   if (kind === 'kettle') {
@@ -145,8 +146,8 @@ function buildHelm(kind, S, A, tier) {
   } else {
     const op = kind === 'open'; if (op) mesh(loft([[-.1, .108, .06, .128, .01], [-.03, .116, .09, .136, .01], [.066, .121, .115, .137, .009]], { seg: 40, roll: .003, arc: [.86, 5.42] }), S, 0, 0, 0, h);
     mesh(loft([...(op ? [] : [[-.1, .116, .06, .128, .01], [-.03, .124, .09, .136, .01]]), [op ? .058 : .05, .123, .115, .138, .008], [.12, .104, .112, .124, .012], [.185, .064, .07, .086, .026], [.235, .024, .026, .036, .036], [.25, .002, .002, .002, .04]], { seg: 44, ridge: .008, roll: .003 }), S, 0, 0, 0, h);
-    const v = new T3.Group(), vh = new T3.Group(); h.add(vh); vh.add(v); vh.position.y = v.position.y = 0; if (op) { vh.position.set(0, .035, 0); v.position.y = -.035; vh.rotation.x = 2; } mesh(loft([[-.196, .002, .002, .002, .012], [-.188, .01, .01, .01, .012], [-.155, .031, .031, .03, .008], [-.115, .062, .058, .056, .002], [-.06, .101, .085, .08], [-.01, .121, .098, .089], [.03, .125, .1, .09]], { seg: 44, e: 1.85 }).rotateX(Math.PI / 2).rotateY(0), S, 0, -.008, -.02, v); v.rotation.x = -.05;
-    for (const s of [-1, 1]) { if (!op) mesh(new T3.BoxGeometry(.066, .0085, .03), MAT.hole, s * .046, .06, -.094, h).rotation.set(.62, -s * .52, 0); if (!op) for (const y of [-.0095, .0095]) mesh(new T3.CapsuleGeometry(.0032, .066, 3, 6).rotateZ(Math.PI / 2), S, s * .0475, .0615 + y, -.106 + y * .45, h).rotation.set(0, -s * .52, 0); mesh(cyl(.017, .017, .014, 14).rotateZ(1.57), S, s * .128, .035, 0, h); for (let i = 0; i < (s > 0 ? 14 : 5); i++) { const r = i / 13; mesh(sph(.0036, 6, 5), MAT.hole, s * (.04 + (i % 4) * .0115), -.02 - (i / 4 | 0) * .0125, -.153 + (i % 4) * .02 + (i / 4 | 0) * .004, v); } }
+    const v = new T3.Group(), vh = new T3.Group(); h.add(vh); vh.add(v); vh.position.y = v.position.y = 0; if (op) { vh.position.set(0, .035, 0); v.position.y = -.035; vh.rotation.x = 2; } mesh(loft([[-.212, .002, .002, .002, .016], [-.206, .008, .008, .008, .015], [-.17, .021, .024, .022, .012], [-.12, .045, .046, .044, .005], [-.065, .079, .07, .066, .001], [-.015, .112, .092, .084], [.03, .126, .1, .09]], { seg: 44, e: 1.85 }).rotateX(Math.PI / 2).rotateY(0), S, 0, -.008, -.02, v); v.rotation.x = -.05;
+    for (const s of [-1, 1]) { if (!op) mesh(new T3.BoxGeometry(.066, .0085, .03), MAT.hole, s * .046, .06, -.094, h).rotation.set(.62, -s * .52, 0); if (!op) for (const y of [-.0095, .0095]) mesh(new T3.CapsuleGeometry(.0032, .066, 3, 6).rotateZ(Math.PI / 2), S, s * .0475, .0615 + y, -.106 + y * .45, h).rotation.set(0, -s * .52, 0); mesh(cyl(.017, .017, .014, 14).rotateZ(1.57), S, s * .128, .035, 0, h); for (let i = 0; i < (s > 0 ? 14 : 5); i++) { { const t = .3 + (i % 4) * .15, yy = -.004 - (i / 4 | 0) * .0155, R = lerp(.02, .112, t), H = lerp(.022, .088, t); mesh(sph(.0042, 6, 5), MAT.hole, s * R * Math.sqrt(Math.max(.1, 1 - ((yy + .004) / H) ** 2)) * 1.01, yy, -.19 + t * .158, v); } } }
     riv(18, op ? .1195 : .1255, -.082, op ? .95 : .5, op ? 5.33 : 5.78, 1.06, .012); if (kind === 'horned') { const c = mesh(loft([[0, .127, .121, .141], [.03, .125, .12, .14]], { seg: 60, sub: 2, roll: .002 }), MAT.brass, 0, .062, .009, h); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; const p = mesh(new T3.ConeGeometry(.012, .042, 4), MAT.brass, Math.sin(a) * .125, .112, -Math.cos(a) * .13 + .018, h); p.rotation.y = -a; } } else if (!op) { const w = wreath(A); w.position.set(0, .1, .014); w.scale.set(.9, 1, .97); h.add(w); }
   }
   if (kind === 'open') { mesh(loft([[-.235, .215, .15, .17], [-.18, .185, .138, .15], [-.13, .137, .112, .132], [-.095, .114, .09, .125], [-.082, .108, .05, .12, .01]], { seg: 40, f: (a, v) => 1 + Math.sin(a * 8 + 1) * .022 * (1 - v) }), MAT.mail, 0, 0, .008, h); mesh(loft([[-.1, .1, .06, .11, .012], [0, .1, .06, .115, .012], [.07, .1, .1, .115, .01]], { seg: 34, arc: [.8, 5.48] }), MAT.leather, 0, 0, 0, h); }
@@ -158,7 +159,7 @@ class Knight {
   constructor(spec) {
     const { arms: A, armor: tier, helm, weapon } = spec, S = spec.dark ? MAT.black : MAT.steel; this.tier = tier;
     const R = this.root = new T3.Group(), cloth = gambeson(A.a), T = this.torso = new T3.Group(); R.add(T); // T má počátek v pase
-    const coat = A.coat ||= worn(std('#c9c2b6', 0, .97, { map: armsTex(A), bumpMap: TEX.weave, side: T3.DoubleSide }), { mud: .8, grime: .8, dent: .0016 });
+    const coat = A.coat ||= worn(std('#c9c2b6', 0, .97, { map: armsTex(A), bumpMap: TEX.weave, side: T3.DoubleSide }), { mud: .8, grime: .8, dent: .0016, s: 'latka' });
     const BODY = k => [[-.03, .148 * k, .112 * k, .102 * k], [.05, .143 * k, .114 * k, .102 * k], [.15, .165 * k, .136 * k, .114 * k], [.26, .186 * k, .146 * k, .128 * k], [.36, .186 * k, .13 * k, .128 * k], [.43, .15 * k, .1 * k, .112 * k], [.475, .095, .08, .088], [.52, .075, .068, .074]];
     if (tier === 2) {
       mesh(loft([[.0, .146, .125, .108], [.05, .147, .132, .108], [.14, .172, .166, .12], [.23, .19, .18, .132], [.32, .189, .16, .134], [.4, .166, .122, .125], [.445, .135, .095, .11]], { seg: 52, ridge: .013, roll: .004, e: 2.25 }), S, 0, 0, 0, T);
@@ -179,7 +180,7 @@ class Knight {
     this.head = new T3.Group(); this.head.position.set(0, .635, -.01); const hm = buildHelm(helm, S, A, tier); this.head.add(hm); T.add(this.head); if (['kettle', 'coif', 'open'].includes(helm)) { this.face = Face.make(spec.face || 'hrac', !World.low); this.face.position.set(0, .012, .002); this.head.add(this.face); }
     if (spec.dark) { const cl = this.cloak = mesh(loft([[0, .2, .1, .13], [-.25, .23, .1, .17], [-.6, .27, .1, .22], [-1.05, .33, .1, .27]], { seg: 90, sub: 5, arc: [1.75, 4.53], f: (a, v) => 1 + v * Math.sin(a * 13) * .06 }), fabric('#15100f', { mud: 1 }), 0, .43, .01, T); }
     this.sho = [new V3(.205, .39, 0), new V3(-.205, .39, 0)]; this.pads = [];
-    for (const s of [1, -1]) { const p = new T3.Group(); p.position.set(s * .2, .4, 0); p.rotation.z = s * .42; T.add(p); if (tier === 2) { mesh(loft([[.062, .012, .014], [.055, .052, .058], [.03, .082, .09], [-.01, .097, .106], [-.045, .096, .106]], { seg: 36, roll: .003, ridge: .005 }), S, 0, 0, 0, p); for (let i = 0; i < 3; i++) mesh(loft([[-.03 - i * .032, .094 - i * .006, .103 - i * .006], [-.07 - i * .032, .092 - i * .007, .1 - i * .007]], { seg: 32, sub: 1, roll: .0025 }), S, 0, 0, 0, p); mesh(sph(.047, 18, 10).scale(1, 1, .22), S, -s * .035, -.055, -.112, p); } else mesh(loft([[.055, .01, .012], [.045, .05, .058], [.01, .076, .083], [-.05, .074, .08], [-.09, .066, .07]], { seg: 28, f: tier ? null : a => 1 + Math.abs(Math.sin(a * 7)) * .04 }), tier ? MAT.mail : cloth, 0, 0, 0, p); }
+    for (const s of [1, -1]) { const p = new T3.Group(); p.position.set(s * .2, .4, 0); p.rotation.z = s * .42; p.userData.q = p.quaternion.clone(); T.add(p); this.pads.push(p); if (tier === 2) { mesh(loft([[.062, .012, .014], [.055, .052, .058], [.03, .082, .09], [-.01, .097, .106], [-.045, .096, .106]], { seg: 36, roll: .003, ridge: .005 }), S, 0, 0, 0, p); for (let i = 0; i < 3; i++) mesh(loft([[-.03 - i * .032, .094 - i * .006, .103 - i * .006], [-.07 - i * .032, .092 - i * .007, .1 - i * .007]], { seg: 32, sub: 1, roll: .0025 }), S, 0, 0, 0, p); mesh(sph(.047, 18, 10).scale(1, 1, .22), S, -s * .035, -.055, -.112, p); } else mesh(loft([[.056, .01, .012], [.05, .036, .042], [.028, .06, .066], [-.02, .07, .075], [-.07, .068, .072], [-.1, .064, .067]], { seg: 28, f: tier ? null : a => 1 + Math.abs(Math.sin(a * 7)) * .04 }), tier ? MAT.mail : cloth, 0, 0, 0, p); }
     this.arm = [armPair(tier, S, cloth), armPair(tier, S, cloth)]; this.arm[1].A.scale.x = this.arm[1].B.scale.x = 1; this.arm.forEach(a => R.add(a.A, a.B));
     this.leg = [0, 1].map(k => { const a = new T3.Group(), b = new T3.Group(), f = new T3.Group(), hose = tier ? MAT.mail : fabric(muted(A.b, .5, .2)), w = { seg: 26, f: (q, v) => 1 + Math.sin(v * 24 + q * 2) * .014 + Math.sin(q * 4 + v * 7) * .018 };
       mesh(loft([[.05, .086, .09], [-.06, .09, .096], [-.2, .079, .085], [-.34, .062, .068], [-.45, .056, .06]], w), hose, 0, 0, 0, a); mesh(loft([[.02, .056, .06], [-.06, .052, .054, .06], [-.15, .056, .05, .076], [-.27, .045, .042, .054], [-.4, .035, .036, .04]], w), hose, 0, 0, 0, b);
@@ -188,10 +189,10 @@ class Knight {
       else { mesh(loft([[-.1, .062, .058, .08], [-.17, .061, .055, .078], [-.28, .05, .048, .058], [-.4, .046, .048, .05]], { seg: 24, roll: .004, f: (q, v) => 1 + Math.sin(v * 22 + q) * .02 }), MAT.leather, 0, 0, 0, b); mesh(loft([[-.095, .066, .061, .084], [-.13, .066, .061, .084]], { seg: 22, sub: 2 }), MAT.leatherD, 0, 0, 0, b); }
       const fm = tier === 2 ? S : MAT.leather, sb = loft([[.06, .036, .036], [.02, .041, .045, .04], [-.02, .044, .045, .04, -.005], [-.07, .046, .038, .04, -.018], [-.12, .042, .024, .04, -.03], [-.175, .025, .012, .036, -.036], [-.2, .004, .003, .02, -.04]].map(q => [q[0], q[1], q[2], q[3], q[4]]), { seg: 20, sub: 3, f: tier === 2 ? (q, v) => 1 + (v * 9 % 1) * .035 : null }); // podél chodidla
       sb.rotateX(Math.PI / 2); { const P = sb.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, Math.max(P.getY(i) * 1 - .035, -.083)); sb.computeVertexNormals(); } mesh(sb, fm, 0, 0, 0, f); mesh(loft([[.045, .043, .046], [-.03, .047, .05], [-.082, .044, .05]], { seg: 18, sub: 2 }), fm, 0, 0, 0, f); R.add(a, b, f); return { a, b, f, foot: new V3() }; });
-    this.weapon = buildWeapon(weapon); R.add(this.weapon); this.hands = [bake(fist(tier, S))]; // dlaně jsou zvlášť, aby padlý mohl zbraň pustit
-    this.W = WEAPONS[weapon]; if (this.weapon.userData.off) this.hands.push(bake(fist(tier, S))); R.add(...this.hands);
+    this.weapon = buildWeapon(weapon); R.add(this.weapon); this.hands = [bake(fist(tier, S), [], 1)]; // dlaně jsou zvlášť, aby padlý mohl zbraň pustit
+    this.W = WEAPONS[weapon]; if (this.weapon.userData.off) this.hands.push(bake(fist(tier, S), [], 1)); R.add(...this.hands);
     if (this.W.type === 'one') { this.shield = buildShield(A); R.add(this.shield); }
-    this.arm.forEach(a => { bake(a.A); bake(a.B); }); this.leg.forEach(l => { bake(l.a); bake(l.b); bake(l.f); }); bake(this.weapon); this.shield && bake(this.shield); bake(this.head, [this.face]); bake(sk); bake(T, [this.head, this.cloak]);
+    this.arm.forEach(a => { bake(a.A, [], 1.33); bake(a.B, [], 1.03); }); this.leg.forEach(l => { bake(l.a, [], .88); bake(l.b, [], .45); bake(l.f, [], .09); }); bake(this.weapon); this.shield && bake(this.shield, [], 1.2); bake(this.head, [this.face], 1.57); bake(sk, [], .94); this.pads.forEach(p => bake(p, [], 1.34)); bake(T, [this.head, this.cloak, ...this.pads], .94); if (this.cloak) bodyH(this.cloak.geometry, 1.37);
     this.CH = new V3(0, 1.38, 0); this.im = [0, 0, 0]; this.iv = [0, 0, 0]; this.hd = [0, 0]; this.feet = new Feet(); this.lv = [0, 0]; this.ac = [0, 0]; this.dropP = null;
     const n = x => ({ x, v: 0 }); this.b = { hip: n(0), tw: n(0), ln: n(0), rl: n(0), cr: n(.03), sh: n(0), sx: n(0), y: n(.88), hx: n(0), kn: n(0) }; // pružiny těla
   }
@@ -199,7 +200,7 @@ class Knight {
   // P: poloha a natočení zbraně, sh: štít, m: {vx, vz (místní rychlost), hip, twist (boky a hrudník), lean, roll, crouch, shift (váha vpřed/vzad), lead, step, w (tuhost), kick, dead, back}
   set(P, sh, m, dt) {
     if (this.face) { const hurt = Math.abs(this.iv[0]) + Math.abs(this.iv[1]) + Math.abs(this.iv[2]); this.face.anim(dt, clamp(Math.max((m.step || 0) * .95, hurt * .5, (m.tired || 0) * .45 * (.6 + .4 * Math.sin(uTime.value * 4))), 0, 1), clamp(.35 + (m.step ? .65 : 0) + hurt * .3, 0, 1), m.dead || 0); }
-    const R = this.root, T = this.torso, B = this.b, dead = m.dead || 0, tired = m.tired || 0, T0 = uTime.value + this.root.id, W = m.w || 10;
+    const R = this.root, T = this.torso, B = this.b, dead = m.dead || 0, fr = this.shield ? 0 : m.free || 0, tired = m.tired || 0, T0 = uTime.value + this.root.id, W = m.w || 10;
     for (let i = 0; i < 3; i++) { this.iv[i] += (-this.im[i] * 130 - this.iv[i] * 13) * dt; this.im[i] += this.iv[i] * dt; }
     if (dt > .003) { const k = 1 - Math.exp(-9 * dt); this.ac[0] += (clamp((m.vx - this.lv[0]) / dt, -14, 14) - this.ac[0]) * k; this.ac[1] += (clamp((m.vz - this.lv[1]) / dt, -14, 14) - this.ac[1]) * k; this.lv = [m.vx, m.vz]; }
     const kneel = sm(0, .44, dead), ft = clamp((dead - .42) / .6, 0, 1), fall = ft * ft, bk = m.back ? 1 : -1;
@@ -212,28 +213,28 @@ class Knight {
     const hy = B.hip.x, tw = B.tw.x + this.im[1], ln = B.ln.x, rl = B.rl.x;
     T.position.set(px, hip + .06, pz); T.rotation.set(ln + br + this.im[0] - kneel * (1 - fall) * .3 * (m.back ? -.6 : 1), tw + kneel * .2, this.im[2] + rl - px * .7, 'YXZ');
     this.skirt.position.set(px, hip + .065, pz); this.skirt.rotation.set(ln * .3 + m.vz * .035 + (F[0].l.z + F[1].l.z) * -.06, hy, -m.vx * .035 - px * .5, 'YXZ');
-    this.hd[0] += (this.im[0] - this.hd[0]) * (1 - Math.exp(-7 * dt)); this.hd[1] += (tw - this.hd[1]) * (1 - Math.exp(-13 * dt)); this.head.rotation.set(-ln * .8 - br * .7 - this.hd[0] * 1.5 + (m.stun ? -.25 : 0) - kneel * .35 * bk * -1, -this.hd[1] * .9 * (1 - fall) + fall * .5, -this.im[2] * 1.3 - rl * .8 + wob * .06, 'YXZ');
+    this.hd[0] += (this.im[0] - this.hd[0]) * (1 - Math.exp(-7 * dt)); this.hd[1] += (tw - this.hd[1]) * (1 - Math.exp(-13 * dt)); this.head.rotation.set(-ln * .8 - br * .7 - this.hd[0] * 1.5 + (m.stun ? -.25 : 0) - kneel * .35 * bk * -1, -this.hd[1] * .9 * (1 - fall) + fall * (m.back ? .5 : 1.15), -this.im[2] * 1.3 - rl * .8 + wob * .06, 'YXZ');
     if (this.cloak) { Spr.num(B.kn, clamp(-m.vz, 0, 3) * .13 - ln * .8 + hy * 0, 7, .5, dt); this.cloak.rotation.x = B.kn.x + Math.sin(T0 * 1.3) * .02; this.cloak.rotation.y = (hy - tw) * .5; }
     // zbraň se nese s tělem
     const low = hip - .88, wp = this.weapon, limp = dead ? sm(.2, .75, dead) : 0; if (!this.dropP) { wp.position.copy(P.p).add(this.CH); wp.position.y += low + br * .35; wp.position.z += ln * .5 + pz; wp.position.x += px + (rl + this.im[2]) * -.35; wp.quaternion.copy(P.q); wp.updateMatrix(); }
     T.updateMatrix(); if (this.shield) { const q = this.shield; q.position.copy(sh.p).add(this.CH); q.position.y += low; q.position.z += ln * .5 + pz; q.position.x += px + rl * -.35; q.quaternion.copy(sh.q); q.updateMatrix(); }
     const s = _v1, h = _v2, pole = _v3, H = this.hands, pole2 = this.W.type === 'pole'; let off = this.weapon.userData.off || -.12;
-    if (!this.dropP) for (let n = 0; n < 4; n++) for (let i = 0; i < 2; i++) { // paže mají pevnou délku: zbraň zůstane na dosah, po násadě ruka klouže
+    if (!this.dropP) for (let n = 0; n < 4; n++) for (let i = 0; i < 2; i++) { if (i && fr > .3) continue; // paže mají pevnou délku: zbraň zůstane na dosah, po násadě ruka klouže
       if (i && this.shield) { s.copy(this.sho[1]).applyMatrix4(T.matrix); h.set(.03, -.02, .06).applyMatrix4(this.shield.matrix); const d = h.distanceTo(s); if (d > ARM) { this.shield.position.addScaledVector(_l.subVectors(s, h), 1 - ARM / d); this.shield.updateMatrix(); } continue; }
       s.copy(this.sho[i]).applyMatrix4(T.matrix); h.set(0, i ? off : 0, .06).applyMatrix4(wp.matrix); let d = h.distanceTo(s); if (d <= ARM) continue;
       if (i && pole2) { let bo = off, bd = d; for (let q = -.62; q <= -.16; q += .02) { const e = h.set(0, q, .06).applyMatrix4(wp.matrix).distanceTo(s) + Math.abs(q - off) * .15; if (e < bd) { bd = e; bo = q; } } off = bo; h.set(0, off, .06).applyMatrix4(wp.matrix); d = h.distanceTo(s); if (d <= ARM) continue; }
       wp.position.addScaledVector(_l.subVectors(s, h), 1 - ARM / d); wp.updateMatrix(); }
     this.offS = this.offS === undefined ? off : this.offS + (off - this.offS) * (1 - Math.exp(-22 * dt)); off = this.offS; if (dead > .3 && !this.dropP) this.release(m.back);
     for (let i = 0; i < 2; i++) { const o = i ? this.shield ? 0 : off : 0, hd = i && this.shield ? null : H[i]; s.copy(this.sho[i]).applyMatrix4(T.matrix);
-      if (i && this.shield) h.set(.03, -.02, .06).applyMatrix4(this.shield.matrix); else { h.set(0, o, .06).applyMatrix4(this.dropP ? this.grip : wp.matrix); if (limp) { _l.set(i ? -.36 : .42, lerp(-.5, i ? .16 : -.24, fall), lerp(-.1, bk * .1, fall)).add(s); h.lerp(_l, limp); } }
-      s.addScaledVector(_l.subVectors(h, s).normalize(), .028); const up = clamp((h.y - s.y) * 2.6 + .3, 0, 1); pole.set((i ? -1 : 1) * lerp(.6, 1.1, up), lerp(-1, -.15, up), .35); ik2(this.arm[i].A, this.arm[i].B, s, h, pole, .3, .28);
-      if (hd) { hd.position.set(0, o, 0).applyMatrix4(this.dropP ? this.grip : wp.matrix); hd.quaternion.copy(this.dropP ? this.gripQ : wp.quaternion); if (limp) { _q.copy(this.arm[i].B.quaternion).multiply(_qh); hd.quaternion.slerp(_q, limp); hd.position.lerp(h, limp); } } }
+      if (i && this.shield) h.set(.03, -.02, .06).applyMatrix4(this.shield.matrix); else { h.set(0, o, .06).applyMatrix4(this.dropP ? this.grip : wp.matrix); if (limp) { _l.set(i ? -.36 : .42, lerp(-.5, i ? .16 : -.24, fall), lerp(-.1, bk * .1, fall)).add(s); h.lerp(_l, limp); } else if (i && fr) { _l.set(-.13, -.52, -.05).add(s); h.lerp(_l, fr); } }
+      s.addScaledVector(_l.subVectors(h, s).normalize(), .028); const up = clamp((h.y - s.y) * 2.6 + .3, 0, 1); pole.set((i ? -1 : 1) * lerp(.6, 1.1, up), lerp(-1, -.15, up), .35); ik2(this.arm[i].A, this.arm[i].B, s, h, pole, .3, .28); { const p = this.pads[i]; p.quaternion.copy(p.userData.q).slerp(_q.copy(T.quaternion).invert().multiply(this.arm[i].A.quaternion), .62); } // ramenní plát jde za paží
+      if (hd) { hd.position.set(0, o, 0).applyMatrix4(this.dropP ? this.grip : wp.matrix); hd.quaternion.copy(this.dropP ? this.gripQ : wp.quaternion); const lo = limp || (i ? fr : 0); if (lo) { _q.copy(this.arm[i].B.quaternion).multiply(_qh); hd.quaternion.slerp(_q, lo); hd.position.lerp(h, lo); } } }
     if (this.dropP) this.fallWeapon(dt);
     this.leg.forEach((L, i) => { const sd = i ? -1 : 1, g = F[i], f = L.foot; f.copy(g.l); let pt = g.pitch, ry = g.ly; const back = Math.max(0, f.z - pz - .2); if (g.t >= 1 && back && !dead) { const q = Math.min(.55, back * 1.7); pt -= q; f.y += q * .1; }
       if (i === 0 && m.kick) { f.x = lerp(f.x, .04, m.kick); f.y = lerp(f.y, .8, m.kick); f.z = lerp(f.z, -.82, m.kick); pt += m.kick * 1.3; ry *= 1 - m.kick; }
       if (dead) { f.set(lerp(g.l.x, sd * .15, kneel), lerp(g.l.y, .1, kneel), lerp(g.l.z, .36, kneel)); f.z = lerp(f.z, i ? .02 : -.04, fall); f.x = lerp(f.x, sd * (i ? .24 : .14), fall); pt = lerp(0, -1.25, kneel) * (1 - fall) - fall * .6; ry = -sd * .5 * fall; }
       const cy = Math.cos(hy), sy = Math.sin(hy); s.set(px + sd * .095 * cy, hip, pz - sd * .095 * sy); h.copy(f); pole.set(sd * (.22 + .1 * Math.abs(ry)) + Math.sin(-ry) * .5, .1, -1); ik2(L.a, L.b, s, h, pole, .445, .43); L.f.position.copy(f); L.f.rotation.set(pt, ry, 0, 'YXZ'); });
-    if (dead) { const bn = clamp((dead - 1.02) / .3, 0, 1), e = fall * (1 - .035 * Math.sin(bn * 3.14)); R.rotation.z = e * .2 * bk; R.rotation.x = e * 1.5 * bk; R.position.y = e * .13; }
+    if (dead) { const bn = clamp((dead - 1.02) / .3, 0, 1), e = fall * (1 - .035 * Math.sin(bn * 3.14)); R.rotation.z = e * .2 * bk; R.rotation.x = e * 1.555 * bk; R.position.y = e * .13; }
   }
   // zásah: směr rány -> místo na těle
   wound(z, o) { const s = rand(-1, 1), p = _v1.set(...({ U: Math.random() < .5 ? [.075 * Math.sign(s), 1.66, -.1] : [.17 * Math.sign(s), 1.44, -.06], L: [.17, 1.2 + s * .13, -.09], R: [-.17, 1.2 + s * .13, -.09], D: [s * .07, 1.12 + s * .08, -.17] })[z]).applyMatrix4(this.root.matrixWorld); Dmg.add(this.root, p.clone(), o, [this.weapon, this.shield, ...this.hands]); }

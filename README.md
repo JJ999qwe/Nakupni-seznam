@@ -10,7 +10,7 @@ Aplikace do mobilu: funguje bez internetu a umí společný rodinný seznam (Fir
 ## Rytířské klání (`hra/`)
 
 Samostatná 3D hra, se seznamem nesouvisí. Bez sestavení: stačí otevřít `hra/index.html` (three.js a písma se načítají z internetu).
-Pravidla souboje jsou v `hra/js/combat.js`, zbraně, zbroje a soupeři v `hra/js/data.js`. Vzhled: `world.js` (aréna), `knight.js` (postavy), `anim.js` (pohyb a kroky), `geo.js` (tvary), `face.js` (obličeje), `crowd.js` (diváci), `yard.js` (hradní nádvoří), `weather.js` (déšť, blesky, oheň), `post.js` (stíny, opotřebení, mlha, barvy). Zvuky přehrává `audio.js` z `hra/snd/zvuky.mp3`; soubor skládá z volných nahrávek (CC0, viz `hra/snd/LICENCE.txt`) skript `hra/nastroje/zvuky.py`. Při otevření přímo z disku prohlížeč nahrávky nenačte a hra použije jednoduché počítané zvuky.
+Pravidla souboje jsou v `hra/js/combat.js`, zbraně, zbroje a soupeři v `hra/js/data.js`. Vzhled: `world.js` (aréna), `knight.js` (postavy), `anim.js` (pohyb a kroky), `geo.js` (tvary), `face.js` (obličeje), `crowd.js` (diváci), `yard.js` (hradní nádvoří), `weather.js` (déšť, blesky, oheň), `post.js` (stíny, opotřebení, mlha, barvy), `tex.js` (povrchy z fotek), `final.js` (závěrečná scéna souboje). Zvuky přehrává `audio.js` z `hra/snd/zvuky.mp3`; soubor skládá z volných nahrávek (CC0, viz `hra/snd/LICENCE.txt`) skript `hra/nastroje/zvuky.py`. Povrchy a pleť v `hra/tex/` jsou z volných skenů (CC0, viz `hra/tex/LICENCE.txt`); sestavují je skripty `hra/nastroje/povrchy.py` a `hra/nastroje/hlavy.py`, které zároveň zapisují `js/povrchy.js` a `js/hlavy.js`. Při otevření přímo z disku prohlížeč nahrávky ani skeny nenačte a hra použije jednoduché počítané zvuky a povrchy. Stejné počítané povrchy mají i telefony.
 
 ## Rytířské klání v Unrealu (`unreal/`)
 

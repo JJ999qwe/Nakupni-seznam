@@ -82,7 +82,7 @@ class Fighter {
     this.stepD += Math.hypot(this.vel.x, this.vel.z) * dt; if (this.stepD > .8 && !this.dead) { this.stepD = 0; this.game.step1(this, wx, wz); if (this.isPlayer) this.game.foot = 1; }
   }
   animate(dt) { // cíl pózy podle stavu, pružiny ho plynule dohánějí
-    const P = this.P, a = this.atk, S = this.state, cur = this.cur, f = this.from, to = this.to; let g, k = 1, w = 13, z1 = .9, arc = .05, tw = 0, hip = null, ln = -.05, rl = 0, cr = .04, kick = 0, step = 0, shift = 0, rush = false, bw = 9, sh = SH.idle, vary = 0;
+    const P = this.P, a = this.atk, S = this.state, cur = this.cur, f = this.from, to = this.to; let g, k = 1, w = 13, z1 = .9, arc = .05, tw = 0, hip = null, ln = -.05, rl = 0, cr = .04, kick = 0, step = 0, shift = 0, rush = false, bw = 9, fr = 0, sh = SH.idle, vary = 0;
     const z = a ? a.z : this.guard, side = { L: -1, R: 1, U: .35, D: .5 }[z], TW = { U: -.22, R: -.62, L: .6, D: -.42 }[z]; if (S === 'idle' || S === 'recover' && this.t > .12) this.lead = this.guard === 'L' ? -1 : 1;
     if (S === 'wind') { // váha dozadu, boky vyrazí o chvilku dřív než paže
       g = P.wind[z]; const q = clamp(this.t / a.wind, 0, 1), left = a.wind + (a.charging ? .3 : 0) - this.t, pre = left < .07 && !a.charging; k = this.isPlayer ? ease.out(q) : ease.io(Math.min(1, q * 1.12)) * (1 + .05 * sm(.8, 1, q)); w = this.isPlayer ? 34 : 24; vary = k; tw = TW * (a.charging || a.heavy ? 1.35 : 1.1); hip = pre ? -TW * .5 : TW * .7; shift = pre ? .02 : -.07; ln = z === 'U' ? .13 : z === 'D' ? -.1 : .02; rl = -side * .05; cr = pre ? .1 : .07; bw = pre ? 20 : 10; sh = SH.atk; if (pre) { step = 1; rush = true; if (this.passing !== a) { this.passing = a; this.lead = z === 'L' ? 1 : -1; } } }
@@ -91,7 +91,9 @@ class Fighter {
     else if (S === 'recover') { g = P.guard[this.guard]; k = ease.io(clamp(this.t / .34, 0, 1)); w = 17; z1 = .8; arc = -.03; cr = .07; bw = 8; }
     else if (S === 'recoil') { g = P.wind[z]; w = 15; z1 = .55; tw = TW * .9; ln = .2; rl = -side * .09; shift = -.1; cr = .08; }
     else if (S === 'hurt') { g = P.hurt.U; w = 15; z1 = .65; const h = { L: 1, R: -1, U: .3, D: 0 }[this.hz]; tw = h * .42; rl = -h * .1; ln = this.hz === 'D' ? -.3 : this.hz === 'U' ? -.16 : .12; shift = -.09; cr = .12; bw = 13; }
-    else if (S === 'stun') { g = P.stun.U; w = 8; z1 = .6; ln = -.32 + Math.sin(this.t * 6) * .07; tw = Math.sin(this.t * 4.1) * .18; cr = .15; bw = 7; sh = SH.atk; }
+    else if (S === 'stun') { g = P.stun.U; w = 8; z1 = .6; ln = -.32 + Math.sin(this.t * 6) * .07; tw = Math.sin(this.t * 4.1) * .18; cr = .15; bw = 7; sh = this.open ? SH.dead : SH.atk; }
+    else if (S === 'pierce') { g = P.stun.U; w = 7; z1 = .6; ln = -.5; tw = .22; rl = .05; cr = .15; shift = -.05; bw = 18; sh = SH.dead; }
+    else if (S === 'win') { const up = this.t < 2.1; fr = up ? sm(.05, .45, this.t) : sm(2.6, 2.1, this.t); g = up ? P.win.U : P.low.U; w = up ? 8 : 5; z1 = .8; ln = up ? .09 : -.05; cr = .02; bw = 6; vary = -1; _v2.set(0, Math.sin(this.t * 9) * (up ? .03 : 0), 0); }
     else if (S === 'dead') { g = P.dead.U; w = 7; sh = SH.dead; ln = 0; cr = .03; }
     else if (S === 'kick') { g = P.kick.U; const q = this.t; kick = q < .2 ? ease.in(q / .2) : Math.max(0, 1 - (q - .24) / .24); kick = sm(0, 1, kick); w = 15; ln = .24 * kick; hip = -.3 * kick; tw = .25 * kick; shift = .1 * kick; cr = .07; bw = 15; }
     else if (S === 'dodge') { g = P.guard[this.guard]; w = 16; cr = .17 * Math.sin(clamp(this.t / .36, 0, 1) * 3.14) + .04; rl = -this.dd[0] * .2; ln = this.dd[1] * .1 - .08; bw = 15; rush = true; }
@@ -100,7 +102,7 @@ class Fighter {
     const moving = S === 'wind' || S === 'strike' || S === 'follow' || S === 'recover'; if (moving) { arcPos(to.p, f.p, g.p, k, arc); to.q.slerpQuaternions(f.q, g.q, clamp(k * (S === 'strike' && z !== 'D' ? .82 + .18 * k : 1), 0, 1.06)); } else { to.p.copy(g.p); to.q.copy(g.q); if (vary < 0) { to.p.add(_v2); _q.setFromEuler(_eu.set(_v2.z * 3, 0, _v2.x * 3)); to.q.premultiply(_q); } }
     if (vary > 0) { _q.identity().slerp(this.vary, vary); to.q.premultiply(_q); }
     Spr.vec(cur.p, this.cv, to.p, w, z1, dt); Spr.quat(cur.q, this.cw, to.q, w, z1, dt); const ws = S === 'dead' ? 7 : this.blocking ? 24 : 11; Spr.vec(this.scur.p, this.sv, sh.p, ws, .75, dt); Spr.quat(this.scur.q, this.sw, sh.q, ws, .75, dt); this.kickK = kick;
-    const v = this.view; if (this.isPlayer) v.set(cur, this.scur, { kick, br: Math.sin(uTime.value * (1.7 + (1 - this.st / 100) * 2.4)) * (.002 + (1 - this.st / 100) * .007) }); else { v.root.position.set(this.pos.x, v.root.position.y, this.pos.z); v.root.rotation.y = this.yaw; v.root.rotation.order = 'YXZ'; v.set(cur, this.scur, { vx: this.vel.x, vz: this.vel.z, hip: hip ?? tw * .5, twist: tw, lean: ln, roll: rl, crouch: cr, shift, kick, step: step ? (z === 'D' ? 1.25 : 1) : 0, lead: this.lead, rush, w: bw, stun: S === 'stun', tired: 1 - this.st / 100, dead: this.deadT, back: this.fallBack, limp: this.limp }, dt); }
+    const v = this.view; if (this.isPlayer) v.set(cur, this.scur, { kick, br: Math.sin(uTime.value * (1.7 + (1 - this.st / 100) * 2.4)) * (.002 + (1 - this.st / 100) * .007) }); else { v.root.position.set(this.pos.x, v.root.position.y, this.pos.z); v.root.rotation.y = this.yaw; v.root.rotation.order = 'YXZ'; v.set(cur, this.scur, { vx: this.vel.x, vz: this.vel.z, hip: hip ?? tw * .5, twist: tw, lean: ln, roll: rl, crouch: cr, shift, kick, step: step ? (z === 'D' ? 1.25 : 1) : 0, lead: this.lead, rush, w: bw, stun: S === 'stun', tired: 1 - this.st / 100, dead: this.deadT, back: this.fallBack, free: fr, limp: this.limp }, dt); }
     if (this.dead) for (const [t, e] of [[.36, 'knees'], [1.02, 'land']]) if (this.deadT >= t && this.deadT - dt < t) this.game.on(e, this);
   }
 
@@ -123,7 +125,7 @@ class Fighter {
     const G = this.game, d = G.target(this); if (!d || d.dead || this.dist(d) > 1.85 || this.angErr(d) > .6 || (d.state === 'dodge' && d.t < .3)) { G.on('miss', this, d); return; }
     d.push.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(5); const b = d.blocking; d.use(b ? 24 : 12); d.hp -= 2; d.blocking = d.wantBlock = false; d.atk = null; d.hz = 'D'; d.jolt(0, .4, 1.6, 1, 3); d.go(b ? 'stun' : 'hurt'); G.on('kick', this, d, b); if (d.hp <= 0) d.die(this);
   }
-  die(by) { this.hp = 0; this.atk = null; this.blocking = this.wantBlock = false; this.go('dead'); this.game.on('death', this, by); }
+  die(by) { this.hp = 0; this.atk = null; this.blocking = this.wantBlock = false; if (Final.start(this.game, this, by)) return; this.go('dead'); this.game.on('death', this, by); }
 }
 
 class AI { // společná pravidla + styl boje ze STYLES

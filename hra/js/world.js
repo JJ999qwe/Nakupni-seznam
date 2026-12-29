@@ -122,42 +122,54 @@ const World = {
     if (this.where === p) return; this.where = p; this.stone = p === 'hrad'; if (this.stone && !this.yard) { this.yard = Yard.build(this); this.scene.add(this.yard); } this.field.visible = !this.stone; if (this.yard) this.yard.visible = this.stone; const c = this.sun.shadow.camera, e = this.stone ? 16.5 : 13; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); this.cur = null;
   },
   set(place, sky, renderer) { this.setPlace(place || 'louka'); this.setSky(sky, renderer); },
+  lit: 1, // částice bez vlastního světla v noci potemní
   setSky(k, renderer) {
+    this.lit = { night: .36, rain: .8 }[k] || 1;
     if (this.cur === k) return; this.cur = k; const s = SKIES[k], u = skyMat.uniforms; Weather.set(s, this.stone); if (this.low) renderer.toneMappingExposure = s.exl || 1.5; u.st.value = s.star || 0;
     u.top.value.set(s.top); u.hor.value.set(s.hor); u.sun.value.set(s.sun); u.dir.value.set(s.dir[0], this.stone ? Math.max(.82, s.dir[1]) : s.dir[1], s.dir[2]).normalize(); u.cl.value = s.cloud;
     this.sun.color.set(s.sun); this.sun.intensity = s.int; this.sun.position.copy(u.dir.value).multiplyScalar(34);
     this.hemi.intensity = this.low ? s.amb + .5 : s.amb; if (!this.low) { const p = Post.u, c = new T3.Color(s.sun).multiplyScalar(s.int * .32); p.fc.value.set(s.fog); p.sc.value.copy(c); p.sd.value.copy(u.dir.value); p.fd.value = s.fd * (this.stone ? .42 : 1); p.fh.value = s.fh * (this.stone ? .5 : 1); p.ex.value = s.ex; p.sat.value = s.sat; p.tint.value.setRGB(...s.tint); } this.hemi.color.set(s.top).lerp(new T3.Color(s.hor), .6); this.scene.fog && this.scene.fog.color.set(s.fog);
     const pm = new T3.PMREMGenerator(renderer), old = this.env, dull = x => { const l = x.r * .21 + x.g * .72 + x.b * .07; x.lerp(new T3.Color(l, l, l), .62); }; // odrazy a stíny míň modré než obloha
-    dull(u.top.value); dull(u.hor.value); dull(this.hemi.color); this.env = pm.fromScene(this.envScene, .02, .1, 1000); u.top.value.set(s.top); u.hor.value.set(s.hor); this.scene.environment = this.env.texture; old && old.dispose(); pm.dispose();
+    dull(u.top.value); dull(u.hor.value); dull(this.hemi.color); this.env = pm.fromScene(this.envScene, .02, .1, 1000); this.scene.environment = this.env.texture; if (Scan.on) this.mirror(renderer, pm); u.top.value.set(s.top); u.hor.value.set(s.hor); this.scene.environment = this.env.texture; old && old.dispose(); pm.dispose();
+  },
+  mirror(r, pm) { // kov odráží skutečné okolí: hradby, tribuny, dav i zem, vyfocené ze středu arény
+    for (const m of METALS) m.envMap = this.env.texture; const rt = new T3.WebGLCubeRenderTarget(256, { type: T3.HalfFloatType }), c = new T3.CubeCamera(.3, 600, rt), hid = this.scene.children.filter(o => o.userData.live && o.visible); hid.forEach(o => { o.visible = false; });
+    c.position.set(0, 1.25, 0); this.scene.updateMatrixWorld(true); c.update(r, this.scene); const old = this.envM;
+    const cp = this.mirS ||= (() => { const S = new T3.Scene(); S.add(new T3.Mesh(new T3.SphereGeometry(10, 24, 16), new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { e: { value: null } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform samplerCube e;varying vec3 d;void main(){vec3 c=textureCube(e,d).rgb;c=c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r+c.g+c.b<900.?min(c,vec3(9.)):vec3(.3);c=mix(c,vec3(dot(c,vec3(.21,.72,.07))),.4);gl_FragColor=vec4(c,1.);}' }))); return S; })();
+    cp.children[0].material.uniforms.e.value = rt.texture; this.envM = pm.fromScene(cp, 0, .1, 50); for (const m of METALS) m.envMap = this.envM.texture; hid.forEach(o => { o.visible = true; }); rt.dispose(); old && old.dispose();
   },
   ground(yard) { // udusané bláto s kalužemi, na nádvoří dlažba; výpočet ve světových souřadnicích
     const m = new T3.MeshStandardMaterial({ roughness: 1, envMapIntensity: .9 });
     m.onBeforeCompile = s => {
       s.uniforms.uWet = uWet; s.uniforms.uT = uTime;
       s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-      s.fragmentShader = 'uniform float uWet,uT;varying vec3 vWP;' + NOISE + BUMP + `
+      const sc = Scan.on; s.fragmentShader = 'uniform float uWet,uT;varying vec3 vWP;' + NOISE + BUMP + (sc ? Scan.bind(s, yard ? ['sterk_c', 'sterk_n', 'kamen_n'] : ['hlina_c', 'hlina_n', 'sterk_c', 'sterk_n', 'trava_c']) + TRI + SOIL : '') + `
         float rip(vec2 p){float s=0.;for(int k=0;k<2;k++){vec2 i=floor(p),f=fract(p)-.5;float a=h3(vec3(i,float(k)*3.+1.)),t=fract(uT*1.5+a),r=length(f+(vec2(h3(vec3(i,floor(uT*1.5+a))),a)-.5)*.5);s+=sin((r-t*.42)*70.)*smoothstep(.07,.0,abs(r-t*.42))*(1.-t);p=p*1.31+4.7;}return s;}
         ${yard ? 'vec3 cob(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec2 g=vec2(x,y),c=i+g;vec2 o=vec2(h3(vec3(c,1.)),h3(vec3(c,2.)))*.62+.19;float d=length(g+o-f);if(d<a){b=a;a=d;id=h3(vec3(c,5.));}else b=min(b,d);}return vec3(b-a,id,a);}' : ''}
 ` + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         vec3 q=vec3(vWP.x,0.,vWP.z);float big=fb(q*.42+3.),mid=fb(q*2.3),fin=fb(q*11.),gr=n3(q*62.),R=length(vWP.xz);
         float trod=n3(vec3(q.x*3.1+big*3.,1.,q.z*3.1));float hgt=big*.55+mid*.32+fin*.13;
+        ${sc ? `Soil so=soil(${yard ? 't_sterk_c,t_sterk_n' : 't_hlina_c,t_hlina_n'},vWP.xz,${yard ? '.55' : '.62'},smoothstep(.36,.62,mid));so.c/=${yard ? mean('sterk') : mean('hlina')};
+        ${yard ? '' : `Soil s2=soil(t_sterk_c,t_sterk_n,vWP.xz+3.7,.8,.0);s2.c/=${mean('sterk')};float gk=smoothstep(.47,.6,mid*.6+big*.5+(s2.h-.5)*.3);so.c=mix(so.c,s2.c,gk);so.g=mix(so.g,s2.g,gk);so.h=mix(so.h,s2.h,gk);`}
+        so.c=mix(vec3(dot(so.c,vec3(.3,.6,.1))),so.c,.75);hgt+=(so.h-.5)*.045;fin=mix(fin,.5+(so.h-.5)*.5,.6);gr=.56;` : ''}
         float grass=${yard ? '0.' : 'smoothstep(10.6,13.,R+(mid-.5)*2.)'};float wy=uWet*.045;
         float pud=smoothstep(.412,.372,hgt+(trod-.5)*.04-wy)*(1.-grass);float wetz=max(smoothstep(.52,.4,hgt),uWet*.8);
         vec3 dry=mix(vec3(.105,.08,.056),vec3(.185,.148,.106),fin*.7+mid*.45),wet=vec3(.052,.037,.025);
-        vec3 col=mix(dry,wet,clamp(wetz*.95+(trod-.55)*.5,0.,1.))*(.72+.5*gr);
-        vec3 gc=mix(vec3(.06,.07,.03),vec3(.15,.145,.07),fin)*(.6+.8*gr);col=mix(col,gc,grass);col=mix(col,vec3(.028,.021,.015),pud);
+        vec3 col=mix(dry,wet,clamp(wetz*.95+(trod-.55)*.5,0.,1.))*(.72+.5*gr);${sc ? 'col*=so.c;' : ''}
+        vec3 gc=mix(vec3(.06,.07,.03),vec3(.15,.145,.07),fin)*(.6+.8*gr);${sc && !yard ? `vec3 tg=texture2D(t_trava_c,vWP.xz*.42).rgb*.55+texture2D(t_trava_c,vWP.zx*.17+.4).rgb*.45;gc=mix(gc*tg/${mean('trava')},tg*vec3(.42,.5,.36),.5)*1.15;` : ''}col=mix(col,gc,grass);col=mix(col,vec3(.028,.021,.015),pud);
         float hc=0.;
-        ${yard ? `vec3 cb=cob(vWP.xz*4.3+(vec2(mid,fin)-.5)*.5);float gap=smoothstep(.05,.24,cb.x),dirt=smoothstep(.5,.72,big*.6+mid*.5+(trod-.5)*.15);
-        vec3 sc=mix(vec3(.2,.185,.165),vec3(.36,.335,.3),cb.y)*(.62+.6*fin)*(.8+.4*gr);sc*=mix(vec3(1.05,1.,.92),vec3(.94,.99,1.04),fract(cb.y*7.));sc=mix(vec3(.07,.055,.04)*(.6+.8*gr),sc,gap);sc*=1.-uWet*.4;
+        ${yard ? `vec3 cb=cob(vWP.xz*4.3+(vec2(mid,fin)-.5)*.5);float gap=smoothstep(.05,.24,cb.x),dirt=smoothstep(.5,.72,big*.6+mid*.5+(trod-.5)*.15${sc ? '+(so.h-.5)*.12' : ''});${sc ? 'vec2 cu=vWP.xz*1.15;vec3 ck=textureGrad(t_kamen_n,cu+vec2(cb.y*7.3,fract(cb.y*13.)*5.),dFdx(cu),dFdy(cu)).rgb;fin=.5+(ck.b-.5)*.9;gr=.5;' : ''}
+        vec3 sc=mix(vec3(.2,.185,.165),vec3(.36,.335,.3),cb.y)*(.62+.6*fin)*(.8+.4*gr);sc*=mix(vec3(1.05,1.,.92),vec3(.94,.99,1.04),fract(cb.y*7.));sc=mix(vec3(.07,.055,.04)*(.6+.8*gr)${sc ? '*so.c*1.3' : ''},sc,gap);sc*=1.-uWet*.4;
         hc=gap*(1.-cb.z*.55)*(1.-dirt);pud*=mix(1.-gap*.75,1.,dirt);col=mix(sc,col*1.25,dirt);col=mix(col,vec3(.03,.027,.024),pud);wetz=mix(uWet*.75+smoothstep(.5,.42,hgt)*.3,wetz,dirt);` : ''}
         diffuseColor.rgb=col;roughnessFactor=mix(mix(.97,.5,wetz*(1.-grass)),.05,pud);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));normal=bumpN(normal,-vViewPosition,(mid*.075+fin*.034*fade+trod*.03+gr*.004*fade)*k*${yard ? '.45' : '1.'}+hc*.035*fade+(uWet>.01?rip(vWP.xz*4.)*.0016*uWet*pud*fade:0.));`);
-    }; m.customProgramCacheKey = () => 'ground' + !!yard; return m;
+float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${sc ? `{vec3 g=vec3(so.g.x,0.,so.g.y)*${yard ? '1.1' : 'mix(1.25,.5,grass)'};${yard ? 'g=mix(vec3(ck.x-.5,0.,ck.y-.5)*2.2,g,max(dirt,1.-gap));' : ''}normal=tilt(normal,(viewMatrix*vec4(g,0.)).xyz,k);}` : ''}normal=bumpN(normal,-vViewPosition,(mid*.075+fin*.034*fade+trod*.03+gr*.004*fade)*k*${yard ? '.45' : '1.'}+hc*.035*fade+(uWet>.01?rip(vWP.xz*4.)*.0016*uWet*pud*fade:0.));`);
+    }; m.customProgramCacheKey = () => 'ground' + !!yard + Scan.on; return m;
   },
   inst(S) { const O = new T3.Object3D(); return (g, m, n, f, cast = true) => { const i = new T3.InstancedMesh(g, m, n); let k = 0; for (let j = 0; j < n; j++) { O.position.set(0, 0, 0); O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); if (f(O, j, i) === false) continue; O.updateMatrix(); i.setMatrixAt(k++, O.matrix); } i.count = k; i.castShadow = cast; i.receiveShadow = true; i.frustumCulled = false; S.add(i); return i; }; },
   build() {
-    const S = this.field = new T3.Group(), low = this.low; this.scene.add(S); const wood = worn(new T3.MeshStandardMaterial({ map: TEX.wood, bumpMap: TEX.wood, bumpScale: 6, roughness: .93 }), { mud: .55, dent: .001, grime: .7 }), dark = worn(new T3.MeshStandardMaterial({ map: TEX.wood, color: '#8f8579', roughness: .95 }), { mud: .4, grime: .8 }), iron = worn(std('#5c5a58', 1, .6), { rust: .5, mud: 0 });
+    const S = this.field = new T3.Group(), low = this.low; this.scene.add(S); const wood = worn(new T3.MeshStandardMaterial({ map: TEX.wood, bumpMap: TEX.wood, bumpScale: 6, roughness: .93 }), { mud: .55, dent: .001, grime: .7, s: 'drevo', uv: 1 }), dark = worn(new T3.MeshStandardMaterial({ map: TEX.wood, color: '#8f8579', roughness: .95 }), { mud: .4, grime: .8, s: 'drevo', uv: 1 }), iron = worn(std('#5c5a58', 1, .6), { rust: .5, mud: 0, s: 'ocel', r: 3 });
+    const pw = m => { const q = m.clone(); return worn(q, { mud: .5, grime: .7, dent: .001, s: 'drevo', uv: 1, pl: 8 }); }, planks = Scan.on ? pw(wood) : wood, planksD = Scan.on ? pw(dark) : dark;
     const inst = this.inst(S);
     const gr = new T3.Mesh(new T3.CircleGeometry(420, 96), this.ground()); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; S.add(gr);
     // sláma, kamínky a hroudy
@@ -166,19 +178,19 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));no
     inst(new T3.DodecahedronGeometry(.045, 0), worn(std('#5d554b', 0, .95), { mud: .05 }), low ? 120 : 520, o => { const [x, z] = ring(12); o.position.set(x, .005, z); o.rotation.set(rand(0, 6), rand(0, 6), 0); const k = rand(.3, 1.5); o.scale.set(k, k * .6, k * rand(.7, 1.3)); });
     // palisáda z kůlů
     const N = 158, gate = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .16;
-    const post = loft([[0, .19, .19], [.7, .18, .18], [1.35, .17, .165], [1.52, .1, .1], [1.62, .012, .012]], { seg: 9, sub: 1, f: (a, v) => 1 + Math.sin(a * 3 + 1) * .05 + Math.sin(a * 5) * .03 });
+    const post = loftUV(loft([[0, .19, .19], [.7, .18, .18], [1.35, .17, .165], [1.52, .1, .1], [1.62, .012, .012]], { seg: 9, sub: 1, f: (a, v) => 1 + Math.sin(a * 3 + 1) * .05 + Math.sin(a * 5) * .03 }), 1.1);
     inst(post, wood, N, (o, i) => { const a = i / N * 6.2832; if (gate(a)) return false; const r = 10.9 + rand(-.05, .05); o.position.set(Math.sin(a) * r, -.08, Math.cos(a) * r); o.rotation.set(rand(-.045, .045), rand(0, 6), rand(-.045, .045)); o.scale.set(rand(.88, 1.1), rand(.86, 1.1), rand(.88, 1.1)); });
     for (const [y, t] of [[1.02, .055], [.42, .05]]) { const rail = new T3.Mesh(new T3.TorusGeometry(10.7, t, 6, 110, 6.2832 - .34), dark); rail.rotation.set(Math.PI / 2, 0, Math.PI / 2 + .17); rail.position.y = y; rail.castShadow = true; S.add(rail); }
     // tribuny
     const M = 44, wS = r => 2 * Math.PI * r / M * 1.02;
-    for (let t = 0; t < 4; t++) { const r = 12.7 + t * 1.15, h = 1 + t * .62; inst(new T3.BoxGeometry(wS(r), h, 1.15), t % 2 ? dark : wood, M, (o, i) => { const a = (i + .5) / M * 6.2832; if (gate(a) || Math.abs(Math.sin(a / 2)) < .1) return false; o.position.set(Math.sin(a) * r, h / 2, Math.cos(a) * r); o.rotation.y = a; }, false); }
+    for (let t = 0; t < 4; t++) { const r = 12.7 + t * 1.15, h = 1 + t * .62; inst(plankUV(new T3.BoxGeometry(wS(r), h, 1.15)), t % 2 ? planksD : planks, M, (o, i) => { const a = (i + .5) / M * 6.2832; if (gate(a) || Math.abs(Math.sin(a / 2)) < .1) return false; o.position.set(Math.sin(a) * r, h / 2, Math.cos(a) * r); o.rotation.y = a; }, false); }
     // diváci (crowd.js) a panstvo v lóži
     Crowd.build(S, low, [[-1.2, 2, -14.75, Math.PI + .12, 1, 2, '#2f4d7c', '#efe7d6'], [0, 2.06, -14.75, Math.PI, 1.05, 5, '#8c1f26', '#b08a3a'], [1.2, 2, -14.75, Math.PI - .12, 1, 4, '#3f6b45', '#6e4a2a'], [-2.1, 2, -14.9, Math.PI + .2, 1, 0, '#6b5a45'], [2.1, 2, -14.9, Math.PI - .2, 1, 3, '#6d3a24', '#6d3a24']]);
     // panská lóže
-    const box = new T3.Group(); box.position.set(0, 0, -15.6); S.add(box); const cloth = (c, o) => worn(new T3.MeshStandardMaterial({ color: c, roughness: .95, side: T3.DoubleSide, bumpMap: TEX.weave, bumpScale: .6 }), { mud: 0, grime: .75, ...o });
-    const B = (w, h, d, x, y, z, m) => { const b = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; box.add(b); return b; };
-    const red = cloth('#7d161c', { grime: .4 }), stripe = worn(new T3.MeshStandardMaterial({ roughness: .95, side: T3.DoubleSide, map: canvasTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e6dcc4' : '#a3262b'; g.fillRect(i * 32, 0, 32, h); } }) }), { mud: 0, grime: .4 });
-    B(6, 2.1, 4, 0, 1.05, 0, dark); for (const x of [-2.8, 2.8]) for (const z of [-1.8, 1.8]) B(.16, 3.2, .16, x, 3.6, z, wood); B(6, .9, .1, 0, 2.5, 1.95, wood); B(5.4, .75, .03, 0, 2.5, 2.02, red);
+    const box = new T3.Group(); box.position.set(0, 0, -15.6); S.add(box); const cloth = (c, o) => worn(new T3.MeshStandardMaterial({ color: c, roughness: .95, side: T3.DoubleSide, bumpMap: TEX.weave, bumpScale: .6 }), { mud: 0, grime: .75, s: 'latka', r: 1.6, ...o });
+    const B = (w, h, d, x, y, z, m) => { const b = new T3.Mesh(plankUV(new T3.BoxGeometry(w, h, d)), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; box.add(b); return b; };
+    const red = cloth('#7d161c', { grime: .4 }), stripe = worn(new T3.MeshStandardMaterial({ roughness: .95, side: T3.DoubleSide, map: canvasTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e6dcc4' : '#a3262b'; g.fillRect(i * 32, 0, 32, h); } }) }), { mud: 0, grime: .4, s: 'latka', r: 1.6 });
+    B(6, 2.1, 4, 0, 1.05, 0, planksD); for (const x of [-2.8, 2.8]) for (const z of [-1.8, 1.8]) B(.16, 3.2, .16, x, 3.6, z, wood); B(6, .9, .1, 0, 2.5, 1.95, wood); B(5.4, .75, .03, 0, 2.5, 2.02, red);
     const roof = new T3.Mesh(new T3.CylinderGeometry(.01, 1, 1, 4, 6, true).rotateY(Math.PI / 4), stripe); { const p = roof.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - Math.sin((p.getY(i) + .5) * 3.14) * .13); roof.geometry.computeVertexNormals(); } roof.scale.set(4.7, 1.5, 3.4); roof.position.set(0, 5.9, 0); roof.castShadow = true; box.add(roof);
     B(6.7, .4, .04, 0, 5.05, 2.4, stripe); for (const x of [-1.2, 0, 1.2]) { B(.8, 1.7, .3, x, 2.95, .4, dark); }
     // praporce
@@ -191,9 +203,9 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));no
     const rope = []; for (let i = 0; i < NF * 8; i++) rope.push(at(i / 8, new V3())); S.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(rope, true), NF * 16, .009, 4, true), dark));
     // korouhve na palisádě
     const hg = new T3.PlaneGeometry(.78, 1.12, 10, 6); { const p = hg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), v = .5 - y / 1.12; p.setZ(i, Math.sin(x * 13) * .025 * v); if (v > .99) p.setY(i, y + (1 - Math.abs(x) / .39) * .2); } hg.computeVertexNormals(); }
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, m = new T3.Mesh(hg, worn(new T3.MeshStandardMaterial({ map: FT[(i * 3 + 1) % FT.length], side: T3.DoubleSide, roughness: .9 }), { mud: .3, grime: .3 })); m.position.set(Math.sin(a) * 10.55, .98, Math.cos(a) * 10.55); m.rotation.y = a + Math.PI; m.castShadow = true; S.add(m); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, m = new T3.Mesh(hg, worn(new T3.MeshStandardMaterial({ map: FT[(i * 3 + 1) % FT.length], side: T3.DoubleSide, roughness: .9 }), { mud: .3, grime: .3, s: 'latka', r: 2.4 })); m.position.set(Math.sin(a) * 10.55, .98, Math.cos(a) * 10.55); m.rotation.y = a + Math.PI; m.castShadow = true; S.add(m); }
     // štíty na palisádě
-    const sh = shieldGeo(.56, .72); for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * 6.2832 + rand(-.05, .05), m = new T3.Mesh(sh, worn(new T3.MeshStandardMaterial({ map: armsTex(pick(FOES).arms), roughness: .75, side: T3.DoubleSide }), { mud: .5, grime: .8 })); m.position.set(Math.sin(a) * 10.6, .88, Math.cos(a) * 10.6); m.rotation.set(0, a, rand(-.1, .1)); m.castShadow = true; S.add(m); }
+    const sh = shieldGeo(.56, .72); for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * 6.2832 + rand(-.05, .05), m = new T3.Mesh(sh, worn(new T3.MeshStandardMaterial({ map: armsTex(pick(FOES).arms), roughness: .75, side: T3.DoubleSide }), { mud: .5, grime: .8, s: 'drevo', r: 1.6 })); m.position.set(Math.sin(a) * 10.6, .88, Math.cos(a) * 10.6); m.rotation.set(0, a, rand(-.1, .1)); m.castShadow = true; S.add(m); }
     // stany
     for (const [x, z, c, s] of [[-24, -14, '#cfc3a8', 1.2], [-29, -4, '#97302e', 1.5], [25, -11, '#3f6590', 1.4], [30, 2, '#cbbf9f', 1.2], [-26, 10, '#56754a', 1.1], [22, 16, '#c29a45', 1.2]]) { const t = new T3.Mesh(loft([[0, 2.7, 2.7], [2.5, 2.3, 2.3], [2.6, 2.5, 2.5], [2.75, 2.35, 2.35], [4, 1.1, 1.1], [5.5, .05, .05]], { seg: 40, sub: 3, f: (a, v) => 1 + Math.sin(a * 12) * .025 }), cloth(c, { mud: 1.2 })); t.scale.setScalar(s * 1.2); t.position.set(x, 0, z); S.add(t); }
     // hrad
@@ -208,9 +220,9 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));no
     const tr = []; for (let i = 0; i < (low ? 120 : 420); i++) { const a = rand(0, 6.283), r = 34 + Math.random() ** .8 * 70; if (Math.abs(Math.atan2(Math.sin(a - 2.93), Math.cos(a - 2.93))) < .4 && r > 44) continue; tr.push([Math.sin(a) * r, Math.cos(a) * r, rand(.9, 2)]); }
     inst(spr, new T3.MeshStandardMaterial({ color: '#28301f', roughness: 1, side: T3.DoubleSide }), tr.length, (o, i) => { o.position.set(tr[i][0], 0, tr[i][1]); o.scale.set(tr[i][2], tr[i][2] * rand(.9, 1.35), tr[i][2]); o.rotation.y = i; }, false);
     // sudy a balíky slámy u palisády
-    const hay = worn(new T3.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w) => { g.fillStyle = '#7d6a3f'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { g.strokeStyle = pick(['rgba(190,165,105,.5)', 'rgba(60,46,24,.5)', 'rgba(140,118,70,.6)']); const x = rand(0, w), y = rand(0, w), a = rand(-.5, .5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.stroke(); } }), roughness: 1 }), { mud: .3, grime: .6 }); hay.bumpMap = hay.map; hay.bumpScale = 8;
+    const hay = worn(new T3.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w) => { g.fillStyle = '#7d6a3f'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { g.strokeStyle = pick(['rgba(190,165,105,.5)', 'rgba(60,46,24,.5)', 'rgba(140,118,70,.6)']); const x = rand(0, w), y = rand(0, w), a = rand(-.5, .5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.stroke(); } }), roughness: 1 }), { mud: .3, grime: .6, s: 'hlina', r: 1.4, k: 1.6 }); hay.bumpMap = hay.map; hay.bumpScale = 8;
     inst(new T3.BoxGeometry(1, .5, .56, 6, 4, 4), hay, 6, (o, i) => { const g = i / 3 | 0, k = i % 3, a = 1.3 + g * 3.1; o.position.set(Math.sin(a) * 10.05 + (k === 2 ? 0 : (k - .5) * 1.06 * Math.cos(a)), k === 2 ? .75 : .25, Math.cos(a) * 10.05 - (k === 2 ? 0 : (k - .5) * 1.06 * Math.sin(a))); o.rotation.y = a + rand(-.12, .12); });
-    const brl = loft([[0, .25, .25], [.22, .3, .3], [.44, .315, .315], [.66, .3, .3], [.88, .25, .25], [.87, .02, .02]], { seg: 18, sub: 2 }), BP = [2, 2.07, 4.6, 5.3]; inst(brl, wood, BP.length, (o, i) => { const a = BP[i]; o.position.set(Math.sin(a) * 10.15, 0, Math.cos(a) * 10.15); o.rotation.y = i; }); for (const y of [.2, .68]) inst(new T3.TorusGeometry(.302, .013, 5, 24).rotateX(1.5708), iron, BP.length, (o, i) => { const a = BP[i]; o.position.set(Math.sin(a) * 10.15, y, Math.cos(a) * 10.15); });
+    const brl = loftUV(loft([[0, .25, .25], [.22, .3, .3], [.44, .315, .315], [.66, .3, .3], [.88, .25, .25], [.87, .02, .02]], { seg: 18, sub: 2 }), 1.2), BP = [2, 2.07, 4.6, 5.3]; inst(brl, planks, BP.length, (o, i) => { const a = BP[i]; o.position.set(Math.sin(a) * 10.15, 0, Math.cos(a) * 10.15); o.rotation.y = i; }); for (const y of [.2, .68]) inst(new T3.TorusGeometry(.302, .013, 5, 24).rotateX(1.5708), iron, BP.length, (o, i) => { const a = BP[i]; o.position.set(Math.sin(a) * 10.15, y, Math.cos(a) * 10.15); });
   },
   // ---- částice: jiskry a krev jako čáry ve směru letu, prach a pára jako obláčky ----
   fx() {
@@ -226,7 +238,7 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));no
   splat(p, k) { const m = this.dec[this.di = (this.di + 1) % this.dec.length]; m.visible = true; m.position.set(p.x + rand(-.35, .35), .006 + this.di * .0004, p.z + rand(-.35, .35)); m.rotation.z = rand(0, 6); m.scale.setScalar(rand(.25, .5) * k); },
   emit(p, dir, n, kind) { // [rychlost od, do, velikost, protažení, život, barva, tíha, krytí, růst]
     const K = { spark: [2, 8, .004, .011, .42, [9, 4.6, 1.5], 8, 1, 0], green: [2, 8.5, .0045, .018, .5, [7, 6.2, 3.6], 7, 1, 0], blood: [.8, 3.4, .009, .016, .7, [.13, .006, .006], 9.5, .95, 0], dust: [.15, .7, .22, 0, 1.5, [.3, .25, .19], -.1, .16, .35], mud: [1, 2.8, .014, .006, .7, [.05, .035, .022], 9.5, 1, 0], breath: [.25, .5, .05, 0, 1.3, [.75, .78, .8], -.12, .1, .3], ember: [.5, 1.3, .004, .012, 2.2, [9, 3.4, .8], -.5, 1, 0], splash: [.6, 2, .006, .012, .5, [.42, .48, .54], 9.5, .5, 0], chip: [.8, 3, .007, .004, .6, [.16, .1, .055], 9.5, 1, 0] }[kind];
-    for (let i = 0; i < n; i++) { const j = this.pi = (this.pi + 1) % this.pn, s = rand(K[0], K[1]), w = kind === 'breath' ? .15 : .75; this.pp.set([p.x + rand(-.03, .03), p.y + rand(-.03, .03), p.z + rand(-.03, .03)], j * 3); this.pv.set([dir.x * s + rand(-1, 1) * s * w, dir.y * s + rand(-.3, 1) * s * w, dir.z * s + rand(-1, 1) * s * w], j * 3); this.pl.set([K[4] * rand(.45, 1), K[4], K[6], K[8]], j * 4); this.ps.set([K[2] * rand(.5, 1.5), K[3]], j * 2); this.pc.set([...K[5], K[7]], j * 4); }
+    for (let i = 0; i < n; i++) { const j = this.pi = (this.pi + 1) % this.pn, s = rand(K[0], K[1]), w = kind === 'breath' ? .15 : .75; this.pp.set([p.x + rand(-.03, .03), p.y + rand(-.03, .03), p.z + rand(-.03, .03)], j * 3); this.pv.set([dir.x * s + rand(-1, 1) * s * w, dir.y * s + rand(-.3, 1) * s * w, dir.z * s + rand(-1, 1) * s * w], j * 3); this.pl.set([K[4] * rand(.45, 1), K[4], K[6], K[8]], j * 4); this.ps.set([K[2] * rand(.5, 1.5), K[3]], j * 2); this.pc.set([...K[5].map(c => K[5][0] < 1 ? c * this.lit : c), K[7]], j * 4); }
   },
   update(dt) {
     Weather.update(dt); uTime.value += dt; uCheer.value += (.05 - uCheer.value) * Math.min(1, dt * .8);
