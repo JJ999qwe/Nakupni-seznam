@@ -19,25 +19,32 @@ const BUMP = `
 vec3 bumpN(vec3 N,vec3 P,float h){vec3 sx=dFdx(P),sy=dFdy(P),r1=cross(sy,N),r2=cross(N,sx);float d=dot(sx,r1)*(gl_FrontFacing?1.:-1.);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*N-g);}
 `;
 
+const uWet = { value: 0 }; // 0 sucho, 1 promoklé
 // opotřebení: škrábance, rez, špína a bláto od země. o: {rust, mud (výška v m), dent, scale, grime, metal}
 function worn(m, o = {}) {
   o = Object.assign({ rust: 0, mud: .5, dent: .0012, scale: 1, grime: .5, metal: m.metalness > .5 }, o); const f = x => Number(x).toFixed(5);
   m.onBeforeCompile = s => {
-    s.vertexShader = 'varying vec3 vOP,vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vOP=transformed*${f(o.scale)}+vec3(modelMatrix[0].x*0.,0.,0.);vec4 wq=vec4(transformed,1.);
+    s.uniforms.uWet = uWet; // dmg = poškození v souboji: x krev, y promáčknutí, z bláto (doplňuje knight.js)
+    s.vertexShader = 'attribute vec3 dmg;varying vec3 vOP,vWP,vDm;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vDm=dmg;vOP=transformed*${f(o.scale)}+vec3(modelMatrix[0].x*0.,0.,0.);${o.metal ? 'transformed-=normal*dmg.y*.011;' : ''}vec4 wq=vec4(transformed,1.);
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq;vOP+=instanceMatrix[3].xyz*3.;
       #endif
       vWP=(modelMatrix*wq).xyz;`);
-    s.fragmentShader = 'varying vec3 vOP,vWP;' + NOISE + BUMP + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+    s.fragmentShader = 'uniform float uWet;varying vec3 vOP,vWP,vDm;' + NOISE + BUMP + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
       float wa=fb(vOP*7.+2.),wb=fb(vOP*38.),wm=0.;
       ${o.metal ? `float ws=n3(vOP*vec3(260.,18.,260.))*n3(vOP*vec3(30.,240.,30.)+7.);
       roughnessFactor=clamp(roughnessFactor+(wa-.5)*.42+(ws-.25)*.3+(wb-.5)*.2,.14,1.);diffuseColor.rgb*=.62+.62*wa;
       float wr=smoothstep(${f(1 - o.rust)},${f(1.12 - o.rust * .7)},wa*.62+wb*.55);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.022,.012),vec3(.2,.085,.035),wb),wr);metalnessFactor*=1.-wr*.9;roughnessFactor=mix(roughnessFactor,.92,wr);`
       : `diffuseColor.rgb*=mix(1.,.42+wa*.95,${f(o.grime)});diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.52,.4),smoothstep(.52,.75,wb)*${f(o.grime * .7)});`}
-      ${o.mud ? `wm=smoothstep(-.12,.3,(${f(o.mud)}-vWP.y)/${f(o.mud)}*.75+(wa-.62)*1.5+(wb-.5)*.7);float wet=smoothstep(.42,.6,n3(vWP*5.));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.074,.047),vec3(.045,.03,.02),wet),wm);metalnessFactor*=1.-wm;roughnessFactor=mix(roughnessFactor,mix(.95,.42,wet),wm);` : ''}`)
+      ${o.mud ? `wm=smoothstep(-.12,.3,(${f(o.mud)}-vWP.y)/${f(o.mud)}*.75+(wa-.62)*1.5+(wb-.5)*.7);float wet=smoothstep(.42,.6,n3(vWP*5.));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.074,.047),vec3(.045,.03,.02),wet),wm);metalnessFactor*=1.-wm;roughnessFactor=mix(roughnessFactor,mix(.95,.42,wet),wm);` : ''}
+      ${o.metal ? 'roughnessFactor*=1.-uWet*.25*wa;' : `diffuseColor.rgb*=1.-uWet*.38;roughnessFactor*=1.-uWet*(.25+.4*wa);`}
+      if(vDm.x+vDm.y+vDm.z>.004){float dk=n3(vOP*vec3(95.,420.,95.));
+      ${o.metal ? 'diffuseColor.rgb=mix(diffuseColor.rgb*(1.-vDm.y*.45),vec3(.62,.62,.6),smoothstep(.58,.8,dk)*smoothstep(.12,.7,vDm.y));roughnessFactor=mix(roughnessFactor,.34,smoothstep(.5,.8,dk)*vDm.y);' : 'diffuseColor.rgb=mix(diffuseColor.rgb*(1.-vDm.y*.55),vec3(.34,.26,.17),smoothstep(.62,.8,dk)*smoothstep(.2,.8,vDm.y));'}
+      float dm=smoothstep(.3,.55,vDm.z*(.45+wa));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.053,.034)*(.7+wb*.6),dm);metalnessFactor*=1.-dm;roughnessFactor=mix(roughnessFactor,.7,dm);
+      float bn=n3(vOP*vec3(74.,11.,74.)+3.)*.62+n3(vOP*vec3(31.,26.,31.)+8.)*.38,bl=smoothstep(.36,.47,vDm.x*(.1+1.3*bn));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.115,.007,.005),vec3(.04,.004,.003),wb),bl*.95);metalnessFactor*=1.-bl*.9;roughnessFactor=mix(roughnessFactor,.46,bl);}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      normal=bumpN(normal,-vViewPosition,wa*${f(o.dent * 4)}+wb*${f(o.dent)}+wm*wb*.006);`);
+      normal=bumpN(normal,-vViewPosition,wa*${f(o.dent * 4)}+wb*${f(o.dent)}+wm*wb*.006-vDm.y*(.006+.008*wa));`);
   };
   m.customProgramCacheKey = () => 'worn' + JSON.stringify(o); return m;
 }

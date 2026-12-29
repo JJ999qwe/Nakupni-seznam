@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rytířské klání</title>
-<meta name="claude:search" content="Rytířské klání is a 3D first-person medieval sword fighting game in Czech, set in a tournament arena with a crowd, banners and a castle. The player picks attack directions, times perfect blocks and master strikes, chains combos, manages stamina, climbs a ladder of eight knights, survives waves and buys weapons and armour. Plays with mouse and keyboard or touch. Knight duel, melee combat, directional swordplay, arena fighter.">
+<meta name="claude:search" content="Rytířské klání is a 3D first-person medieval sword fighting game in Czech, set in a muddy tournament arena and a stone castle courtyard, with a crowd, banners, rain and torch-lit night fights. The player picks attack directions, times perfect blocks and master strikes, chains combos, manages stamina, climbs a ladder of ten knights, each with a different fighting style, survives waves and buys weapons and armour. Plays with mouse and keyboard or touch. Knight duel, melee combat, directional swordplay, arena fighter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#1b1210">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,7 +58,7 @@
   <header><button data-go="show:menu">Zpět</button><h2>Ovládání</h2></header>
   <dl id="keys"></dl>
   <h2>Jak vyhrát</h2>
-  <ul><li>Červený směr ukazuje, odkud přijde rána.</li><li>Zelený štít je okamžik pro dokonalý kryt. Nestojí výdrž a otevře soupeře.</li><li>Útok z opačné strany v tu samou chvíli je mistrovský úder. Nedá se vykrýt.</li><li>Útočte tam, kde soupeř zrovna nedrží zbraň.</li><li>Bez výdrže se kryt prolomí. Občas ustupte a vydechněte.</li><li>Na pláty berte palcát, na kroužky bodejte.</li></ul>
+  <ul><li>Červený směr ukazuje, odkud přijde rána.</li><li>Zelený štít je okamžik pro dokonalý kryt. Nestojí výdrž a otevře soupeře.</li><li>Útok z opačné strany v tu samou chvíli je mistrovský úder. Nedá se vykrýt.</li><li>Útočte tam, kde soupeř zrovna nedrží zbraň.</li><li>Bez výdrže se kryt prolomí. Občas ustupte a vydechněte.</li><li>Na pláty berte palcát nebo kladivo, na kroužky bodejte.</li></ul>
   <label for="vol">Hlasitost</label><input type="range" id="vol" min="0" max="100">
 </div></section>
 
@@ -67,12 +67,15 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="js/data.js"></script>
+<script src="js/zvuky.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/geo.js"></script>
 <script src="js/post.js"></script>
 <script src="js/face.js"></script>
 <script src="js/crowd.js"></script>
 <script src="js/world.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/yard.js"></script>
 <script src="js/anim.js"></script>
 <script src="js/knight.js"></script>
 <script src="js/combat.js"></script>

@@ -5,6 +5,7 @@ const FACES = { // tvar: jaw, nose, noseW, brow, cheek, lip, age | barvy: skin, 
   vavra: { jaw: .9, nose: .92, noseW: .95, brow: .75, cheek: .95, lip: 1.12, age: 0, skin: '#c49a80', hair: '#8f6638', eye: '#62727c', beard: 'stubble', freckles: 1, seed: 11 },
   ota: { jaw: 1.2, nose: 1.12, noseW: 1.4, brow: 1.3, cheek: 1.15, lip: .95, age: .5, skin: '#a97a60', hair: '#2b1d15', eye: '#4a3320', beard: 'full', soot: 1, seed: 23 },
   jindra: { jaw: .98, nose: 1.15, noseW: .88, brow: 1, cheek: 1.12, lip: .9, age: .3, skin: '#b88a70', hair: '#6b3a1e', eye: '#5c6f6c', beard: 'stache', scar: 1, seed: 31 },
+  matous: { jaw: 1.24, nose: 1.05, noseW: 1.3, brow: 1.35, cheek: 1.05, lip: .9, age: .45, skin: '#b07f62', hair: '#7a3f1d', eye: '#5c7a5a', beard: 'full', scar: 1, seed: 61 },
   bernard: { jaw: 1.02, nose: 1.18, noseW: 1.15, brow: 1.2, cheek: 1.08, lip: .8, age: 1, skin: '#b18a74', hair: '#9d968c', eye: '#60747c', beard: 'full', seed: 47 }
 };
 const EYE_P = { x: .031, y: .005, z: -.0735, r: .0125 };

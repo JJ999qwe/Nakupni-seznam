@@ -37,6 +37,7 @@ h2{font-size:40px}
 #foelist b{font:600 25px/1.05 "Grenze Gotisch",Georgia,serif;display:block}
 #foelist i{font-style:normal;color:#dcc9b0;font-size:15px;display:block}
 #foelist em{display:block;font-size:16px;line-height:1.3;margin-top:2px}
+#foelist small{display:block;font-size:15px;color:var(--gold);margin-top:3px}
 #foelist u{text-decoration:none;font-weight:800;color:var(--gold);white-space:nowrap}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:0 0 26px}
 .panel h2+.cards,.panel h2+ul{margin-top:12px}

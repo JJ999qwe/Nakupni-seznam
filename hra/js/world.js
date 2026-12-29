@@ -72,19 +72,23 @@ const FEST = ['#b3222c', '#e0ac2c', '#24589c', '#ece2ca', '#2f7a44']; // slavnos
 const SKIES = { // fd = hustota mlhy, fh = jak rychle řídne s výškou
   day: { top: '#2f74bb', hor: '#a3c9e6', sun: '#ffeccb', dir: [.62, .55, .66], int: 3.6, amb: .75, cloud: .5, fog: '#c3d3dc', fd: .011, fh: .2, ex: 1.5, sat: 1.06, tint: [1.02, 1, .97] },
   grey: { top: '#6f9ac0', hor: '#c6d8e4', sun: '#fff4e2', dir: [-.45, .7, .55], int: 2.7, amb: .8, cloud: .8, fog: '#c5cfd4', fd: .018, fh: .16, ex: 1.55, sat: .98, tint: [1, 1, 1] },
-  dusk: { top: '#4f82b8', hor: '#f2c88f', sun: '#ffd49c', dir: [.6, .36, .78], int: 4, amb: 1, cloud: .6, fog: '#d5c3ab', fd: .015, fh: .18, ex: 1.45, sat: 1.04, tint: [1.03, 1, .95] }
+  dusk: { top: '#4f82b8', hor: '#f2c88f', sun: '#ffd49c', dir: [.6, .36, .78], int: 4, amb: 1, cloud: .6, fog: '#d5c3ab', fd: .015, fh: .18, ex: 1.45, sat: 1.04, tint: [1.03, 1, .95] },
+  rain: { top: '#5d7890', hor: '#aebcc6', sun: '#e8eef2', dir: [-.4, .8, .5], int: 1.5, amb: 1.05, cloud: 1, fog: '#a9b5bd', fd: .026, fh: .13, ex: 1.6, sat: .96, tint: [.99, 1, 1.02], wet: 1, glow: .8, fire: .4 },
+  night: { top: '#0c1a36', hor: '#2b4468', sun: '#b4c9ee', dir: [-.5, .66, .58], int: 2.7, amb: 1.75, cloud: .35, fog: '#22334f', fd: .011, fh: .2, ex: 1.95, exl: 2.1, sat: 1.02, tint: [1.04, 1, .95], star: 1, glow: 3.2, fire: 1 }
 };
 const std = (color, metalness, roughness, o) => new T3.MeshStandardMaterial(Object.assign({ color, metalness, roughness }, o));
 const skyMat = new T3.ShaderMaterial({
   side: T3.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new T3.Color() }, hor: { value: new T3.Color() }, sun: { value: new T3.Color() }, dir: { value: new V3() }, cl: { value: .5 }, t: uTime },
+  uniforms: { top: { value: new T3.Color() }, hor: { value: new T3.Color() }, sun: { value: new T3.Color() }, dir: { value: new V3() }, cl: { value: .5 }, t: uTime, st: { value: 0 } },
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform vec3 top,hor,sun,dir;uniform float cl,t;
+  fragmentShader: `varying vec3 d;uniform vec3 top,hor,sun,dir;uniform float cl,t,st;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float f(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.;a*=.5;}return s;}
 void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.55));float s=max(dot(v,normalize(dir)),0.);
-c+=sun*(pow(s,8.)*.18+pow(s,90.)*.5+smoothstep(.9993,.9997,s)*6.);
+c+=sun*(pow(s,8.)*.18+pow(s,90.)*.5+smoothstep(.9993,.9997,s)*6.*(1.-st));
+if(st>0.){vec3 g=v*170.,i=floor(g);vec3 e=fract(g)-.5;float k=h(i.xy+i.z*17.3);c+=vec3(.9,.95,1.1)*st*step(.985,k)*smoothstep(.32,.0,length(e))*(.35+.65*h(i.yz))*(.75+.25*sin(t*3.+k*900.))*smoothstep(.02,.25,y);
+float mo=smoothstep(.99925,.99945,s);c=mix(c,vec3(1.5,1.55,1.6)*(.72+.4*n(v.xy*60.)),mo*st);}
 vec2 q=v.xz/(y+.12)*.9+t*.006;float k=smoothstep(1.-cl*.72,1.08-cl*.3,f(q)+.18);float lit=f(q+dir.xz*.18);
 c=mix(c,mix(vec3(1.)*.4+sun*.68,mix(top,hor,.8)*.92,smoothstep(.25,.75,lit)),k*smoothstep(.02,.22,y)*.85);
 gl_FragColor=vec4(c,1.);
@@ -112,35 +116,49 @@ const World = {
     this.envScene = new T3.Scene(); this.envScene.add(new T3.Mesh(new T3.SphereGeometry(500, 32, 20), skyMat));
     const eg = new T3.Mesh(new T3.CircleGeometry(400, 24), new T3.MeshBasicMaterial({ color: '#4d463d' })); eg.rotation.x = -Math.PI / 2; eg.position.y = -2; this.envScene.add(eg);
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283, b = new T3.Mesh(new T3.BoxGeometry(5, 5, 1), new T3.MeshBasicMaterial({ color: i % 2 ? '#2e2822' : '#4a4239' })); b.position.set(Math.sin(a) * 13, 0, Math.cos(a) * 13); b.lookAt(0, 0, 0); this.envScene.add(b); }
-    this.build(); this.fx();
+    this.build(); this.fx(); Weather.init(this, low); this.setPlace('louka');
   },
+  setPlace(p) { // louka za hradem, nebo hradní nádvoří (postaví se, až když je potřeba)
+    if (this.where === p) return; this.where = p; this.stone = p === 'hrad'; if (this.stone && !this.yard) { this.yard = Yard.build(this); this.scene.add(this.yard); } this.field.visible = !this.stone; if (this.yard) this.yard.visible = this.stone; const c = this.sun.shadow.camera, e = this.stone ? 16.5 : 13; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); this.cur = null;
+  },
+  set(place, sky, renderer) { this.setPlace(place || 'louka'); this.setSky(sky, renderer); },
   setSky(k, renderer) {
-    if (this.cur === k) return; this.cur = k; const s = SKIES[k], u = skyMat.uniforms;
-    u.top.value.set(s.top); u.hor.value.set(s.hor); u.sun.value.set(s.sun); u.dir.value.set(...s.dir).normalize(); u.cl.value = s.cloud;
+    if (this.cur === k) return; this.cur = k; const s = SKIES[k], u = skyMat.uniforms; Weather.set(s, this.stone); if (this.low) renderer.toneMappingExposure = s.exl || 1.5; u.st.value = s.star || 0;
+    u.top.value.set(s.top); u.hor.value.set(s.hor); u.sun.value.set(s.sun); u.dir.value.set(s.dir[0], this.stone ? Math.max(.82, s.dir[1]) : s.dir[1], s.dir[2]).normalize(); u.cl.value = s.cloud;
     this.sun.color.set(s.sun); this.sun.intensity = s.int; this.sun.position.copy(u.dir.value).multiplyScalar(34);
-    this.hemi.intensity = this.low ? s.amb + .5 : s.amb; if (!this.low) { const p = Post.u, c = new T3.Color(s.sun).multiplyScalar(s.int * .32); p.fc.value.set(s.fog); p.sc.value.copy(c); p.sd.value.copy(u.dir.value); p.fd.value = s.fd; p.fh.value = s.fh; p.ex.value = s.ex; p.sat.value = s.sat; p.tint.value.setRGB(...s.tint); } this.hemi.color.set(s.top).lerp(new T3.Color(s.hor), .6); this.scene.fog && this.scene.fog.color.set(s.fog);
+    this.hemi.intensity = this.low ? s.amb + .5 : s.amb; if (!this.low) { const p = Post.u, c = new T3.Color(s.sun).multiplyScalar(s.int * .32); p.fc.value.set(s.fog); p.sc.value.copy(c); p.sd.value.copy(u.dir.value); p.fd.value = s.fd * (this.stone ? .42 : 1); p.fh.value = s.fh * (this.stone ? .5 : 1); p.ex.value = s.ex; p.sat.value = s.sat; p.tint.value.setRGB(...s.tint); } this.hemi.color.set(s.top).lerp(new T3.Color(s.hor), .6); this.scene.fog && this.scene.fog.color.set(s.fog);
     const pm = new T3.PMREMGenerator(renderer), old = this.env, dull = x => { const l = x.r * .21 + x.g * .72 + x.b * .07; x.lerp(new T3.Color(l, l, l), .62); }; // odrazy a stíny míň modré než obloha
     dull(u.top.value); dull(u.hor.value); dull(this.hemi.color); this.env = pm.fromScene(this.envScene, .02, .1, 1000); u.top.value.set(s.top); u.hor.value.set(s.hor); this.scene.environment = this.env.texture; old && old.dispose(); pm.dispose();
   },
-  ground() { // udusané bláto s kalužemi, výpočet ve světových souřadnicích
+  ground(yard) { // udusané bláto s kalužemi, na nádvoří dlažba; výpočet ve světových souřadnicích
     const m = new T3.MeshStandardMaterial({ roughness: 1, envMapIntensity: .9 });
     m.onBeforeCompile = s => {
+      s.uniforms.uWet = uWet; s.uniforms.uT = uTime;
       s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-      s.fragmentShader = 'varying vec3 vWP;' + NOISE + BUMP + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      s.fragmentShader = 'uniform float uWet,uT;varying vec3 vWP;' + NOISE + BUMP + `
+        float rip(vec2 p){float s=0.;for(int k=0;k<2;k++){vec2 i=floor(p),f=fract(p)-.5;float a=h3(vec3(i,float(k)*3.+1.)),t=fract(uT*1.5+a),r=length(f+(vec2(h3(vec3(i,floor(uT*1.5+a))),a)-.5)*.5);s+=sin((r-t*.42)*70.)*smoothstep(.07,.0,abs(r-t*.42))*(1.-t);p=p*1.31+4.7;}return s;}
+        ${yard ? 'vec3 cob(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec2 g=vec2(x,y),c=i+g;vec2 o=vec2(h3(vec3(c,1.)),h3(vec3(c,2.)))*.62+.19;float d=length(g+o-f);if(d<a){b=a;a=d;id=h3(vec3(c,5.));}else b=min(b,d);}return vec3(b-a,id,a);}' : ''}
+` + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         vec3 q=vec3(vWP.x,0.,vWP.z);float big=fb(q*.42+3.),mid=fb(q*2.3),fin=fb(q*11.),gr=n3(q*62.),R=length(vWP.xz);
         float trod=n3(vec3(q.x*3.1+big*3.,1.,q.z*3.1));float hgt=big*.55+mid*.32+fin*.13;
-        float grass=smoothstep(10.6,13.,R+(mid-.5)*2.);
-        float pud=smoothstep(.412,.372,hgt+(trod-.5)*.04)*(1.-grass);float wetz=smoothstep(.52,.4,hgt);
+        float grass=${yard ? '0.' : 'smoothstep(10.6,13.,R+(mid-.5)*2.)'};float wy=uWet*.045;
+        float pud=smoothstep(.412,.372,hgt+(trod-.5)*.04-wy)*(1.-grass);float wetz=max(smoothstep(.52,.4,hgt),uWet*.8);
         vec3 dry=mix(vec3(.105,.08,.056),vec3(.185,.148,.106),fin*.7+mid*.45),wet=vec3(.052,.037,.025);
         vec3 col=mix(dry,wet,clamp(wetz*.95+(trod-.55)*.5,0.,1.))*(.72+.5*gr);
         vec3 gc=mix(vec3(.06,.07,.03),vec3(.15,.145,.07),fin)*(.6+.8*gr);col=mix(col,gc,grass);col=mix(col,vec3(.028,.021,.015),pud);
+        float hc=0.;
+        ${yard ? `vec3 cb=cob(vWP.xz*4.3+(vec2(mid,fin)-.5)*.5);float gap=smoothstep(.05,.24,cb.x),dirt=smoothstep(.5,.72,big*.6+mid*.5+(trod-.5)*.15);
+        vec3 sc=mix(vec3(.2,.185,.165),vec3(.36,.335,.3),cb.y)*(.62+.6*fin)*(.8+.4*gr);sc*=mix(vec3(1.05,1.,.92),vec3(.94,.99,1.04),fract(cb.y*7.));sc=mix(vec3(.07,.055,.04)*(.6+.8*gr),sc,gap);sc*=1.-uWet*.4;
+        hc=gap*(1.-cb.z*.55)*(1.-dirt);pud*=mix(1.-gap*.75,1.,dirt);col=mix(sc,col*1.25,dirt);col=mix(col,vec3(.03,.027,.024),pud);wetz=mix(uWet*.75+smoothstep(.5,.42,hgt)*.3,wetz,dirt);` : ''}
         diffuseColor.rgb=col;roughnessFactor=mix(mix(.97,.5,wetz*(1.-grass)),.05,pud);`)
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));normal=bumpN(normal,-vViewPosition,(mid*.075+fin*.034*fade+trod*.03+gr*.004*fade)*k);');
-    }; m.customProgramCacheKey = () => 'ground'; return m;
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));normal=bumpN(normal,-vViewPosition,(mid*.075+fin*.034*fade+trod*.03+gr*.004*fade)*k*${yard ? '.45' : '1.'}+hc*.035*fade+(uWet>.01?rip(vWP.xz*4.)*.0016*uWet*pud*fade:0.));`);
+    }; m.customProgramCacheKey = () => 'ground' + !!yard; return m;
   },
+  inst(S) { const O = new T3.Object3D(); return (g, m, n, f, cast = true) => { const i = new T3.InstancedMesh(g, m, n); let k = 0; for (let j = 0; j < n; j++) { O.position.set(0, 0, 0); O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); if (f(O, j, i) === false) continue; O.updateMatrix(); i.setMatrixAt(k++, O.matrix); } i.count = k; i.castShadow = cast; i.receiveShadow = true; i.frustumCulled = false; S.add(i); return i; }; },
   build() {
-    const S = this.scene, low = this.low, wood = worn(new T3.MeshStandardMaterial({ map: TEX.wood, bumpMap: TEX.wood, bumpScale: 6, roughness: .93 }), { mud: .55, dent: .001, grime: .7 }), dark = worn(new T3.MeshStandardMaterial({ map: TEX.wood, color: '#8f8579', roughness: .95 }), { mud: .4, grime: .8 }), iron = worn(std('#5c5a58', 1, .6), { rust: .5, mud: 0 });
-    const O = new T3.Object3D(), inst = (g, m, n, f, cast = true) => { const i = new T3.InstancedMesh(g, m, n); let k = 0; for (let j = 0; j < n; j++) { O.position.set(0, 0, 0); O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); if (f(O, j, i) === false) continue; O.updateMatrix(); i.setMatrixAt(k++, O.matrix); } i.count = k; i.castShadow = cast; i.receiveShadow = true; i.frustumCulled = false; S.add(i); return i; };
+    const S = this.field = new T3.Group(), low = this.low; this.scene.add(S); const wood = worn(new T3.MeshStandardMaterial({ map: TEX.wood, bumpMap: TEX.wood, bumpScale: 6, roughness: .93 }), { mud: .55, dent: .001, grime: .7 }), dark = worn(new T3.MeshStandardMaterial({ map: TEX.wood, color: '#8f8579', roughness: .95 }), { mud: .4, grime: .8 }), iron = worn(std('#5c5a58', 1, .6), { rust: .5, mud: 0 });
+    const inst = this.inst(S);
     const gr = new T3.Mesh(new T3.CircleGeometry(420, 96), this.ground()); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; S.add(gr);
     // sláma, kamínky a hroudy
     const ring = r0 => { const a = rand(0, 6.283), r = Math.sqrt(Math.random()) * r0; return [Math.sin(a) * r, Math.cos(a) * r]; };
@@ -207,11 +225,11 @@ const World = {
   },
   splat(p, k) { const m = this.dec[this.di = (this.di + 1) % this.dec.length]; m.visible = true; m.position.set(p.x + rand(-.35, .35), .006 + this.di * .0004, p.z + rand(-.35, .35)); m.rotation.z = rand(0, 6); m.scale.setScalar(rand(.25, .5) * k); },
   emit(p, dir, n, kind) { // [rychlost od, do, velikost, protažení, život, barva, tíha, krytí, růst]
-    const K = { spark: [2, 8, .004, .011, .42, [9, 4.6, 1.5], 8, 1, 0], green: [2, 8.5, .0045, .018, .5, [7, 6.2, 3.6], 7, 1, 0], blood: [.8, 3.4, .009, .016, .7, [.13, .006, .006], 9.5, .95, 0], dust: [.15, .7, .22, 0, 1.5, [.3, .25, .19], -.1, .16, .35], mud: [1, 2.8, .014, .006, .7, [.05, .035, .022], 9.5, 1, 0], breath: [.25, .5, .05, 0, 1.3, [.75, .78, .8], -.12, .1, .3] }[kind];
+    const K = { spark: [2, 8, .004, .011, .42, [9, 4.6, 1.5], 8, 1, 0], green: [2, 8.5, .0045, .018, .5, [7, 6.2, 3.6], 7, 1, 0], blood: [.8, 3.4, .009, .016, .7, [.13, .006, .006], 9.5, .95, 0], dust: [.15, .7, .22, 0, 1.5, [.3, .25, .19], -.1, .16, .35], mud: [1, 2.8, .014, .006, .7, [.05, .035, .022], 9.5, 1, 0], breath: [.25, .5, .05, 0, 1.3, [.75, .78, .8], -.12, .1, .3], ember: [.5, 1.3, .004, .012, 2.2, [9, 3.4, .8], -.5, 1, 0], splash: [.6, 2, .006, .012, .5, [.42, .48, .54], 9.5, .5, 0], chip: [.8, 3, .007, .004, .6, [.16, .1, .055], 9.5, 1, 0] }[kind];
     for (let i = 0; i < n; i++) { const j = this.pi = (this.pi + 1) % this.pn, s = rand(K[0], K[1]), w = kind === 'breath' ? .15 : .75; this.pp.set([p.x + rand(-.03, .03), p.y + rand(-.03, .03), p.z + rand(-.03, .03)], j * 3); this.pv.set([dir.x * s + rand(-1, 1) * s * w, dir.y * s + rand(-.3, 1) * s * w, dir.z * s + rand(-1, 1) * s * w], j * 3); this.pl.set([K[4] * rand(.45, 1), K[4], K[6], K[8]], j * 4); this.ps.set([K[2] * rand(.5, 1.5), K[3]], j * 2); this.pc.set([...K[5], K[7]], j * 4); }
   },
   update(dt) {
-    uTime.value += dt; uCheer.value += (.05 - uCheer.value) * Math.min(1, dt * .8);
+    Weather.update(dt); uTime.value += dt; uCheer.value += (.05 - uCheer.value) * Math.min(1, dt * .8);
     for (let i = 0; i < this.pn; i++) { const l = this.pl[i * 4]; if (l <= 0) { this.pc[i * 4 + 3] = 0; continue; } const a = this.pl[i * 4] = l - dt, g = this.pl[i * 4 + 2], gr = this.pl[i * 4 + 3], dr = g < 1 ? Math.exp(-1.6 * dt) : Math.exp(-.7 * dt); this.pv[i * 3 + 1] -= g * dt; for (let k = 0; k < 3; k++) { this.pv[i * 3 + k] *= dr; this.pp[i * 3 + k] += this.pv[i * 3 + k] * dt; } this.ps[i * 2] += gr * dt; if (this.pp[i * 3 + 1] < .01) { this.pp[i * 3 + 1] = .01; this.pv[i * 3] *= .4; this.pv[i * 3 + 2] *= .4; this.pv[i * 3 + 1] *= -.25; } const q = Math.max(0, a / this.pl[i * 4 + 1]); this.pc[i * 4 + 3] = g < 1 ? q * .2 * Math.min(1, (1 - q) * 6 + .1) : Math.min(1, q * 3); }
     const A = this.pts.geometry.attributes; A.ip.needsUpdate = A.col.needsUpdate = A.sz.needsUpdate = A.vel.needsUpdate = true;
   }

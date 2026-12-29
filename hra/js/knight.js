@@ -18,6 +18,26 @@ const lathe = (pts, n = 20, a = 0, l = 6.2832) => new T3.LatheGeometry(pts.map(p
 const cyl = (a, b, h, n = 12) => new T3.CylinderGeometry(a, b, h, n);
 const sph = (r, a = 16, b = 12) => new T3.SphereGeometry(r, a, b);
 
+// ---- poškození: krev, promáčkliny a bláto se zapisují do vrcholů kolem místa zásahu ----
+const Dmg = (() => {
+  const inv = new T3.Matrix4(), q = new V3(), near = new V3();
+  const each = (root, skip, f) => { for (const c of root.children) { if (skip.includes(c)) continue; if (c.isMesh && c.geometry.attributes.position && c.material.customProgramCacheKey?.().startsWith?.('worn')) f(c); each(c, skip, f); } };
+  const local = (m, p, r) => { const g = m.geometry; g.boundingSphere || g.computeBoundingSphere(); q.copy(p).applyMatrix4(inv.copy(m.matrixWorld).invert()); return q.distanceTo(g.boundingSphere.center) < g.boundingSphere.radius + r; };
+  return {
+    // p: místo ve světě, o: {r, blood, dent, mud}; snap = nejdřív najde nejbližší bod povrchu
+    add(root, p, o, skip = [], snap = .16) {
+      let best = snap * snap, hit = false; if (snap) { each(root, skip, m => { if (!local(m, p, snap)) return; const a = m.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 9) { const d = (a[i] - q.x) ** 2 + (a[i + 1] - q.y) ** 2 + (a[i + 2] - q.z) ** 2; if (d < best) { best = d; hit = true; near.set(a[i], a[i + 1], a[i + 2]).applyMatrix4(m.matrixWorld); } } }); if (!hit) return; p = near.clone(); }
+      const r = o.r, r2 = r * r; each(root, skip, m => {
+        if (!local(m, p, r)) return; let g = m.geometry; const a = g.attributes.position.array, n = a.length / 3; let D = g.attributes.dmg;
+        if (!D) { if (m.morphTargetInfluences) { const c = new T3.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.index = g.index; c.morphAttributes = g.morphAttributes; c.morphTargetsRelative = g.morphTargetsRelative; c.boundingSphere = g.boundingSphere; g = m.geometry = c; } D = new T3.BufferAttribute(new Uint8Array(n * 3), 3, true); g.setAttribute('dmg', D); }
+        const d = D.array, B = (o.blood || 0) * 255, N = (o.dent || 0) * 255, M = (o.mud || 0) * 255; let any = false;
+        for (let i = 0; i < n; i++) { const j = i * 3, x = a[j] - q.x, y = a[j + 1] - q.y, z = a[j + 2] - q.z, s = x * x + z * z + (y > 0 ? y * y : y * y * (B ? .3 : 1)); if (s > r2) continue; const k = 1 - s / r2, w = k * k * (3 - 2 * k); any = true; if (B) d[j] = Math.max(d[j], Math.min(185, d[j] * .75 + B * w)); if (N && x * x + y * y + z * z < r2 * .3) d[j + 1] = Math.min(255, d[j + 1] + N * (1 - (x * x + y * y + z * z) / (r2 * .3))); if (M) d[j + 2] = Math.min(255, d[j + 2] + M * w); }
+        if (any) D.needsUpdate = true;
+      });
+    }
+  };
+})();
+
 function buildWeapon(kind) {
   const g = new T3.Group(), u = g.userData;
   const blade = (len, w, y) => { mesh(cyl(w * .62, w, len, 4).scale(1, 1, .24), MAT.blade, 0, y + len / 2, 0, g); mesh(new T3.ConeGeometry(w * .62, w * 4, 4).scale(1, 1, .24), MAT.blade, 0, y + len + w * 2, 0, g); mesh(new T3.BoxGeometry(w * .3, len * .62, w * .3), MAT.steelD, 0, y + len * .33, 0, g); };
@@ -30,6 +50,14 @@ function buildWeapon(kind) {
     mesh(cyl(.015, .015, .66), MAT.steelD, 0, .22, 0, g); mesh(cyl(.019, .02, .2), MAT.leather, 0, -.01, 0, g); mesh(sph(.028, 12, 8), MAT.brass, 0, -.12, 0, g); mesh(sph(.024, 12, 8), MAT.brass, 0, .12, 0, g);
     const s = new T3.Shape(); s.moveTo(0, -.085); s.lineTo(.045, -.06); s.lineTo(.082, 0); s.lineTo(.045, .06); s.lineTo(0, .085); const f = new T3.ExtrudeGeometry(s, { depth: .009, bevelEnabled: false }).translate(0, 0, -.0045);
     for (let i = 0; i < 7; i++) mesh(f, MAT.steel, 0, .55, 0, g).rotation.y = i / 7 * 6.2832; mesh(cyl(.028, .028, .17), MAT.steelD, 0, .55, 0, g); mesh(new T3.ConeGeometry(.018, .07, 8), MAT.steel, 0, .67, 0, g); Object.assign(u, { tip: .7, base: .35 });
+  } else if (kind === 'kladivo') {
+    mesh(cyl(.0155, .0175, 1.12, 10), MAT.wood, 0, .23, 0, g); mesh(cyl(.0195, .0195, .42), MAT.leather, 0, -.1, 0, g); mesh(cyl(.021, .023, .05, 10), MAT.steelD, 0, -.33, 0, g); for (const s of [-1, 1]) mesh(new T3.BoxGeometry(.012, .34, .007), MAT.steelD, 0, .6, s * .0165, g);
+    mesh(new T3.BoxGeometry(.056, .066, .05), MAT.steelD, 0, .82, 0, g); const f = mesh(cyl(.021, .029, .075, 8).rotateZ(-Math.PI / 2), MAT.steel, .062, .82, 0, g); mesh(cyl(.031, .031, .016, 8).rotateZ(Math.PI / 2), MAT.steel, .103, .82, 0, g); for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) mesh(new T3.ConeGeometry(.0105, .022, 4).rotateZ(-Math.PI / 2), MAT.steel, .12, .82 + y * .013, z * .013, g);
+    const s = new T3.Shape(); s.moveTo(0, .03); s.quadraticCurveTo(-.1, .035, -.165, -.05); s.quadraticCurveTo(-.09, -.012, 0, -.028); mesh(new T3.ExtrudeGeometry(s, { depth: .014, bevelEnabled: true, bevelThickness: .004, bevelSize: .004, bevelSegments: 1 }).translate(-.022, .82, -.007), MAT.steel, 0, 0, 0, g); mesh(new T3.ConeGeometry(.0165, .17, 4), MAT.blade, 0, .935, 0, g); Object.assign(u, { off: -.25, tip: 1, base: .7 });
+  } else if (kind === 'sekera') {
+    mesh(cyl(.0155, .018, 1.42, 10), MAT.wood, 0, .28, 0, g); mesh(cyl(.02, .023, .04, 10), MAT.steelD, 0, -.43, 0, g);
+    const s = new T3.Shape(); s.moveTo(-.022, -.045); s.lineTo(.03, -.036); s.quadraticCurveTo(.1, -.055, .165, -.19); s.quadraticCurveTo(.235, 0, .172, .165); s.quadraticCurveTo(.1, .05, .03, .042); s.lineTo(-.022, .045);
+    mesh(new T3.ExtrudeGeometry(s, { depth: .007, bevelEnabled: true, bevelThickness: .005, bevelSize: .006, bevelSegments: 1 }).translate(0, .87, -.0035), MAT.steel, 0, 0, 0, g); mesh(cyl(.026, .026, .1, 10), MAT.steelD, 0, .87, 0, g); mesh(new T3.BoxGeometry(.03, .05, .03), MAT.steelD, -.03, .87, 0, g); mesh(cyl(.0185, .0185, .16), MAT.leather, 0, -.02, 0, g); mesh(cyl(.0195, .0195, .16), MAT.leather, 0, -.3, 0, g); Object.assign(u, { off: -.3, tip: 1.02, base: .7 });
   } else {
     mesh(cyl(.0165, .0185, 2, 10), MAT.wood, 0, .22, 0, g);
     const s = new T3.Shape(); s.moveTo(.01, -.1); s.lineTo(.07, -.05); s.quadraticCurveTo(.16, -.12, .2, -.16); s.quadraticCurveTo(.265, .02, .2, .2); s.quadraticCurveTo(.13, .1, .07, .09); s.lineTo(.01, .13);
@@ -176,9 +204,9 @@ class Knight {
     if (dt > .003) { const k = 1 - Math.exp(-9 * dt); this.ac[0] += (clamp((m.vx - this.lv[0]) / dt, -14, 14) - this.ac[0]) * k; this.ac[1] += (clamp((m.vz - this.lv[1]) / dt, -14, 14) - this.ac[1]) * k; this.lv = [m.vx, m.vz]; }
     const kneel = sm(0, .44, dead), ft = clamp((dead - .42) / .6, 0, 1), fall = ft * ft, bk = m.back ? 1 : -1;
     // nohy stojí ve světě, tělo se nad nimi nese
-    const sway = Math.sin(T0 * .75), wob = m.stun ? Math.sin(T0 * 5.2) : 0; if (!dead) this.feet.update(R, m.lead || 1, .145 + (m.crouch || 0) * .35, .185 + (m.crouch || 0) * .4 + Math.sin(T0 * .23) * .035, (m.step || 0) * .26, !!m.rush, dt); if (this.feet.land && !dead) B.cr.v += this.feet.land * .55;
+    const sway = Math.sin(T0 * .75), wob = m.stun ? Math.sin(T0 * 5.2) : 0; if (!dead) this.feet.update(R, m.lead || 1, .145 + (m.crouch || 0) * .35, .185 + (m.crouch || 0) * .4 + Math.sin(T0 * .23) * .035, (m.step || 0) * .26, !!m.rush, dt, m.limp || 0); if (this.feet.land && !dead) B.cr.v += this.feet.land * .55;
     const F = this.feet.f, lone = F[0].t < 1 ? -1 : F[1].t < 1 ? 1 : 0; Spr.num(B.sx, lone * .035 + sway * .014, 9, .8, dt); Spr.num(B.sh, m.shift || 0, W * 1.1, .9, dt);
-    Spr.num(B.hip, m.hip ?? m.twist * .5, W * 1.35, .85, dt); Spr.num(B.tw, m.twist, W, .72, dt); Spr.num(B.ln, m.lean + clamp(this.ac[1] * .016, -.16, .16), W * .9, .75, dt); Spr.num(B.rl, (m.roll || 0) - clamp(this.ac[0] * .013, -.17, .17) + wob * .07, W * .8, .7, dt); Spr.num(B.cr, m.crouch, Math.max(11, W * .8), .62, dt);
+    Spr.num(B.hip, m.hip ?? m.twist * .5, W * 1.35, .85, dt); Spr.num(B.tw, m.twist, W, .72, dt); Spr.num(B.ln, m.lean + clamp(this.ac[1] * .016, -.16, .16), W * .9, .75, dt); Spr.num(B.rl, (m.roll || 0) - clamp(this.ac[0] * .013, -.17, .17) + wob * .07 - (m.limp || 0) * (F[1].t < 1 ? .11 : .02), W * .8, .7, dt); const lp = m.limp || 0, bad = F[1].t < 1; Spr.num(B.cr, m.crouch + lp * (bad ? .075 : .02), Math.max(11, W * .8), .62, dt);
     const br = Math.sin(T0 * (1.7 + tired * 2.2)) * (.007 + tired * .022) * (dead ? 0 : 1); let hip = .88 - B.cr.x + br * .25; const px = B.sx.x, pz = -B.sh.x;
     if (!dead) for (let i = 0; i < 2; i++) { const l = F[i].l, d = Math.hypot(l.x - (i ? -1 : 1) * .095 - px, l.z - pz); hip = Math.min(hip, l.y + Math.sqrt(Math.max(.2, .868 ** 2 - d * d))); } Spr.num(B.y, hip, 34, 1, dt); hip = dead ? lerp(lerp(B.y.x, .47, kneel), .84, fall) : Math.min(B.y.x, hip + .02);
     const hy = B.hip.x, tw = B.tw.x + this.im[1], ln = B.ln.x, rl = B.rl.x;
@@ -207,6 +235,11 @@ class Knight {
       const cy = Math.cos(hy), sy = Math.sin(hy); s.set(px + sd * .095 * cy, hip, pz - sd * .095 * sy); h.copy(f); pole.set(sd * (.22 + .1 * Math.abs(ry)) + Math.sin(-ry) * .5, .1, -1); ik2(L.a, L.b, s, h, pole, .445, .43); L.f.position.copy(f); L.f.rotation.set(pt, ry, 0, 'YXZ'); });
     if (dead) { const bn = clamp((dead - 1.02) / .3, 0, 1), e = fall * (1 - .035 * Math.sin(bn * 3.14)); R.rotation.z = e * .2 * bk; R.rotation.x = e * 1.5 * bk; R.position.y = e * .13; }
   }
+  // zásah: směr rány -> místo na těle
+  wound(z, o) { const s = rand(-1, 1), p = _v1.set(...({ U: Math.random() < .5 ? [.075 * Math.sign(s), 1.66, -.1] : [.17 * Math.sign(s), 1.44, -.06], L: [.17, 1.2 + s * .13, -.09], R: [-.17, 1.2 + s * .13, -.09], D: [s * .07, 1.12 + s * .08, -.17] })[z]).applyMatrix4(this.root.matrixWorld); Dmg.add(this.root, p.clone(), o, [this.weapon, this.shield, ...this.hands]); }
+  smear(y, r, mud, n = 1) { for (let i = 0; i < n; i++) Dmg.add(this.root, _v1.set(rand(-.2, .2), y + rand(-.12, .12), rand(-.22, .2)).applyMatrix4(this.root.matrixWorld).clone(), { r, mud }, [this.weapon, this.shield, ...this.hands], .25); }
+  bloody(k) { Dmg.add(this.weapon, _v1.set(0, lerp(this.weapon.userData.base, this.weapon.userData.tip, rand(.55, .85)), 0).applyMatrix4(this.weapon.matrixWorld).clone(), { r: .2, blood: k }, [], 0); }
+  scar(k) { if (this.shield) Dmg.add(this.shield, _v1.set(rand(-.18, .18), rand(-.16, .24), -.06).applyMatrix4(this.shield.matrixWorld).clone(), { r: .11, dent: k }, [], .2); }
   release(back) { // padlý pustí zbraň, ta dopadne sama
     const w = this.weapon, R = this.root; R.updateMatrixWorld(true); this.grip = w.matrix.clone(); this.gripQ = w.quaternion.clone(); const p = new V3(), q = new Q(); w.matrixWorld.decompose(p, q, new V3()); this.dropP = { p, q, v: new V3(rand(-.5, .5), .5, rand(-.5, .5)), w: new V3(rand(-2, 2), rand(-1, 1), rand(-2, 2)), n: 0 };
   }
@@ -222,7 +255,7 @@ const _v1 = new V3(), _v2 = new V3(), _v3 = new V3();
 class FPRig { // ruce a zbraň v pohledu první osoby
   constructor(spec) {
     const R = this.root = new T3.Group(), S = MAT.steel, tier = spec.armor, cloth = gambeson(spec.arms.a); this.arm = [armPair(tier, S, cloth), armPair(tier, S, cloth)]; this.arm.forEach(a => { a.A.visible = false; R.add(a.A, a.B); a.B.children.forEach(m => m.scale.set(m.scale.x * .8, m.scale.y, m.scale.z * .8)); });
-    this.weapon = buildWeapon(spec.weapon); this.weapon.add(fist(tier, S)); const o = this.weapon.userData.off; if (o) { const f = fist(tier, S); f.position.y = o; this.weapon.add(f); } R.add(this.weapon);
+    this.weapon = buildWeapon(spec.weapon); if (spec.weapon === 'sekera' || spec.weapon === 'kladivo') { const w = this.weapon, d = .3; w.children.forEach(m => { m.position.y -= d; }); w.userData.tip -= d; w.userData.base -= d; } /* držení blíž k hlavě, aby byla vidět */ this.weapon.add(fist(tier, S)); const o = this.weapon.userData.off; if (o) { const f = fist(tier, S); f.position.y = o; this.weapon.add(f); } R.add(this.weapon);
     if (WEAPONS[spec.weapon].type === 'one') { this.shield = buildShield(spec.arms); this.shield.scale.setScalar(.66); R.add(this.shield); }
     const b = this.boot = new T3.Group(); mesh(cyl(.07, .055, .5).rotateX(1.35), tier ? MAT.mail : MAT.leather, 0, -.06, .26, b); mesh(sph(.065, 14, 10).scale(.85, 1.9, .75), tier === 2 ? S : MAT.leather, 0, .05, 0, b); R.add(b);
     this.arm.forEach(a => bake(a.B)); bake(this.weapon); bake(b); this.shield && bake(this.shield);
@@ -234,6 +267,8 @@ class FPRig { // ruce a zbraň v pohledu první osoby
     this.boot.visible = m.kick > .02; this.boot.position.set(.06, lerp(-1.1, -.32, m.kick), lerp(-.3, -1.05, m.kick));
   }
 }
+
+Object.assign(FPRig.prototype, { bloody: Knight.prototype.bloody, scar: Knight.prototype.scar, smear() { }, wound(z, o) { const a = this.arm[z === 'L' ? 1 : z === 'R' ? 0 : Math.random() * 2 | 0].B; Dmg.add(this.root, _v1.set(0, rand(-.22, -.08), -.04).applyMatrix4(a.matrixWorld).clone(), { ...o, r: .13 }, [this.weapon, this.boot], .2); } });
 
 class Trail { // stopa čepele
   constructor(scene, color = '#ffffff') { this.n = 12; const g = this.g = new T3.BufferGeometry(), n = this.n; this.p = new Float32Array(n * 6); this.a = new Float32Array(n * 2); const ix = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } g.setIndex(ix); g.setAttribute('position', new T3.BufferAttribute(this.p, 3)); g.setAttribute('al', new T3.BufferAttribute(this.a, 1)); this.on = 0;

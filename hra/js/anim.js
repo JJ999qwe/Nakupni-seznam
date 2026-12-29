@@ -20,13 +20,13 @@ const sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 
 class Feet { // chodidlo stojí na místě, dokud se tělo nevzdálí, pak udělá krok
   constructor() { this.f = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, t: 1, dur: .3, fx: 0, fz: 0, fy: 0, lift: .06, l: new THREE.Vector3(), pitch: 0, ly: 0 })); this.init = false; this.lx = this.lz = 0; this.vx = this.vz = 0; this.land = 0; this.fid = 0; }
   // R: kořen postavy, lead: 1 = levá noha vpředu, -1 = pravá, wide/long = postoj, rush = rychlý krok do útoku
-  update(R, lead, wide, long, lunge, rush, dt) {
+  update(R, lead, wide, long, lunge, rush, dt, limp = 0) {
     const x = R.position.x, z = R.position.z, yaw = R.rotation.y, s = Math.sin(yaw), c = Math.cos(yaw), F = this.f; this.land = 0;
     if (dt > .003) { const k = 1 - Math.exp(-18 * dt); this.vx += ((x - this.lx) / dt - this.vx) * k; this.vz += ((z - this.lz) / dt - this.vz) * k; } const far = Math.hypot(x - this.lx, z - this.lz) > .6; this.lx = x; this.lz = z; if (far) this.vx = this.vz = 0;
     const sp = Math.min(6, Math.hypot(this.vx, this.vz)), want = (i, ahead) => { const sd = i ? -1 : 1, front = (i ? 1 : -1) * lead > 0, ox = sd * wide, oz = front ? -long - lunge : long; return [x + ox * c + oz * s + this.vx * ahead, z - ox * s + oz * c + this.vz * ahead, yaw - sd * (front ? .12 : .62)]; };
     if (!this.init || far) { this.init = true; F.forEach((f, i) => { [f.x, f.z, f.yaw] = want(i, 0); f.t = 1; }); }
     const err = F.map((f, i) => { if (f.t < 1) return 0; const w = want(i, .06), a = Math.abs(Math.atan2(Math.sin(w[2] - f.yaw), Math.cos(w[2] - f.yaw))); return Math.hypot(w[0] - f.x, w[1] - f.z) + Math.max(0, a - .35) * .3; });
-    const go = err[0] > err[1] ? 0 : 1, o = F[1 - go], lim = rush ? .1 : sp > .25 ? .15 : .12; if (err[go] > lim && (o.t >= 1 || (o.t > .55 && (sp > 2.4 || err[go] > .5)))) { const f = F[go]; f.t = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; f.dur = rush ? .19 : clamp(.36 - sp * .055, .18, .34); f.lift = clamp(.045 + sp * .02 + err[go] * .05, .05, .13); }
+    const go = err[0] > err[1] ? 0 : 1, o = F[1 - go], lim = rush ? .1 : sp > .25 ? .15 : .12; if (err[go] > lim && (o.t >= 1 || (o.t > .55 && (sp > 2.4 || err[go] > .5)))) { const f = F[go]; f.t = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; f.dur = rush ? .19 : clamp(.36 - sp * .055, .18, .34); f.lift = clamp(.045 + sp * .02 + err[go] * .05, .05, .13); if (limp) { f.dur *= go ? 1 - .25 * limp : 1 + .3 * limp; f.lift *= go ? 1 : 1 - .7 * limp; } }
     F.forEach((f, i) => { let y = 0; f.pitch = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.dur); const w = want(i, (1 - f.t) * f.dur + .09), k = sm(0, 1, f.t), da = Math.atan2(Math.sin(w[2] - f.fy), Math.cos(w[2] - f.fy)); f.x = lerp(f.fx, w[0], k); f.z = lerp(f.fz, w[1], k); f.yaw = f.fy + da * k; y = Math.sin(Math.PI * f.t ** .85) * f.lift; f.pitch = f.t < .5 ? -.55 * Math.sin(f.t * 2 * Math.PI) : .3 * Math.sin((f.t - .5) * 2 * Math.PI); if (f.t >= 1) this.land = Math.max(this.land, .3 + sp * .25); }
       const dx = f.x - x, dz = f.z - z; f.l.set(dx * c - dz * s, .085 + y, dx * s + dz * c); f.ly = f.yaw - yaw; });
   }

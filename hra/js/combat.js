@@ -19,6 +19,7 @@ class Fighter {
   angTo(o) { return Math.atan2(-(o.pos.x - this.pos.x), -(o.pos.z - this.pos.z)); }
   angErr(o) { const d = this.angTo(o) - this.yaw; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); }
   free() { return this.state === 'idle' || (this.state === 'recover' && this.t > .06); }
+  get limp() { return this.isPlayer ? 0 : clamp((.45 - this.hp / this.maxHp) / .3, 0, 1); } // zraněný soupeř kulhá
   ttc() { const a = this.atk; if (!a) return 9; if (this.state === 'wind') return Math.max(0, a.wind + (a.charging ? .3 : 0) - this.t) + a.strike; if (this.state === 'strike') return a.strike - this.t; return 9; }
 
   jolt(x, y, z, k = 1, a = 5) { this.cv.x += x * k; this.cv.y += y * k; this.cv.z += z * k; this.cw.x += z * a * k; this.cw.z -= x * a * k; this.sv.x += x * k * .8; this.sv.y += y * k * .8; this.sv.z += z * k; this.sw.x += z * 3 * k; } // náraz do zbraně
@@ -45,7 +46,7 @@ class Fighter {
   feint() { this.atk = null; this.use(4); this.go('idle'); this.game.on('feint', this); }
   dodge(x, z) { if (!this.free() || this.st < 8) return false; this.blocking = false; const l = Math.hypot(x, z) || 1; this.dd = [x / l, z / l]; this.use(13); this.go('dodge'); this.game.on('dodge', this); return true; }
   kick() { if (!this.free() || this.st < 8) return false; this.blocking = false; this.kicked = false; this.use(10); this.go('kick'); this.game.on('kickstart', this); return true; }
-  window() { return this.game.diff.pw + this.W.pw; }
+  window() { return this.isPlayer ? this.game.diff.pw + this.W.pw : .11; } // soupeř má dokonalý kryt, jen když ho opravdu načasuje
 
   // ---- krok simulace ----
   update(dt) {
@@ -58,7 +59,7 @@ class Fighter {
     switch (this.state) {
       case 'wind': if (this.isPlayer && !a.heavy && !a.master && !a.rip && a.held) a.charging = true;
         if (a.charging && !a.held) { a.charging = false; if (this.t > a.wind + .26) a.heavy = true; }
-        if (this.t >= a.wind + (a.charging ? .3 : 0)) { if (a.charging) { a.heavy = true; a.charging = false; this.use(this.W.stam * .5); } this.go('strike'); Snd.whoosh(a.heavy || a.master); this.game.on('swing', this); } break;
+        if (this.t >= a.wind + (a.charging ? .3 : 0)) { if (a.charging) { a.heavy = true; a.charging = false; this.use(this.W.stam * .5); } this.go('strike'); Snd.whoosh(a.heavy || a.master, this.W.type !== 'one' && this.W.speed < .95 ? 1 : 0, this.game.pan(this)); this.game.on('swing', this); } break;
       case 'strike': if (this.t >= a.strike) { this.go('follow'); this.resolve(a); } break;
       case 'follow': if (this.t >= .18) { this.go('recover'); this.atk = null; } break;
       case 'recover': if (this.t >= (this.isPlayer ? .28 : .36)) this.go('idle'); break;
@@ -73,12 +74,12 @@ class Fighter {
     this.move(dt); this.animate(dt);
   }
   move(dt) {
-    let sp = { idle: this.blocking ? 1.35 : 2.2, wind: 1.2, strike: .6, follow: .5, recover: 1.4 }[this.state] || 0; if (this.isPlayer && this.game.sprint && this.state === 'idle' && !this.blocking) sp = 3.7; sp *= 1 - this.spec.armor * .04;
+    let sp = { idle: this.blocking ? 1.35 : 2.2, wind: 1.2, strike: .6, follow: .5, recover: 1.4 }[this.state] || 0; if (this.isPlayer && this.game.sprint && this.state === 'idle' && !this.blocking) sp = 3.7; sp *= (1 - this.spec.armor * .04) * (this.spd || 1) * (1 - .2 * this.limp);
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw); let x = this.want.x * sp, z = this.want.z * sp; if (this.state === 'dodge') { const k = 5.4 * (1 - this.t / .36 * .7); x = this.dd[0] * k; z = this.dd[1] * k; }
-    const foe = this.game.target(this); if ((this.state === 'wind' || this.state === 'strike') && foe && !foe.dead) { const d = this.dist(foe) - this.W.reach * .74; if (d > 0 && d < 2) z -= Math.min(d * 5, 3); }
+    const foe = this.game.target(this); if (this.state === 'dodge') { const q = this.back ? .8 : 1; x *= q; z *= q; } if ((this.state === 'wind' || this.state === 'strike') && foe && !foe.dead) { const d = this.dist(foe) - this.W.reach * .74; if (d > 0 && d < 2) z -= Math.min(d * 5, 3); }
     const k = 1 - Math.exp(-(this.state === 'dodge' ? 16 : 7.5) * dt); this.vel.x += (x - this.vel.x) * k; this.vel.z += (z - this.vel.z) * k; let wx = this.vel.x * c + this.vel.z * s, wz = -this.vel.x * s + this.vel.z * c;
     if (!this.dead) { this.pos.x += wx * dt; this.pos.z += wz * dt; } this.pos.addScaledVector(this.push, dt); this.push.multiplyScalar(Math.exp(-7 * dt)); const r = Math.hypot(this.pos.x, this.pos.z); if (r > ARENA_R) { this.pos.x *= ARENA_R / r; this.pos.z *= ARENA_R / r; }
-    this.stepD += Math.hypot(this.vel.x, this.vel.z) * dt; if (this.stepD > .8 && !this.dead) { this.stepD = 0; Snd.step(this.isPlayer ? .1 : .06, this.spec.armor); World.emit(new V3(this.pos.x, .03, this.pos.z), new V3(-wx * .2, .7, -wz * .2), 3, 'mud'); if (this.isPlayer) this.game.foot = 1; }
+    this.stepD += Math.hypot(this.vel.x, this.vel.z) * dt; if (this.stepD > .8 && !this.dead) { this.stepD = 0; this.game.step1(this, wx, wz); if (this.isPlayer) this.game.foot = 1; }
   }
   animate(dt) { // cíl pózy podle stavu, pružiny ho plynule dohánějí
     const P = this.P, a = this.atk, S = this.state, cur = this.cur, f = this.from, to = this.to; let g, k = 1, w = 13, z1 = .9, arc = .05, tw = 0, hip = null, ln = -.05, rl = 0, cr = .04, kick = 0, step = 0, shift = 0, rush = false, bw = 9, sh = SH.idle, vary = 0;
@@ -95,11 +96,11 @@ class Fighter {
     else if (S === 'kick') { g = P.kick.U; const q = this.t; kick = q < .2 ? ease.in(q / .2) : Math.max(0, 1 - (q - .24) / .24); kick = sm(0, 1, kick); w = 15; ln = .24 * kick; hip = -.3 * kick; tw = .25 * kick; shift = .1 * kick; cr = .07; bw = 15; }
     else if (S === 'dodge') { g = P.guard[this.guard]; w = 16; cr = .17 * Math.sin(clamp(this.t / .36, 0, 1) * 3.14) + .04; rl = -this.dd[0] * .2; ln = this.dd[1] * .1 - .08; bw = 15; rush = true; }
     else if (this.blocking) { const th = this.game.incoming(this), bz = th ? mirror(th) : this.guard; g = P.block[bz]; w = 27; z1 = .72; sh = SH[bz]; ln = th ? -.1 : -.04; cr = .1; shift = th ? .03 : -.03; tw = { L: .22, R: -.22, U: 0, D: 0 }[bz]; bw = 14; }
-    else { g = P.guard[this.guard]; tw = TW * .3; const T = uTime.value + (this.isPlayer ? 0 : this.maxHp); ln += Math.sin(T * .9) * .012; vary = -1; _v2.set(Math.sin(T * 1.3) * .013, Math.sin(T * 1.9) * .008, Math.sin(T * .8) * .01); }
+    else { g = P.guard[this.guard]; tw = TW * .3; const T = uTime.value + (this.isPlayer ? 0 : this.maxHp); ln += Math.sin(T * .9) * .012; vary = -1; ln -= this.limp * .1; _v2.set(Math.sin(T * 1.3) * .013, Math.sin(T * 1.9) * .008 - this.limp * .07, Math.sin(T * .8) * .01); }
     const moving = S === 'wind' || S === 'strike' || S === 'follow' || S === 'recover'; if (moving) { arcPos(to.p, f.p, g.p, k, arc); to.q.slerpQuaternions(f.q, g.q, clamp(k * (S === 'strike' && z !== 'D' ? .82 + .18 * k : 1), 0, 1.06)); } else { to.p.copy(g.p); to.q.copy(g.q); if (vary < 0) { to.p.add(_v2); _q.setFromEuler(_eu.set(_v2.z * 3, 0, _v2.x * 3)); to.q.premultiply(_q); } }
     if (vary > 0) { _q.identity().slerp(this.vary, vary); to.q.premultiply(_q); }
     Spr.vec(cur.p, this.cv, to.p, w, z1, dt); Spr.quat(cur.q, this.cw, to.q, w, z1, dt); const ws = S === 'dead' ? 7 : this.blocking ? 24 : 11; Spr.vec(this.scur.p, this.sv, sh.p, ws, .75, dt); Spr.quat(this.scur.q, this.sw, sh.q, ws, .75, dt); this.kickK = kick;
-    const v = this.view; if (this.isPlayer) v.set(cur, this.scur, { kick, br: Math.sin(uTime.value * (1.7 + (1 - this.st / 100) * 2.4)) * (.002 + (1 - this.st / 100) * .007) }); else { v.root.position.set(this.pos.x, v.root.position.y, this.pos.z); v.root.rotation.y = this.yaw; v.root.rotation.order = 'YXZ'; v.set(cur, this.scur, { vx: this.vel.x, vz: this.vel.z, hip: hip ?? tw * .5, twist: tw, lean: ln, roll: rl, crouch: cr, shift, kick, step: step ? (z === 'D' ? 1.25 : 1) : 0, lead: this.lead, rush, w: bw, stun: S === 'stun', tired: 1 - this.st / 100, dead: this.deadT, back: this.fallBack }, dt); }
+    const v = this.view; if (this.isPlayer) v.set(cur, this.scur, { kick, br: Math.sin(uTime.value * (1.7 + (1 - this.st / 100) * 2.4)) * (.002 + (1 - this.st / 100) * .007) }); else { v.root.position.set(this.pos.x, v.root.position.y, this.pos.z); v.root.rotation.y = this.yaw; v.root.rotation.order = 'YXZ'; v.set(cur, this.scur, { vx: this.vel.x, vz: this.vel.z, hip: hip ?? tw * .5, twist: tw, lean: ln, roll: rl, crouch: cr, shift, kick, step: step ? (z === 'D' ? 1.25 : 1) : 0, lead: this.lead, rush, w: bw, stun: S === 'stun', tired: 1 - this.st / 100, dead: this.deadT, back: this.fallBack, limp: this.limp }, dt); }
     if (this.dead) for (const [t, e] of [[.36, 'knees'], [1.02, 'land']]) if (this.deadT >= t && this.deadT - dt < t) this.game.on(e, this);
   }
 
@@ -112,11 +113,11 @@ class Fighter {
     let combo = null; if (NOW - this.comboAt > 2.4) this.combo = ''; const seq = (this.combo + a.z).slice(-3); if (!a.master) combo = W.combos.find(c => seq.endsWith(c.s)) || null;
     const front = d.angErr(this) < 1.35, can = d.blocking && d.state === 'idle' && front && !a.master, early = NOW - d.blockAt; const perfect = can && d.okPerfect && early <= d.window() + PERFECT_TAIL;
     if (perfect) { this.combo = ''; this.atk = null; this.go('recoil'); d.riposte = NOW + .95; d.st = Math.min(d.maxSt(), d.st + 6); this.push.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(1.6); this.jolt(a.z === 'R' ? 1.4 : -1.4, 1.2, 2.2, 1, 7); d.jolt(0, 0, -.8, 1, -3); G.on('perfect', d, this); return; }
-    this.combo = combo ? '' : seq; this.comboAt = NOW; const A = d.A; if (combo) { mult *= combo.m; G.on('combo', this, d, combo); }
+    if (W.near && dist < W.near) mult *= .55; this.combo = combo ? '' : seq; this.comboAt = NOW; const A = d.A; if (combo) { mult *= combo.m; G.on('combo', this, d, combo); }
     const raw = (base.slash + base.stab + base.blunt) * mult; let dmg = (base.slash * (1 - A.slash) + base.stab * (1 - A.stab) + base.blunt * (1 - A.blunt)) * mult * .84 * (a.z === 'U' ? 1.08 : 1);
-    const jx = { R: -1, L: 1, U: 0, D: 0 }[a.z], hv = a.heavy || a.master ? 1.6 : 1; if (can && !combo) { this.bounce = 1; this.jolt(-jx * .9, .5, 1.3, 1, 5); d.jolt(-jx * .7, a.z === 'U' ? -1.3 : .1, 1.5, hv, 3); const drain = raw * d.W.drain * (a.heavy ? 1.25 : .95); d.use(drain); d.hp -= dmg * .07; d.push.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(a.heavy ? 2.6 : 1.3); if (d.st <= 0) { d.blocking = d.wantBlock = false; d.go('stun'); G.on('break', d, this); } else G.on('blocked', d, this); if (d.hp <= 0) d.die(this); return; }
-    if (d.state === 'stun') dmg *= 1.25; d.hp -= dmg; d.hitsTaken++; d.combo = ''; if (a.z === 'D' && W.stab) d.bleed += 1.5; if (combo?.bleed) d.bleed += combo.bleed; d.push.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(a.heavy || a.master ? 3 : 1.5); d.use(6); d.atk = null; d.fallBack = Math.random() < .65;
-    G.on('hit', this, d, { dmg, z: a.z, heavy: a.heavy, master: a.master, combo }); if (d.hp <= 0) { d.die(this); return; } d.hz = a.z; d.jolt(jx, a.z === 'U' ? -1.4 : -.3, .9, hv, 4); d.blocking = false; d.go(combo?.stun || a.master ? 'stun' : 'hurt');
+    const jx = { R: -1, L: 1, U: 0, D: 0 }[a.z], hv = a.heavy || a.master ? 1.6 : 1; if (can && !combo) { this.bounce = 1; this.jolt(-jx * .9, .5, 1.3, 1, 5); d.jolt(-jx * .7, a.z === 'U' ? -1.3 : .1, 1.5, hv, 3); const drain = raw * d.W.drain * (a.heavy ? 1.25 : .95) * (d.isPlayer ? 1 : .58); d.use(drain); d.hp -= dmg * .07; d.push.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(a.heavy ? 2.6 : 1.3); if (d.st <= 0) { d.blocking = d.wantBlock = false; d.go('stun'); G.on('break', d, this); } else G.on('blocked', d, this); if (d.hp <= 0) d.die(this); return; }
+    if (d.state === 'stun') dmg *= 1.25; d.hp -= dmg; d.hitsTaken++; d.combo = ''; if (a.z === 'D' && W.stab) d.bleed += 1.5; if (combo?.bleed) d.bleed += combo.bleed; const poise = d.raging && d.state === 'wind' && !a.heavy && !a.master && !combo; /* rozzuřený soupeř se obyčejnou ranou zastavit nedá */ d.push.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(poise ? .6 : a.heavy || a.master ? 3 : 1.5); d.use(poise ? 0 : 6); if (!poise) d.atk = null; d.fallBack = Math.random() < .65;
+    G.on('hit', this, d, { dmg, z: a.z, heavy: a.heavy, master: a.master, combo }); if (d.hp <= 0) { d.die(this); return; } d.hz = a.z; d.jolt(jx, a.z === 'U' ? -1.4 : -.3, .9, hv, 4); if (poise) return; d.blocking = false; d.go(combo?.stun || a.master ? 'stun' : 'hurt');
   }
   resolveKick() {
     const G = this.game, d = G.target(this); if (!d || d.dead || this.dist(d) > 1.85 || this.angErr(d) > .6 || (d.state === 'dodge' && d.t < .3)) { G.on('miss', this, d); return; }
@@ -125,13 +126,14 @@ class Fighter {
   die(by) { this.hp = 0; this.atk = null; this.blocking = this.wantBlock = false; this.go('dead'); this.game.on('death', this, by); }
 }
 
-class AI {
-  constructor(f, d) { this.f = f; this.a = f.spec.ai; this.d = d; this.cd = rand(1, 2); this.side = pick([-1, 1]); this.sideT = 1; this.gT = 1; this.resp = null; this.fool = -9; this.chain = 0; this.press = 0; this.think = 0; this.ring = .6; }
+class AI { // společná pravidla + styl boje ze STYLES
+  constructor(f, d) { this.f = f; this.a = f.spec.ai; this.d = d; this.S = STYLES[this.a.style] || { dist: [.1, .7], side: .45, zones: 'UULRLRD' }; f.spd = this.S.spd || 1; this.cd = rand(1, 2); this.side = pick([-1, 1]); this.sideT = 1; this.gT = 1; this.resp = null; this.fool = -9; this.chain = 0; this.press = 0; this.ring = .6; this.seen = ''; this.backT = 0; this.raging = false; }
   update(dt) {
-    const f = this.f, G = f.game, p = G.target(f), a = this.a; f.want.set(0, 0, 0); if (f.dead || !p) return; const dist = f.dist(p);
+    const f = this.f, G = f.game, p = G.target(f), a = this.a, S = this.S; f.want.set(0, 0, 0); if (f.dead || !p) return; const dist = f.dist(p);
     if (f.state !== 'strike' && f.state !== 'follow') { const d = f.angTo(p) - f.yaw, e = Math.atan2(Math.sin(d), Math.cos(d)); f.yaw += clamp(e, -5.5 * dt, 5.5 * dt); }
     if (p.dead || G.phase !== 'fight') { f.block(false); return; }
-    this.press = Math.max(0, this.press - dt * .5); if ((this.gT -= dt) < 0) { this.gT = rand(1.2, 2.8); if (f.state === 'idle') f.guard = pick(['U', 'L', 'R', 'R', 'D']); }
+    if (S.rage && !this.raging && f.hp < f.maxHp * S.rage) { this.raging = f.raging = true; f.st = f.maxSt(); this.cd = .35; G.on('rage', f); }
+    const R = this.raging; this.press = Math.max(0, this.press - dt * .5); if ((this.gT -= dt) < 0) { this.gT = S.shift ? rand(S.shift, S.shift * 2.4) : rand(1.2, 2.8); if (f.state === 'idle') f.guard = pick(['U', 'L', 'R', 'R', 'D']); }
     // obrana
     const r = this.resp; if (r) {
       const at = r.src, live = at.atk === r.atk && r.atk; if (!live) { this.resp = null; if (f.blocking) { this.fool = NOW + .65; } f.block(false); }
@@ -139,24 +141,35 @@ class AI {
     } else if (f.blocking && !this.hold) f.block(false);
     if (this.hold && (this.hold -= dt) <= 0) { this.hold = 0; if (!this.resp) f.block(false); }
     // pohyb
-    const tok = G.token(f), tired = f.st < 24, want = f.W.reach * .8 + (tired ? 1.1 : tok ? this.ring : 1.7); if ((this.sideT -= dt) < 0) { this.sideT = rand(.9, 2.8); this.side = pick([-1, 0, 1, 1, -1]); this.ring = rand(.1, .7); }
-    const e = dist - want; f.want.z = clamp(-e * 1.6, -1, .8); f.want.x = this.side * .45 * (Math.abs(e) < 1.2 ? 1 : .3); if (tired && !this.resp && dist < 2.6 && !this.hold) { f.block(true); this.hold = .7; }
+    const tok = G.token(f), tired = f.st < 24, want = f.W.reach * .8 + (tired ? 1.1 : tok ? this.ring : 1.7); if ((this.sideT -= dt) < 0) { this.sideT = rand(.9, 2.8); this.side = pick([-1, 0, 1, 1, -1]); this.ring = rand(...(R ? [0, .15] : S.dist)); }
+    const e = dist - want; f.want.z = clamp(-e * 1.6, -1, .8); f.want.x = this.side * S.side * (Math.abs(e) < 1.2 ? 1 : .3); if (tired && f.state === 'idle' && !this.resp && dist < 2.6 && !this.hold) { f.block(true); this.hold = .7; }
+    if ((this.backT -= dt) > 0 && !tired) { f.want.z = 1; f.want.x = this.side * .4; }
+    if (S.keep && tok && dist < f.W.reach * .7 && f.state === 'idle') { f.want.z = 1; if (dist < 1.7 && this.cd < .5 && f.st > 26 && Math.random() < dt * 2.2) { if (Math.random() < .55) f.kick(); else { this.hopBack(); } } } // zblízka si dělá místo
     // útok
-    if (f.state === 'idle' && !this.resp && !this.hold && tok) {
-      this.cd -= dt * (NOW < f.riposte ? 4 : 1); const near = dist < f.W.reach * 1.18;
+    if (f.state === 'idle' && !this.resp && tok) {
+      const open = p.state === 'recover' || (p.state === 'follow' && !p.bounce) || p.state === 'recoil' || (p.state === 'dodge' && p.t > .28); // hráč minul nebo se nestihl vrátit
+      if (S.punish && open && !this.tried && dist < f.W.reach * 1.1) { this.tried = true; if (Math.random() < S.punish * .8 * this.d.smart) { this.cd = 0; this.quick = .82; } } if (!open) this.tried = false;
+      if (S.wall && !tired && this.cd > .3 && dist < 4 && dist > f.W.reach * .95 && !this.hold && f.st > 45 && NOW > this.fool) { f.block(true); this.hold = .35; } // zeď se zavírá, jen když se blíží
+    }
+    if (f.state === 'idle' && !this.resp && tok && (!this.hold || (S.wall && !tired))) {
+      this.cd -= dt * (NOW < f.riposte ? 4 : S.push && p.blocking ? 1.4 : 1) * (R ? 1.7 : 1); const near = dist < f.W.reach * 1.18;
       if (this.next && NOW >= this.next.at) { const n = this.next; this.next = null; if (near) this.strike(n.z); }
-      else if (!this.next && this.cd <= 0 && !tired) { f.want.z = -1; if (near) { if (dist < 1.8 && Math.random() < a.kick * (p.blocking ? 2.2 : .5)) { f.kick(); this.cd = .35; } else { this.chain = 1 + (Math.random() * a.chain | 0); this.strike(); } } }
+      else if (!this.next && this.cd <= 0 && !tired) { f.want.z = -1; if (near) { this.hold = 0; if (f.blocking) f.block(false); if (dist < 1.8 && Math.random() < a.kick * (p.blocking ? 2.2 : .5)) { f.kick(); this.cd = .35; } else { this.chain = 1 + (Math.random() * (a.chain + (R ? 1 : 0)) | 0); this.strike(); } } }
     }
     if (f.state === 'wind' && this.willFeint && f.t > f.atk.wind * .62) { this.willFeint = false; f.feint(); f.block(false); this.next = { z: pick(['U', 'L', 'R', 'D'].filter(z => z !== this.lastZ)), at: NOW + .06 }; }
+    if (S.hop && this.was === 'recover' && f.state === 'idle' && this.chain <= 0 && f.st > 20 && dist < 2.8 && Math.random() < S.hop) this.hopBack(); this.was = f.state;
   }
+  hopBack() { this.f.dodge(rand(-.6, .6), 1); this.f.back = true; this.backT = .45; this.cd = Math.max(this.cd, .5); }
   strike(z) {
-    const f = this.f, a = this.a; z = z || pick(['U', 'U', 'L', 'R', 'L', 'R', 'D']); this.lastZ = z; this.willFeint = Math.random() < a.feint; const heavy = !this.willFeint && Math.random() < a.heavy;
-    const again = this.chain < 0 ? .85 : 1; if (f.attack(z, { heavy, wind: a.wind * this.d.wind * again * rand(.94, 1.1) })) { this.chain--; this.cd = this.chain > 0 ? .08 : rand(...a.cd) / Math.sqrt(this.d.smart); }
+    const f = this.f, a = this.a, R = this.raging; f.back = false; z = z || pick(this.S.zones); this.lastZ = z; this.willFeint = !R && Math.random() < a.feint; const heavy = !this.willFeint && Math.random() < a.heavy + (R ? .12 : 0);
+    if (f.attack(z, { heavy, wind: a.wind * this.d.wind * (this.quick || 1) * (R ? .92 : 1) * rand(.94, 1.1) })) { this.quick = 0; this.chain--; this.cd = this.chain > 0 ? .08 : rand(...a.cd) / Math.sqrt(this.d.smart); }
   }
   threat(src) { // hráč napřahuje
-    const f = this.f, a = this.a, s = this.d.smart; if (f.dead || f.dist(src) > src.W.reach * 1.35 || !(f.free())) return; const z = src.atk.z, cover = mirror(z) === f.guard;
-    let p = a.block * s + (cover ? .22 : -.08) + this.press * .13 - (NOW < this.fool ? .55 : 0) - (src.atk.rip ? .5 : 0) - (f.st < 20 ? .25 : 0); p = a.block ? Math.min(p, .78) : 0; const r = Math.random(), k = Math.random(); let kind = null;
-    if (Math.random() < a.dodge * s) kind = 'dodge'; else if (r < p) kind = k < a.master * s ? 'master' : k < (a.master + a.perfect) * s ? 'perfect' : 'block'; if (kind) this.resp = { kind, src, atk: src.atk, at: NOW + rand(.1, .22) };
+    const f = this.f, a = this.a, s = this.d.smart, S = this.S; if (f.dead || f.dist(src) > src.W.reach * 1.35) return; const z = src.atk.z; this.seen = (this.seen + z).slice(-4); if (!f.free()) return; const cover = mirror(z) === f.guard;
+    const know = S.learn ? Math.max(0, [...this.seen].filter(q => q === z).length - 2) : 0; // kolikrát se směr opakuje
+    let p = a.block * s + (cover ? .22 : -.08) + this.press * .13 + know * .17 - (this.raging ? .25 : 0) - (NOW < this.fool ? .55 : 0) - (src.atk.rip ? .5 : 0) - (f.st < 20 ? .25 : 0); p = a.block ? Math.min(p, know ? .9 : .78) : 0; const r = Math.random(), k = Math.random(), m = a.master * (1 + know * 1.6); let kind = null;
+    if (Math.random() < a.dodge * s) kind = 'dodge'; else if (r < p) kind = k < m * s ? 'master' : k < (m + a.perfect) * s ? 'perfect' : 'block'; if (kind) this.resp = { kind, src, atk: src.atk, at: NOW + rand(.1, .22) };
   }
-  hurt() { this.press += 1; this.resp = null; this.next = null; this.cd = Math.max(this.cd, .25); }
+  parried() { if (this.f.st > 26 && Math.random() < .3 + .3 * this.d.smart) { this.cd = Math.min(this.cd, rand(.02, .16)); this.quick = .8; } } // vykryl ránu a hned odpoví
+  hurt() { if (this.f.state === 'wind' && this.f.raging) return; this.press += 1; this.resp = null; this.next = null; this.cd = Math.max(this.cd, .25); if (this.S.flinch) { this.backT = .7; this.cd = Math.max(this.cd, .8); } }
 }

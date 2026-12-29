@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 const KEY = 'klani-v1';
 const save = Object.assign({ gros: 0, wins: 0, weapons: ['dlouhy'], armors: [0], weapon: 'dlouhy', armor: 0, sharp: {}, diff: 'rytirska', vol: .8, best: 0, trained: false }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+if (!save.v) { save.wins += (save.wins > 3) + (save.wins > 6); save.v = 2; } // do turnaje přibyli Matouš a Jošt, postup zůstává
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
 const STEPS = [
@@ -16,6 +17,7 @@ const STEPS = [
   { t: 'Kop', d: 'Mistr se teď pořád kryje. Přistupte blízko a ' + (TOUCH ? 'klepněte na Kop.' : 'stiskněte E.') + ' Kop kryt prolomí.', n: 1, guard: 1, on: (e, me, o, x) => e === 'kick' && me.isPlayer && x }
 ];
 
+const SCENES = [['louka', 'day'], ['hrad', 'grey'], ['louka', 'rain'], ['hrad', 'dusk'], ['louka', 'dusk'], ['hrad', 'night']]; // přežití střídá místa po dvou vlnách
 const free = o => o.traverse(m => m.geometry && m.geometry.dispose()); // uvolní geometrii z grafické paměti
 const Game = {
   phase: 'menu', diff: DIFFS.rytirska, foes: [], ais: [], me: null, zone: 'R', keys: {}, joy: null, ax: 0, ay: 0, trauma: 0, slowK: 1, slowT: 0, stop: 0, camYaw: 0, camPitch: 0, roll: 0, cv: [0, 0], ck: [0, 0], lag: [0, 0, 0], lookX: 0, lookY: 0, holding: false, sprint: false,
@@ -23,7 +25,7 @@ const Game = {
   init() {
     try { this.r = new T3.WebGLRenderer({ canvas: $('c'), antialias: innerWidth < 700 || TOUCH, powerPreference: 'high-performance' }); } catch { $('load').textContent = 'Hra potřebuje WebGL, a to tento prohlížeč nemá zapnuté.'; return; }
     const r = this.r; this.low = TOUCH || innerWidth < 700; this.pr = Math.min(devicePixelRatio, this.low ? 1.5 : 1.75); r.setPixelRatio(this.pr); r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = this.low ? 1.5 : 1.05;
-    if (!this.low) Post.init(r); World.init(this.low); this.cam = new T3.PerspectiveCamera(68, 1, .03, 700); this.cam.rotation.order = 'YXZ'; World.scene.add(this.cam); World.setSky('dusk', r);
+    if (!this.low) Post.init(r); World.init(this.low); this.cam = new T3.PerspectiveCamera(68, 1, .03, 700); this.cam.rotation.order = 'YXZ'; World.scene.add(this.cam); World.set('louka', 'dusk', r);
     const caster = this.caster = new T3.Mesh(new T3.CapsuleGeometry(.24, 1.2, 4, 10), new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); caster.castShadow = true; caster.visible = false; World.scene.add(caster);
     this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); this.slowF = 0; requestAnimationFrame(t => this.loop(t));
   },
@@ -36,7 +38,7 @@ const Game = {
     const kill = f => { World.scene.remove(f.view.root); f.trail && World.scene.remove(f.trail.m); free(f.view.root); f.trail && f.trail.m.geometry.dispose(); };
     this.foes.forEach(kill); this.foes = []; this.ais = []; if (this.me) { kill(this.me); this.cam.remove(this.me.view.root); this.me = null; } if (this.hero) { World.scene.remove(this.hero.root); free(this.hero.root); this.hero = null; } this.caster.visible = false;
   },
-  toMenu() { this.clear(); this.phase = 'menu'; World.setSky('dusk', this.r); this.showHero(); document.exitPointerLock?.(); UI.show('menu'); },
+  toMenu() { this.clear(); this.phase = 'menu'; World.set('louka', 'dusk', this.r); this.showHero(); document.exitPointerLock?.(); UI.show('menu'); },
   showHero(w, a) { // náhled vlastního rytíře v menu a zbrojnici
     if (this.hero) { World.scene.remove(this.hero.root); free(this.hero.root); } const s = this.spec(); if (w) s.weapon = w; if (a !== undefined) { s.armor = a; s.helm = ['kettle', 'bascinet', 'great'][a]; }
     const h = this.hero = new Knight(s); h.P = POSES[WEAPONS[s.weapon].type]; h.cur = { p: h.P.guard.U.p.clone(), q: h.P.guard.U.q.clone() }; h.s = { p: SH.idle.p.clone(), q: SH.idle.q.clone() }; h.z = 'R'; h.zt = 3; World.scene.add(h.root);
@@ -45,13 +47,13 @@ const Game = {
     this.clear(); this.mode = mode; this.level = i; this.diff = mode === 'cvik' ? { pw: .5, dmg: .3, wind: 1.1, smart: 1 } : DIFFS[save.diff]; this.stats = { perfect: 0, master: 0, hits: 0, t: 0 }; this.wave = 0; this.kills = 0;
     const s = this.spec(); if (mode === 'cvik') s.inf = true; const me = this.me = new Fighter(s, this, true); me.pos.set(0, 0, 3.4); me.trail = new Trail(World.scene); this.cam.add(me.view.root); this.caster.visible = true; this.camYaw = 0; this.camPitch = 0; this.zone = 'R';
     this.step = 0; this.stepN = 0; this.stepSet = new Set(); this.holding = false;
-    if (mode === 'turnaj') { World.setSky(FOES[i].sky, this.r); this.spawn([FOES[i]]); } else if (mode === 'cvik') { World.setSky('day', this.r); this.spawn([DUMMY]); this.setStep(0); } else this.nextWave();
+    if (mode === 'turnaj') { World.set(FOES[i].place, FOES[i].sky, this.r); this.spawn([FOES[i]]); } else if (mode === 'cvik') { World.set('louka', 'day', this.r); this.spawn([DUMMY]); this.setStep(0); } else this.nextWave();
     UI.show('hud'); UI.combos(); UI.tip(mode === 'cvik'); this.lock(); Snd.start(); this.intro();
   },
-  nextWave() { const w = ++this.wave, m = Math.min(FOES.length, 1 + Math.ceil(w * .8)), n = w >= 3 && w % 2 ? 2 : 1, L = []; for (let k = 0; k < n; k++) { let i = clamp(m - 1 - (Math.random() * 3 | 0) - (n > 1 ? 1 : 0), 0, FOES.length - 1); if (L.some(x => x.name === FOES[i].name)) i = (i + 1) % FOES.length; const F = FOES[i]; L.push({ ...F, hp: Math.round(F.hp * (n > 1 ? .6 : .85) * (1 + Math.max(0, w - 8) * .06)) }); } World.setSky(['day', 'grey', 'dusk'][(w - 1) / 3 % 3 | 0], this.r); this.spawn(L); },
+  nextWave() { const w = ++this.wave, m = Math.min(FOES.length, 1 + w), n = w >= 3 && w % 2 ? 2 : 1, L = []; for (let k = 0; k < n; k++) { let i = clamp(m - 1 - (Math.random() * 3 | 0) - (n > 1 ? 1 : 0), 0, FOES.length - 1); if (L.some(x => x.name === FOES[i].name)) i = (i + 1) % FOES.length; const F = FOES[i]; L.push({ ...F, hp: Math.round(F.hp * (n > 1 ? .6 : .85) * (1 + Math.max(0, w - 8) * .06)) }); } World.set(...SCENES[(w - 1) / 2 % SCENES.length | 0], this.r); this.spawn(L); },
   spawn(L) {
     this.foes.forEach(f => { World.scene.remove(f.view.root); World.scene.remove(f.trail.m); free(f.view.root); f.trail.m.geometry.dispose(); }); const me = this.me; const base = me.pos.length() < .5 ? 0 : Math.atan2(-me.pos.x, -me.pos.z);
-    this.foes = L.map((s, i) => { const f = new Fighter(s, this, false), a = base + (L.length > 1 ? (i - .5) * .8 : 0); f.pos.set(Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4); f.yaw = f.angTo(me); f.dmgK = this.diff.dmg * (1 + .06 * Math.max(0, FOES.findIndex(x => x.name === s.name))); f.trail = new Trail(World.scene, '#ffe9d8'); World.scene.add(f.view.root); return f; });
+    this.foes = L.map((s, i) => { const f = new Fighter(s, this, false), a = base + (L.length > 1 ? (i - .5) * .8 : 0); f.pos.set(Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4); f.yaw = f.angTo(me); f.dmgK = this.diff.dmg * (1 + .047 * Math.max(0, FOES.findIndex(x => x.name === s.name))); f.trail = new Trail(World.scene, '#ffe9d8'); World.scene.add(f.view.root); return f; });
     this.ais = this.foes.map(f => new AI(f, this.diff)); this.lockOn = this.foes[0]; this.tokI = 0; this.tokT = 3; UI.foes();
   },
   intro() { this.phase = 'intro'; this.introT = 1.9; const L = this.foes; UI.big(this.mode === 'preziti' ? `${this.wave}. vlna` : L[0].spec.name, this.mode === 'preziti' ? L.map(f => f.spec.name).join(' a ') : L[0].spec.title); Snd.horn(true); Snd.drum(.2); Snd.drum(1); Snd.drum(1.3); },
@@ -72,6 +74,12 @@ const Game = {
   threat(me) { let b = null; for (const f of this.foes) if (f.atk && !f.atk.master && f.dist(me) < f.W.reach * 1.25) { const t = f.ttc(); if (t < 3 && (!b || t < b.ttc)) b = { f, ttc: t }; } return b; },
   incoming(d) { if (d.isPlayer) { const t = this.threat(d); return t && t.f.atk.z; } const a = this.me.atk; return a && a.z; },
 
+  pan(f) { if (f.isPlayer) return 0; const me = this.me, x = f.pos.x - me.pos.x, z = f.pos.z - me.pos.z; return (x * Math.cos(me.yaw) - z * Math.sin(me.yaw)) / (Math.hypot(x, z) || 1) * .6; }, // odkud zvuk jde
+  step1(f, wx, wz) { // jeden krok: zvuk, bláto nebo voda, stříkance na nohách
+    const wet = Weather.wet, st = World.stone, on = wet && Math.random() < .4 ? 'puddle' : st ? 'stone' : 'mud'; Snd.step(f.isPlayer ? .1 : .06, f.spec.armor, on, this.pan(f)); const p = new V3(f.pos.x, .03, f.pos.z), d = new V3(-wx * .2, .7, -wz * .2);
+    if (wet) World.emit(p, d, 5, 'splash'); if (!st) { World.emit(p, d, 3, 'mud'); if (Math.random() < .35) f.view.smear(.22, .13, wet ? .3 : .16); }
+  },
+
   // ---- události ----
   on(e, a, b, x) {
     const mid = d => new V3(d.pos.x, 0, d.pos.z), away = (p, q) => new V3(q.pos.x - p.pos.x, .3, q.pos.z - p.pos.z).normalize();
@@ -82,20 +90,22 @@ const Game = {
       case 'tired': if (a.isPlayer) { UI.flash('st'); UI.say('Došel vám dech', 'bad'); } break;
       case 'feint': if (a.isPlayer) UI.say('Klam'); break;
       case 'swing': if (a.isPlayer) { const k = a.atk.heavy ? 1.7 : 1; this.roll += { L: -.035, R: .035, U: 0, D: 0 }[a.atk.z] * k; this.punch({ U: -.5, D: -.25, L: -.12, R: -.12 }[a.atk.z] * k, { L: -.4, R: .4, U: 0, D: 0 }[a.atk.z] * k); } break;
-      case 'perfect': Snd.perfect(); this.body(b, a, 3.4); World.emit(between(a, b), away(a, b), 34, a.isPlayer ? 'green' : 'spark'); this.stop = .07; this.shake(.25); if (a.isPlayer) { this.stats.perfect++; UI.say('Dokonalý kryt', 'good'); UI.pulse(); this.cheer(.4); } else UI.say('Soupeř vás vykryl', 'bad'); break;
-      case 'blocked': Snd.clang(rand(.85, 1.1)); World.emit(between(a, b), away(a, b), 15, 'spark'); this.body(a, b, 2.2); this.body(b, a, -1.2); if (a.isPlayer) this.punch(.55, rand(-.5, .5)); this.stop = .035; this.shake(a.isPlayer ? .3 : .14); break;
+      case 'perfect': Snd.perfect(); this.body(b, a, 3.4); World.emit(between(a, b), away(a, b), 34, a.isPlayer ? 'green' : 'spark'); a.view.scar(.3); this.stop = .07; this.shake(.25); if (a.isPlayer) { this.stats.perfect++; UI.say('Dokonalý kryt', 'good'); UI.pulse(); this.cheer(.4); } else UI.say('Soupeř vás vykryl', 'bad'); break;
+      case 'blocked': if (a.view.shield) { Snd.wood(b.W.type === 'one' ? .9 : 1.1); a.view.scar(b.atk?.heavy ? .9 : .6); World.emit(between(a, b, .3), away(a, b), 9, 'chip'); World.emit(between(a, b, .3), away(a, b), 4, 'spark'); } else { Snd.clang(rand(.85, 1.1) * (b.W.speed < .95 ? .82 : 1), 1, this.pan(a.isPlayer ? b : a) * .5); World.emit(between(a, b), away(a, b), 15, 'spark'); } this.body(a, b, 2.2); this.body(b, a, -1.2); if (a.isPlayer) this.punch(.55, rand(-.5, .5)); else this.ais[this.foes.indexOf(a)]?.parried(); this.stop = .035; this.shake(a.isPlayer ? .3 : .14); break;
       case 'break': Snd.clang(.6, 1.2); Snd.kick(); this.shake(.5); UI.say(a.isPlayer ? 'Prolomený kryt!' : 'Kryt prolomen', a.isPlayer ? 'bad' : 'good'); this.cheer(.6); break;
       case 'master': Snd.perfect(); Snd.clang(1.8, .8); World.emit(between(a, b), away(a, b), 30, a.isPlayer ? 'green' : 'spark'); this.slow(.3, .5); UI.say(a.isPlayer ? 'Mistrovský úder!' : 'Soupeřův mistrovský úder', a.isPlayer ? 'good big' : 'bad'); if (a.isPlayer) { this.stats.master++; this.cheer(1); } break;
       case 'combo': if (a.isPlayer) { UI.say(x.n + '!', 'good big'); this.cheer(.9); this.slow(.4, .28); } break;
       case 'hit': {
-        Snd.hit(b.spec.armor, a.spec.weapon === 'palcat' || x.heavy); const h = { U: 1.58, L: 1.28, R: 1.28, D: 1.12 }[x.z], p = new V3().lerpVectors(b.pos, a.pos, .14).setY(h); this.stop = x.heavy || x.master ? .11 : .065; this.body(b, a, x.heavy || x.master ? 6.5 : 4.2, { L: -1, R: 1, U: 0, D: 0 }[x.z]); World.splat(b.pos, x.heavy ? 1.3 : .8);
+        const big = x.heavy || x.master, bl = heavyW(a.spec.weapon), ar = b.spec.armor; Snd.hit(ar, bl, big); if (big || Math.random() < .6) Snd.ouch(b.isPlayer ? 1 : b.voice ??= rand(.82, 1.08), b.isPlayer ? .42 : .5);
+        b.view.wound(x.z, { r: (big ? .13 : .1) * (x.z === 'U' ? .75 : 1), blood: (bl ? [.5, .3, .15] : [.72, .6, .4])[ar] * (big ? 1.2 : 1), dent: bl ? 1 : [0, .45, .7][ar] }); if (!bl || !ar) a.view.bloody([.6, .42, .24][ar]); const h = { U: 1.58, L: 1.28, R: 1.28, D: 1.12 }[x.z], p = new V3().lerpVectors(b.pos, a.pos, .14).setY(h); this.stop = x.heavy || x.master ? .11 : .065; this.body(b, a, x.heavy || x.master ? 6.5 : 4.2, { L: -1, R: 1, U: 0, D: 0 }[x.z]); World.splat(b.pos, x.heavy ? 1.3 : .8);
         if (b.isPlayer) { this.shake(clamp(x.dmg / 24, .4, .9)); this.roll += { L: .11, R: -.11, U: .03, D: 0 }[x.z]; this.punch({ U: -1.5, D: .9, L: .3, R: .3 }[x.z], { L: 1.3, R: -1.3, U: 0, D: 0 }[x.z]); UI.hurt(clamp(x.dmg / 22, .35, 1)); this.cheer(.3); } else { World.emit(p, away(b, a), x.heavy || x.master ? 26 : 14, 'blood'); if (b.spec.armor) World.emit(p, away(b, a), 9, 'spark'); this.shake(x.heavy ? .35 : .18); this.stats.hits++; this.cheer(x.heavy ? .6 : .25); this.ais[this.foes.indexOf(b)]?.hurt(); }
         break;
       }
-      case 'kick': Snd.kick(); this.body(b, a, 6); World.emit(mid(b).setY(.15), new V3(0, .5, 0), 6, 'dust'); this.shake(b.isPlayer ? .6 : .25); if (x) UI.say(b.isPlayer ? 'Prolomený kryt!' : 'Kryt prolomen', b.isPlayer ? 'bad' : 'good'); else if (!b.isPlayer) this.ais[this.foes.indexOf(b)]?.hurt(); break;
-      case 'knees': Snd.step(.22, a.spec.armor); World.emit(mid(a).setY(.05), new V3(0, .5, 0), 8, 'mud'); break;
-      case 'land': Snd.fall(a.spec.armor); this.shake(.3); World.emit(mid(a).setY(.08), new V3(0, .6, 0), 26, 'mud'); break;
-      case 'death': this.slow(.3, .8); this.cheer(1); uCheer.value = 1; if (!a.isPlayer) a.view.onDrop = n => Snd.clang(rand(.7, .9), .34 / n); for (let i = 0; i < 3; i++) World.splat(a.pos, 1.5); Snd.drum(.05);
+      case 'rage': UI.say(a.spec.name.split(' ')[0] + ' zuří!', 'bad big'); Snd.ouch(.72, .95); Snd.drum(.1); Snd.drum(.45); this.shake(.3); this.cheer(.7); break;
+      case 'kick': Snd.kick(); b.view.smear(1.05, .13, World.stone && !Weather.wet ? .3 : .8); this.body(b, a, 6); World.emit(mid(b).setY(.15), new V3(0, .5, 0), 6, 'dust'); this.shake(b.isPlayer ? .6 : .25); if (x) UI.say(b.isPlayer ? 'Prolomený kryt!' : 'Kryt prolomen', b.isPlayer ? 'bad' : 'good'); else if (!b.isPlayer) this.ais[this.foes.indexOf(b)]?.hurt(); break;
+      case 'knees': Snd.step(.22, a.spec.armor, World.stone ? 'stone' : 'mud'); World.emit(mid(a).setY(.05), new V3(0, .5, 0), 8, World.stone ? 'dust' : 'mud'); a.view.smear(.35, .2, World.stone ? .4 : .8, 3); break;
+      case 'land': Snd.fall(a.spec.armor); this.shake(.3); World.emit(mid(a).setY(.08), new V3(0, .6, 0), 26, World.stone ? 'dust' : 'mud'); if (Weather.wet) World.emit(mid(a).setY(.08), new V3(0, .8, 0), 30, 'splash'); a.view.smear(.15, .3, World.stone ? .35 : .75, 4); break;
+      case 'death': this.slow(.3, .8); this.cheer(1); uCheer.value = 1; if (!a.isPlayer) a.view.onDrop = n => Snd.drop(n); for (let i = 0; i < 3; i++) World.splat(a.pos, 1.5); Snd.drum(.05);
         if (a.isPlayer) { UI.big('Padl jste', ''); this.finish(false); break; } this.kills++; { const n = this.foes.find(f => !f.dead); if (n) this.lockOn = n; else if (this.mode === 'turnaj') { UI.big('Vítězství', ''); this.finish(true); } else if (this.mode === 'preziti') { const me = this.me; UI.big('Vlna zdolána', 'Zdraví částečně obnoveno'); this.phase = 'between'; setTimeout(() => { if (this.me !== me || me.dead) return; me.hp = Math.min(me.maxHp, me.hp + 38); me.st = 100; me.bleed = 0; this.nextWave(); this.intro(); }, 2600); } }
     }
   },
@@ -180,7 +190,7 @@ const UI = {
   },
   show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; $('hud').hidden = id !== 'hud' && id !== 'pause'; if (id === 'menu') this.menu(); if (id === 'ladder') this.ladder(); if (id === 'armory') this.armory(); if (id !== 'hud') { const s = $(id); s.scrollTop = 0; if (s.classList.contains('mid')) s.querySelector('button.main')?.focus({ preventScroll: true }); } },
   menu() { const n = FOES[Math.min(save.wins, FOES.length - 1)]; $('mNext').textContent = save.wins >= FOES.length ? 'Turnaj je váš' : 'Čeká ' + n.name; $('mBest').textContent = save.best ? `Nejvíc ${save.best} ${save.best === 1 ? 'vlna' : save.best < 5 ? 'vlny' : 'vln'}` : 'Vlna za vlnou'; $('mGros').textContent = save.gros + ' grošů'; $('mTrain').textContent = save.trained ? 'Zopakovat základy' : 'Začněte tady, 60 grošů'; $('diffs').innerHTML = Object.entries(DIFFS).map(([k, d]) => `<button data-go="diff:${k}" aria-pressed="${save.diff === k}">${d.name}</button>`).join(''); if (Game.phase === 'menu') Game.showHero(); },
-  ladder() { $('foelist').innerHTML = FOES.map((f, i) => { const o = i <= save.wins, w = i < save.wins; return `<button ${o ? `data-go="foe:${i}"` : 'disabled'} class="${i === save.wins ? 'cur' : ''}"><img src="${crest(f.arms)}" alt=""><span><b>${esc(f.name)}</b><i>${f.title}, ${WEAPONS[f.weapon].name.toLowerCase()}, ${ARMORS[f.armor].name.toLowerCase()}</i><em>${o ? esc(f.bio) : 'Nejdřív porazte předchozího soupeře.'}</em></span><u>${w ? 'Poražen' : o ? f.reward + ' gr.' : 'Zamčeno'}</u></button>`; }).join(''); },
+  ladder() { $('foelist').innerHTML = FOES.map((f, i) => { const o = i <= save.wins, w = i < save.wins; return `<button ${o ? `data-go="foe:${i}"` : 'disabled'} class="${i === save.wins ? 'cur' : ''}"><img src="${crest(f.arms)}" alt=""><span><b>${esc(f.name)}</b><i>${f.title}, ${WEAPONS[f.weapon].name.toLowerCase()}, ${ARMORS[f.armor].name.toLowerCase()}</i><em>${o ? esc(f.bio) + `<small>${esc(f.tip)}</small>` : 'Nejdřív porazte předchozího soupeře.'}</em></span><u>${w ? 'Poražen' : o ? f.reward + ' gr.' : 'Zamčeno'}</u></button>`; }).join(''); },
   armory() {
     $('aGros').textContent = save.gros + ' grošů'; const bar = (n, v) => `<span class="bar"><i>${n}</i><b><s style="width:${Math.round(v * 100)}%"></s></b></span>`;
     $('wlist').innerHTML = Object.entries(WEAPONS).map(([k, w]) => { const own = save.weapons.includes(k), eq = save.weapon === k, s = save.sharp[k] || 0, nx = SHARP[s + 1]; return `<article class="${eq ? 'eq' : ''}"><h3>${w.name}${s ? ' +' + s : ''}</h3><p>${w.info}</p>${bar('Rána', Math.max(w.slash, w.stab, w.blunt) * (1 + .08 * s) / 38)}${bar('Rychlost', (w.speed - .6) / .6)}${bar('Dosah', (w.reach - 1.6) / 1.3)}<div class="cs">${w.combos.map(c => `<span>${c.n} <kbd>${[...c.s].map(z => ARROW[z]).join(' ')}</kbd></span>`).join('')}</div><div class="row"><button data-go="weapon:${k}" ${eq || (!own && save.gros < w.price) ? 'disabled' : ''}>${eq ? 'V ruce' : own ? 'Vzít' : 'Koupit za ' + w.price}</button>${own ? `<button data-go="sharp:${k}" ${!nx || save.gros < nx ? 'disabled' : ''}>${nx ? 'Vylepšit za ' + nx : 'Vylepšeno'}</button>` : ''}</div></article>`; }).join('');
@@ -191,7 +201,7 @@ const UI = {
   sharpen(k) { const s = save.sharp[k] || 0, p = SHARP[s + 1]; if (!p || save.gros < p) return; save.gros -= p; save.sharp[k] = s + 1; Snd.coin(); Snd.clang(1.4, .5); persist(); this.armory(); },
   result(m, win, g, first) {
     const s = Game.stats, last = m === 'turnaj' && Game.level === FOES.length - 1; $('rT').textContent = m === 'cvik' ? 'Výcvik dokončen' : m === 'preziti' ? `Padl jste ve vlně ${Game.wave}` : win ? last ? 'Šampion arény' : 'Vítězství' : 'Porážka';
-    $('rD').textContent = m === 'cvik' ? 'Mistr Bernard uznale kývl. V turnaji už vám nikdo nic neodpustí.' : m === 'preziti' ? Game.rec ? 'Nový osobní rekord.' : `Rekord: ${save.best}.` : win ? last && first ? 'Černý hrabě padl. Dav řve vaše jméno a aréna má nového pána.' : `${FOES[Game.level].name} leží v písku.` : `${FOES[Game.level].name} vás poslal k zemi. Sledujte zelený štít a šetřete výdrž.`;
+    $('rD').textContent = m === 'cvik' ? 'Mistr Bernard uznale kývl. V turnaji už vám nikdo nic neodpustí.' : m === 'preziti' ? Game.rec ? 'Nový osobní rekord.' : `Rekord: ${save.best}.` : win ? last && first ? 'Černý hrabě padl. Dav řve vaše jméno a aréna má nového pána.' : `${FOES[Game.level].name} leží ${World.stone ? 'na dlažbě' : 'v blátě'}.` : `${FOES[Game.level].name} vás poslal k zemi. ${FOES[Game.level].tip}`;
     $('rS').innerHTML = [[g, 'grošů'], [s.hits, 'zásahů'], [s.perfect, 'dokonalých krytů'], [s.master, 'mistrovských úderů']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
     $('rB').innerHTML = (m === 'turnaj' && win && !last ? '<button class="main" data-go="next">Další soupeř</button>' : m === 'cvik' ? '<button class="main" data-go="show:ladder">Do turnaje</button>' : '<button class="main" data-go="again">Bojovat znovu</button>') + '<button data-go="show:armory">Zbrojnice</button><button data-go="menu">Hlavní nabídka</button>'; this.show('result');
   },
