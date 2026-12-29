@@ -6,8 +6,12 @@ const Scan = {
   load(say) {
     if (location.protocol === 'file:') return Promise.resolve();
     const L = Object.entries(POVRCHY).flatMap(([k, o]) => ['c', 'n'].filter(q => o[q]).map(q => [k + '_' + q, q])).concat(HLAVY.faces.map(k => ['tvar_' + k, 'c'])); this.all = L.length;
-    const one = ([n, q]) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { const t = new THREE.Texture(i); if (q === 'c') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; this.t[n] = t; say(++this.done / this.all); ok(); }; i.onerror = no; i.src = `tex/${n}.${q === 'c' ? 'webp' : 'jpg'}`; });
-    return Promise.race([Promise.all(L.map(one)).then(() => { this.on = true; }), new Promise(ok => setTimeout(ok, 25000))]).catch(() => { this.on = false; });
+    const img = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }), file = (n, q) => `tex/${n}.${q === 'c' ? 'webp' : 'jpg'}`;
+    // uzavřený rám může obrázky brát jako cizí a texturu z nich zakázat; pak se soubory stáhnou jako data
+    const probe = img(file(...L[L.length - 1])).then(i => { const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0, 1, 1); try { c.getImageData(0, 0, 1, 1); return false; } catch { return true; } });
+    const get = async (u, far) => { if (!far) return img(u); const r = await fetch(u); if (!r.ok) throw r.status; const b = URL.createObjectURL(await r.blob()), i = await img(b); URL.revokeObjectURL(b); return i; };
+    const one = async ([n, q], far) => { const t = new THREE.Texture(await get(file(n, q), far)); if (q === 'c') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; this.t[n] = t; say(++this.done / this.all); };
+    return Promise.race([probe.then(far => Promise.all(L.map(x => one(x, far)))).then(() => { this.on = true; }), new Promise(ok => setTimeout(ok, 25000))]).catch(() => { this.on = false; });
   },
   // uniformy pro shader: s = seznam názvů textur; vrací deklarace do GLSL
   bind(s, names) { return names.map(n => { s.uniforms['t_' + n] = { value: this.t[n] }; return `uniform sampler2D t_${n};`; }).join(''); }
