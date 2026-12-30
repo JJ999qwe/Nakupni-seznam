@@ -112,11 +112,6 @@ const Face = (() => {
       const st = { bl: 1 + Math.random() * 2, gz: 0, gx: 0, gy: 0, op: 0, fr: 0 };
       g.anim = (dt, mouth, fro, dead) => { st.bl -= dt; if (st.bl < -.16) st.bl = 1.4 + Math.random() * 3.6; const k = dead > .5 ? 1 : st.bl < 0 ? sin(clamp(-st.bl / .16, 0, 1) * PI) : 0; if ((st.gz -= dt) < 0) { st.gz = .5 + Math.random() * 1.6; st.gx = (Math.random() - .5) * .22; st.gy = (Math.random() - .5) * .1; } st.op += (mouth - st.op) * (1 - exp(-16 * dt)); st.fr += (fro - st.fr) * (1 - exp(-8 * dt)); for (const m of [a, b]) { const w = m.morphTargetInfluences; w[0] = k; w[1] = st.op; w[2] = st.fr; } for (const e of eyes) { e.rotation.y += (st.gx - e.rotation.y) * min(1, dt * 22); e.rotation.x += (st.gy - e.rotation.x) * min(1, dt * 22); } };
       return g;
-    },
-    simple(o, nu, nv) { // hrubá hlava pro diváky; obličej je nakreslený v textuře
-      const p = [], n = [], u = [], ix = []; for (let j = 0; j <= nv; j++) { const e = (j / nv - .5) * PI; for (let i = 0; i <= nu; i++) { const t = (i / nu - .5) * 2 * PI, a = t - .5 * sin(t), q = ray(o, sin(a) * cos(e), sin(e), -cos(a) * cos(e)); q[1] = max(q[1], -.15); p.push(...q); n.push(...nrm(o, ...q)); const bk = ss(-.03, .01, q[2]); u.push(clamp(.5 - q[0] / .17 - (Math.sign(q[0]) || 1) * bk * .4, .01, .99), clamp(q[1] / .25 + .5, .01, .99)); } }
-      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g;
     }
   };
 })();

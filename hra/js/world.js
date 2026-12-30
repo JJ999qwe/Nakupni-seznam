@@ -134,7 +134,7 @@ const World = {
   },
   mirror(r, pm) { // kov odráží skutečné okolí: hradby, tribuny, dav i zem, vyfocené ze středu arény
     for (const m of METALS) m.envMap = this.env.texture; const rt = new T3.WebGLCubeRenderTarget(256, { type: T3.HalfFloatType }), c = new T3.CubeCamera(.3, 600, rt), hid = this.scene.children.filter(o => o.userData.live && o.visible); hid.forEach(o => { o.visible = false; });
-    c.position.set(0, 1.25, 0); this.scene.updateMatrixWorld(true); c.update(r, this.scene); const old = this.envM;
+    c.position.set(0, 1.25, 0); Crowd.all(); this.scene.updateMatrixWorld(true); c.update(r, this.scene); const old = this.envM;
     const cp = this.mirS ||= (() => { const S = new T3.Scene(); S.add(new T3.Mesh(new T3.SphereGeometry(10, 24, 16), new T3.ShaderMaterial({ side: T3.BackSide, uniforms: { e: { value: null } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform samplerCube e;varying vec3 d;void main(){vec3 c=textureCube(e,d).rgb;c=c.r>=0.&&c.g>=0.&&c.b>=0.&&c.r+c.g+c.b<900.?min(c,vec3(9.)):vec3(.3);c=mix(c,vec3(dot(c,vec3(.21,.72,.07))),.4);gl_FragColor=vec4(c,1.);}' }))); return S; })();
     cp.children[0].material.uniforms.e.value = rt.texture; this.envM = pm.fromScene(cp, 0, .1, 50); for (const m of METALS) m.envMap = this.envM.texture; hid.forEach(o => { o.visible = true; }); rt.dispose(); old && old.dispose();
   },
@@ -185,7 +185,7 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${
     const M = 44, wS = r => 2 * Math.PI * r / M * 1.02;
     for (let t = 0; t < 4; t++) { const r = 12.7 + t * 1.15, h = 1 + t * .62; inst(plankUV(new T3.BoxGeometry(wS(r), h, 1.15)), t % 2 ? planksD : planks, M, (o, i) => { const a = (i + .5) / M * 6.2832; if (gate(a) || Math.abs(Math.sin(a / 2)) < .1) return false; o.position.set(Math.sin(a) * r, h / 2, Math.cos(a) * r); o.rotation.y = a; }, false); }
     // diváci (crowd.js) a panstvo v lóži
-    Crowd.build(S, low, [[-1.2, 2, -14.75, Math.PI + .12, 1, 2, '#2f4d7c', '#efe7d6'], [0, 2.06, -14.75, Math.PI, 1.05, 5, '#8c1f26', '#b08a3a'], [1.2, 2, -14.75, Math.PI - .12, 1, 4, '#3f6b45', '#6e4a2a'], [-2.1, 2, -14.9, Math.PI + .2, 1, 0, '#6b5a45'], [2.1, 2, -14.9, Math.PI - .2, 1, 3, '#6d3a24', '#6d3a24']]);
+    Crowd.build(S, low, [[-1.2, 2, -14.75, Math.PI + .12, 1, 'selka', '#2f4d7c', undefined, 1], [0, 2.06, -14.75, Math.PI, 1.04, 'mestan', '#8c1f26', '#9a7430', 3, 2], [1.2, 2, -14.75, Math.PI - .12, 1, 'divka', '#3f6b45', '#8a6a34', 1, 0], [-2.1, 2, -14.9, Math.PI + .2, 1, 'sedlak', '#6b5a45'], [2.1, 2, -14.9, Math.PI - .2, 1, 'tovarys', '#6d3a24', '#33302c']]);
     // panská lóže
     const box = new T3.Group(); box.position.set(0, 0, -15.6); S.add(box); const cloth = (c, o) => worn(new T3.MeshStandardMaterial({ color: c, roughness: .95, side: T3.DoubleSide, bumpMap: TEX.weave, bumpScale: .6 }), { mud: 0, grime: .75, s: 'latka', r: 1.6, ...o });
     const B = (w, h, d, x, y, z, m) => { const b = new T3.Mesh(plankUV(new T3.BoxGeometry(w, h, d)), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; box.add(b); return b; };

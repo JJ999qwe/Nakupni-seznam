@@ -64,7 +64,7 @@ const Yard = (() => {
     // diváci: dvě řady za provazem a ochozy
     const seats = []; for (const [r, d, st] of [[11.65, .72, 0], [12.55, .74, .3]]) { const n = Math.floor(6.2832 * r / (low ? 1.15 : d)); for (let i = 0; i < n; i++) { const a = (i + rand(-.25, .25)) / n * 6.2832, x = Math.sin(a) * r, z = Math.cos(a) * r; if (Math.random() < .12 || (Math.abs(x) < 2.4 && z > 0) || (st && z < PZ + 3)) continue; seats.push([x, 0, z, a + rand(-.3, .3)]); } }
     for (const s of [-1, 1]) for (let i = 0; i < (low ? 14 : 26); i++) { if (Math.random() < .1) continue; const z = -10.4 + (i + rand(-.25, .25)) * (low ? 1.55 : .82); seats.push([s * 14.15, 3.28, z, Math.atan2(s * 14, z) + rand(-.2, .2)]); }
-    Crowd.build(G, low, [[-.62, 2.65, PZ + 1.7, Math.PI + .05, 1.03, 5, '#8c1f26', '#b08a3a'], [.62, 2.65, PZ + 1.7, Math.PI - .05, 1, 2, '#2f4d7c', '#efe7d6'], [-1.9, 2.65, PZ + 1.5, Math.PI + .15, 1, 4, '#3f6b45', '#6e4a2a'], [1.9, 2.65, PZ + 1.5, Math.PI - .15, 1, 2, '#6d2f4a', '#efe7d6'], [-2.8, 2.65, PZ + 1.2, Math.PI + .2, 1, 0, '#6b5a45'], [2.8, 2.65, PZ + 1.2, Math.PI - .2, 1, 3, '#6d3a24', '#6d3a24']], seats);
+    Crowd.build(G, low, [[-.62, 2.65, PZ + 1.7, Math.PI + .05, 1.03, 'mestan', '#8c1f26', '#9a7430', 3, 2], [.62, 2.65, PZ + 1.7, Math.PI - .05, 1, 'selka', '#2f4d7c', undefined, 1], [-1.9, 2.65, PZ + 1.5, Math.PI + .15, 1, 'divka', '#3f6b45', '#8a6a34', 1, 0], [1.9, 2.65, PZ + 1.5, Math.PI - .15, 1, 'divka', '#6d2f4a', '#3a3f58'], [-2.8, 2.65, PZ + 1.2, Math.PI + .2, 1, 'sedlak', '#6b5a45'], [2.8, 2.65, PZ + 1.2, Math.PI - .2, 1, 'tovarys', '#6d3a24', '#33302c']], seats);
     return G;
   } };
 })();

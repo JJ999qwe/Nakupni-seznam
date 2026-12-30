@@ -30,7 +30,7 @@ const Game = {
     this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); this.slowF = 0; requestAnimationFrame(t => this.loop(t));
   },
   resize() { const w = innerWidth, h = innerHeight, a = w / h; this.r.setSize(w, h, false); this.cam.aspect = a; this.portrait = a < .8; this.fov = a > 1.2 ? 64 : lerp(82, 66, clamp((a - .45) / .75, 0, 1)); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); if (!this.low) Post.size(w, h, this.pr); },
-  draw() { this.low ? this.r.render(World.scene, this.cam) : Post.render(World.scene, this.cam); },
+  draw() { let x = 0, z = 0, n = 0; for (const f of [this.me, ...(this.foes || [])]) if (f && !f.dead) { x += f.pos.x; z += f.pos.z; n++; } Crowd.tick(this.cam, x / (n || 1), z / (n || 1)); this.low ? this.r.render(World.scene, this.cam) : Post.render(World.scene, this.cam); },
 
   // ---- režimy ----
   spec() { return { hp: 100, weapon: save.weapon, armor: save.armor, sharp: save.sharp[save.weapon] || 0, arms: HERO_ARMS, helm: ['kettle', 'bascinet', 'great'][save.armor] }; },
@@ -233,4 +233,4 @@ const UI = {
   tip(on) { $('tip').hidden = !on; $('combos').classList.toggle('tr', on); },
   tipText(s, i, n) { $('tip').innerHTML = `<b>${s.t}</b><p>${s.d}</p><span>${[...Array(s.n)].map((_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>Lekce ${i + 1} ze ${STEPS.length}</small>`; }
 };
-(TOUCH || innerWidth < 700 ? Promise.resolve() : Scan.load(k => { $('load').textContent = `Připravuji arénu… ${Math.round(k * 100)} %`; })).then(() => { if (Scan.on) { TEX.mail.repeat.set(1, 1); TEX.wood = Scan.t.drevo_c; } Game.init(); });
+Promise.all([Crowd.load(), TOUCH || innerWidth < 700 ? 0 : Scan.load(k => { $('load').textContent = `Připravuji arénu… ${Math.round(k * 100)} %`; })]).then(() => { if (Scan.on) { TEX.mail.repeat.set(1, 1); TEX.wood = Scan.t.drevo_c; } Game.init(); });
