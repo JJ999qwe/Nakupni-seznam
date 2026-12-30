@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rytířské klání</title>
-<meta name="claude:search" content="Rytířské klání is a 3D first-person medieval sword fighting game in Czech, set in a muddy tournament arena and a stone castle courtyard, with a crowd, banners, rain and torch-lit night fights. The player picks attack directions, times perfect blocks and master strikes, chains combos, manages stamina, climbs a ladder of ten knights, each with a different fighting style, survives waves and buys weapons and armour. Plays with mouse and keyboard or touch. Knight duel, melee combat, directional swordplay, arena fighter.">
+<meta name="claude:search" content="Rytířské klání is a 3D first-person medieval sword fighting game in Czech, set in a muddy tournament arena and a stone castle courtyard, with a crowd, banners, rain and torch-lit night fights. The player picks attack directions, times perfect blocks and master strikes, chains combos, manages stamina, climbs a ladder of ten knights, each with a different fighting style, survives waves and buys weapons and armour. Plays with mouse and keyboard, an Xbox gamepad or touch. Knight duel, melee combat, directional swordplay, arena fighter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#1b1210">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -40,7 +40,7 @@
     <button data-go="start:preziti"><b>Přežití</b><span id="mBest"></span></button>
     <button data-go="start:cvik"><b>Cvičiště</b><span id="mTrain"></span></button>
     <button data-go="show:armory"><b>Zbrojnice</b><span id="mGros"></span></button>
-    <button data-go="show:help"><b>Ovládání</b><span>Klávesy, dotyk, zvuk</span></button>
+    <button data-go="show:help"><b>Ovládání</b><span>Klávesy, ovladač, zvuk</span></button>
   </nav>
   <div id="diffs" role="group" aria-label="Obtížnost"></div>
 </div></section>
@@ -57,14 +57,18 @@
 
 <section id="help" class="screen side" hidden><div class="panel">
   <header><button data-go="show:menu">Zpět</button><h2>Ovládání</h2></header>
-  <dl id="keys"></dl>
+  <h2 id="kH"></h2><dl id="keys"></dl>
+  <div id="hPad"><h2>Ovladač Xbox</h2><p id="padState"></p><dl id="keysPad"></dl></div>
   <h2>Jak vyhrát</h2>
   <ul><li>Červený směr ukazuje, odkud přijde rána.</li><li>Zelený štít je okamžik pro dokonalý kryt. Nestojí výdrž a otevře soupeře.</li><li>Útok z opačné strany v tu samou chvíli je mistrovský úder. Nedá se vykrýt.</li><li>Útočte tam, kde soupeř zrovna nedrží zbraň.</li><li>Bez výdrže se kryt prolomí. Občas ustupte a vydechněte.</li><li>Na pláty berte palcát nebo kladivo, na kroužky bodejte.</li></ul>
   <label for="vol">Hlasitost</label><input type="range" id="vol" min="0" max="100">
+  <label class="chk"><input type="checkbox" id="vib">Vibrace ovladače</label>
 </div></section>
 
-<section id="pause" class="screen mid" hidden><div class="box"><h2>Pauza</h2><div class="btns"><button class="main" data-go="resume">Pokračovat</button><button data-go="again">Začít znovu</button><button data-go="menu">Vzdát souboj</button></div></div></section>
+<section id="pause" class="screen mid" hidden><div class="box"><h2>Pauza</h2><p id="pNote" hidden>Ovladač se odpojil. Zapněte ho znovu, nebo pokračujte jinak.</p><div class="btns"><button class="main" data-go="resume">Pokračovat</button><button data-go="again">Začít znovu</button><button data-go="menu">Vzdát souboj</button></div></div></section>
 <section id="result" class="screen mid" hidden><div class="box"><h2 id="rT"></h2><p id="rD"></p><div id="rS"></div><div class="btns" id="rB"></div></div></section>
+
+<div id="padbar"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="js/data.js"></script>
@@ -85,6 +89,7 @@
 <script src="js/knight.js"></script>
 <script src="js/combat.js"></script>
 <script src="js/final.js"></script>
+<script src="js/ovladac.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

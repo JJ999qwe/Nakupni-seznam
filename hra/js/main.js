@@ -8,13 +8,13 @@ if (!save.v) { save.wins += (save.wins > 3) + (save.wins > 6); save.v = 2; } // 
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
 const STEPS = [
-  { t: 'Sek a bod', d: TOUCH ? 'Přejeďte prstem po pravé půlce obrazovky. Směr tahu je směr útoku. Zasáhněte mistra ze tří různých stran.' : 'Pohybem myši zvolte směr a klikněte levým tlačítkem (nebo stiskněte šipku). Zasáhněte mistra ze tří různých stran.', n: 3, on: (e, me, o, x, s) => e === 'hit' && me.isPlayer && !s.has(x.z) && s.add(x.z) },
-  { t: 'Kryt', d: (TOUCH ? 'Držte tlačítko Kryt.' : 'Držte pravé tlačítko myši (nebo Q).') + ' Kryt ránu zastaví, ale stojí výdrž. Zadržte dva útoky.', n: 2, atk: 1, on: (e, me) => (e === 'blocked' || e === 'perfect') && me.isPlayer },
-  { t: 'Dokonalý kryt', d: 'Nedržte kryt pořád. Stiskněte ho až ve chvíli, kdy se uprostřed rozsvítí zelený štít. Povede se to dvakrát?', n: 2, atk: 1, on: (e, me) => e === 'perfect' && me.isPlayer },
-  { t: 'Mistrovský úder', d: 'Červený směr ukazuje, odkud rána jde. Když svítí zelený štít, zaútočte z opačné strany: zleva proti pravé, bodem proti ráně shora.', n: 2, atk: 1, on: (e, me) => e === 'master' && me.isPlayer },
+  { t: 'Sek a bod', d: TOUCH ? 'Přejeďte prstem po pravé půlce obrazovky. Směr tahu je směr útoku. Zasáhněte mistra ze tří různých stran.' : 'Pohybem myši zvolte směr a klikněte levým tlačítkem (nebo stiskněte šipku). Zasáhněte mistra ze tří různých stran.', p: 'Pravou páčkou zvolte směr a stiskněte RT. Zasáhněte mistra ze tří různých stran.', n: 3, on: (e, me, o, x, s) => e === 'hit' && me.isPlayer && !s.has(x.z) && s.add(x.z) },
+  { t: 'Kryt', d: (TOUCH ? 'Držte tlačítko Kryt.' : 'Držte pravé tlačítko myši (nebo Q).') + ' Kryt ránu zastaví, ale stojí výdrž. Zadržte dva útoky.', p: 'Držte LT. Kryt ránu zastaví, ale stojí výdrž. Zadržte dva útoky.', n: 2, atk: 1, on: (e, me) => (e === 'blocked' || e === 'perfect') && me.isPlayer },
+  { t: 'Dokonalý kryt', d: 'Nedržte kryt pořád. Stiskněte ho až ve chvíli, kdy se uprostřed rozsvítí zelený štít. Povede se to dvakrát?', p: 'Nedržte kryt pořád. Stiskněte LT až ve chvíli, kdy se uprostřed rozsvítí zelený štít. Povede se to dvakrát?', n: 2, atk: 1, on: (e, me) => e === 'perfect' && me.isPlayer },
+  { t: 'Mistrovský úder', d: 'Červený směr ukazuje, odkud rána jde. Když svítí zelený štít, zaútočte z opačné strany: zleva proti pravé, bodem proti ráně shora.', p: 'Červený směr ukazuje, odkud rána jde. Pravou páčkou zvolte opačnou stranu (dole proti ráně shora) a s RT počkejte na zelený štít.', n: 2, atk: 1, on: (e, me) => e === 'master' && me.isPlayer },
   { t: 'Kombo', d: 'Každá zbraň má dvě komba. Vaše vidíte na kraji obrazovky. Zasáhněte všemi třemi směry rychle po sobě.', n: 1, on: (e, me) => e === 'combo' && me.isPlayer },
-  { t: 'Klam', d: (TOUCH ? 'Zahajte útok a hned klepněte na Kryt.' : 'Zahajte útok a během nápřahu stiskněte kryt.') + ' Útok se zruší a soupeř se kryje proti ničemu.', n: 1, on: (e, me) => e === 'feint' && me.isPlayer },
-  { t: 'Kop', d: 'Mistr se teď pořád kryje. Přistupte blízko a ' + (TOUCH ? 'klepněte na Kop.' : 'stiskněte E.') + ' Kop kryt prolomí.', n: 1, guard: 1, on: (e, me, o, x) => e === 'kick' && me.isPlayer && x }
+  { t: 'Klam', d: (TOUCH ? 'Zahajte útok a hned klepněte na Kryt.' : 'Zahajte útok a během nápřahu stiskněte kryt.') + ' Útok se zruší a soupeř se kryje proti ničemu.', p: 'Zahajte útok a během nápřahu stiskněte LT. Útok se zruší a soupeř se kryje proti ničemu.', n: 1, on: (e, me) => e === 'feint' && me.isPlayer },
+  { t: 'Kop', d: 'Mistr se teď pořád kryje. Přistupte blízko a ' + (TOUCH ? 'klepněte na Kop.' : 'stiskněte E.') + ' Kop kryt prolomí.', p: 'Mistr se teď pořád kryje. Přistupte blízko a stiskněte X. Kop kryt prolomí.', n: 1, guard: 1, on: (e, me, o, x) => e === 'kick' && me.isPlayer && x }
 ];
 
 const SCENES = [['louka', 'day'], ['hrad', 'grey'], ['louka', 'rain'], ['hrad', 'dusk'], ['louka', 'dusk'], ['hrad', 'night']]; // přežití střídá místa po dvou vlnách
@@ -27,7 +27,7 @@ const Game = {
     const r = this.r; this.low = TOUCH || innerWidth < 700; this.pr = Math.min(devicePixelRatio, this.low ? 1.5 : 1.75); r.setPixelRatio(this.pr); r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = this.low ? 1.5 : 1.05;
     if (!this.low) Post.init(r); World.init(this.low); this.cam = new T3.PerspectiveCamera(68, 1, .03, 700); this.cam.rotation.order = 'YXZ'; World.scene.add(this.cam); World.set('louka', 'dusk', r);
     const caster = this.caster = new T3.Mesh(new T3.CapsuleGeometry(.24, 1.2, 4, 10), new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); caster.castShadow = true; caster.visible = false; World.scene.add(caster);
-    this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); this.slowF = 0; requestAnimationFrame(t => this.loop(t));
+    this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); Pad.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); this.slowF = 0; requestAnimationFrame(t => this.loop(t));
   },
   resize() { const w = innerWidth, h = innerHeight, a = w / h; this.r.setSize(w, h, false); this.cam.aspect = a; this.portrait = a < .8; this.fov = a > 1.2 ? 64 : lerp(82, 66, clamp((a - .45) / .75, 0, 1)); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); if (!this.low) Post.size(w, h, this.pr); },
   draw() { let x = 0, z = 0, n = 0; for (const f of [this.me, ...(this.foes || [])]) if (f && !f.dead) { x += f.pos.x; z += f.pos.z; n++; } Crowd.tick(this.cam, x / (n || 1), z / (n || 1)); this.low ? this.r.render(World.scene, this.cam) : Post.render(World.scene, this.cam); },
@@ -66,8 +66,8 @@ const Game = {
     if (this.mode === 'cvik') { first = !save.trained; g = first ? 60 : 0; save.trained = true; }
     save.gros += g; persist(); if (win) { Snd.horn(true); Snd.cheer(1); uCheer.value = 1; } else Snd.lose(); const m = this.mode, run = this.me; setTimeout(() => { if (this.me !== run) return; document.exitPointerLock?.(); UI.result(m, win, g, first); }, wait ?? (win ? 2300 : 2600));
   },
-  pause(on) { if (on && (this.phase === 'fight' || this.phase === 'intro')) { this.was = this.phase; this.phase = 'pause'; this.holding = false; this.keys = {}; this.joy = null; this.me.block(false); this.me.release(); UI.show('pause'); document.exitPointerLock?.(); } else if (!on && this.phase === 'pause') { this.phase = this.was; UI.show('hud'); this.lock(); } },
-  lock() { if (!TOUCH) try { const p = $('hud').requestPointerLock?.(); p?.catch?.(() => { }); } catch { } },
+  pause(on) { if (on && (this.phase === 'fight' || this.phase === 'intro')) { $('pNote').hidden = true; this.was = this.phase; this.phase = 'pause'; this.holding = false; this.keys = {}; this.joy = null; this.me.block(false); this.me.release(); UI.show('pause'); document.exitPointerLock?.(); } else if (!on && this.phase === 'pause') { this.phase = this.was; UI.show('hud'); this.lock(); } },
+  lock() { if (!TOUCH && !Pad.on) try { const p = $('hud').requestPointerLock?.(); p?.catch?.(() => { }); } catch { } },
 
   // ---- dotazy z pravidel souboje ----
   target(f) { return f.isPlayer ? this.lockOn : this.me; },
@@ -83,6 +83,7 @@ const Game = {
 
   // ---- události ----
   on(e, a, b, x) {
+    Pad.feel(e, a, b, x);
     const mid = d => new V3(d.pos.x, 0, d.pos.z), away = (p, q) => new V3(q.pos.x - p.pos.x, .3, q.pos.z - p.pos.z).normalize();
     const between = (p, q, k = .5) => new V3().lerpVectors(p.pos, q.pos, k).setY(1.32);
     if (this.mode === 'cvik' && this.phase === 'fight') { const s = STEPS[this.step]; if (s && s.on(e, a, b, x, this.stepSet)) { this.stepN++; Snd.coin(); UI.tipText(s, this.step, this.stepN); if (this.stepN >= s.n) { const i = this.step + 1; this.stepN = -99; setTimeout(() => this.phase !== 'menu' && this.mode === 'cvik' && this.setStep(i), 900); } } }
@@ -125,7 +126,7 @@ const Game = {
   input() {
     const z = d => { this.zone = d; if (this.me && !this.me.atk) this.me.guard = d; }, live = () => this.phase === 'fight' && this.me && !this.me.dead;
     const atk = d => { if (!live()) return; z(d); this.holding = true; this.me.attack(d, { held: true }); }, rel = () => { this.holding = false; this.me?.release(); };
-    this.act = { atk, rel, block: on => { if (!on) this.me?.block(false); else if (live()) this.me.block(true); }, kick: () => live() && this.me.kick(), dodge: () => { if (!live()) return; const w = this.me.want; Math.hypot(w.x, w.z) > .2 ? this.me.dodge(w.x, w.z) : this.me.dodge(0, 1); } };
+    this.act = { zone: z, atk, rel, block: on => { if (!on) this.me?.block(false); else if (live()) this.me.block(true); }, kick: () => live() && this.me.kick(), dodge: () => { if (!live()) return; const w = this.me.want; Math.hypot(w.x, w.z) > .2 ? this.me.dodge(w.x, w.z) : this.me.dodge(0, 1); } };
     const A = { ArrowUp: 'U', ArrowLeft: 'L', ArrowRight: 'R', ArrowDown: 'D' };
     addEventListener('keydown', e => {
       if (Final.on && !e.repeat && ['Space', 'Enter', 'Escape'].includes(e.code) && this.phase !== 'over') { e.preventDefault(); Final.skip(); return; }
@@ -151,12 +152,12 @@ const Game = {
     btn('bBlock', () => this.act.block(true), () => this.act.block(false)); btn('bKick', this.act.kick); btn('bDodge', () => { this.readMove(); this.act.dodge(); }); $('bPause').onclick = () => this.pause(true); $('bSwap').onclick = () => this.swap();
   },
   swap() { const L = this.foes.filter(f => !f.dead); if (L.length > 1) this.lockOn = L[(L.indexOf(this.lockOn) + 1) % L.length]; UI.foes(); },
-  readMove() { const k = this.keys, w = this.me.want; w.set((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), 0, (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0)); if (this.joy) w.set(this.joy.dx, 0, this.joy.dy); const l = Math.hypot(w.x, w.z); if (l > 1) w.multiplyScalar(1 / l); this.sprint = !!(k.ShiftLeft || k.ShiftRight) || (this.joy && Math.hypot(this.joy.dx, this.joy.dy) > .98 && this.me.dist(this.lockOn) > 4); },
+  readMove() { const k = this.keys, w = this.me.want; w.set((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), 0, (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0)); if (this.joy) w.set(this.joy.dx, 0, this.joy.dy); if (Pad.on && (Pad.mx || Pad.my)) w.set(Pad.mx, 0, Pad.my); const l = Math.hypot(w.x, w.z); if (l > 1) w.multiplyScalar(1 / l); this.sprint = !!(k.ShiftLeft || k.ShiftRight || (Pad.on && Pad.run)) || (this.joy && Math.hypot(this.joy.dx, this.joy.dy) > .98 && this.me.dist(this.lockOn) > 4); },
 
   // ---- smyčka ----
   loop(t) {
     requestAnimationFrame(q => this.loop(q)); const real = Math.min(.05, (t - this.last) / 1000 || .016); this.slowF = this.slowF * .97 + ((t - this.last) > 27 ? .03 : 0); this.last = t; if (this.slowF > .7 && this.pr > .75) { this.pr *= .85; this.slowF = 0; this.r.setPixelRatio(this.pr); this.resize(); }
-    this.frame(real); this.draw();
+    Pad.poll(real); this.frame(real); this.draw();
   },
   frame(real) {
     if (this.phase === 'menu') { World.update(real); this.menuCam(real); return; } if (this.phase === 'pause') return; Final.tick(); if (Final.on) { Final.frame(this, real); return; }
@@ -194,7 +195,7 @@ const UI = {
     document.body.classList.toggle('touch', TOUCH);
     document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; Snd.start(); Snd.click(); const [k, v] = b.dataset.go.split(':'); ({ start: () => Game.start(v), foe: () => Game.start('turnaj', +v), show: () => { if (Game.phase !== 'menu') Game.toMenu(); this.show(v); }, menu: () => Game.toMenu(), resume: () => Game.pause(false), again: () => Game.start(Game.mode, Game.level), next: () => Game.start('turnaj', Math.min(Game.level + 1, FOES.length - 1)), diff: () => { save.diff = v; persist(); this.menu(); }, weapon: () => this.buyW(v), armor: () => this.buyA(+v), sharp: () => this.sharpen(v) })[k](); });
     $('vol').value = save.vol * 100; $('vol').oninput = e => { save.vol = e.target.value / 100; Snd.setVol(save.vol); persist(); }; Snd.vol = save.vol;
-    $('keys').innerHTML = (TOUCH ? [['Pohyb', 'táhněte v levé části'], ['Útok', 'švihněte v pravé části, směr tahu je směr útoku'], ['Silný útok', 'po švihu podržte prst'], ['Kryt', 'tlačítko Kryt, držet nebo načasovat'], ['Klam', 'během nápřahu klepněte na Kryt'], ['Kop a úskok', 'tlačítka vpravo']] : [['Pohyb', 'W A S D, Shift běh'], ['Směr útoku', 'pohyb myší'], ['Útok', 'levé tlačítko, nebo rovnou šipky'], ['Silný útok', 'útok podržet'], ['Kryt', 'pravé tlačítko nebo Q'], ['Klam', 'kryt během nápřahu'], ['Úskok', 'mezerník a směr'], ['Kop', 'E'], ['Změna soupeře', 'Tab'], ['Pauza', 'Esc nebo P']]).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+    $('kH').textContent = TOUCH ? 'Dotyk' : 'Klávesnice a myš'; $('keys').innerHTML = (TOUCH ? [['Pohyb', 'táhněte v levé části'], ['Útok', 'švihněte v pravé části, směr tahu je směr útoku'], ['Silný útok', 'po švihu podržte prst'], ['Kryt', 'tlačítko Kryt, držet nebo načasovat'], ['Klam', 'během nápřahu klepněte na Kryt'], ['Kop a úskok', 'tlačítka vpravo']] : [['Pohyb', 'W A S D, Shift běh'], ['Směr útoku', 'pohyb myší'], ['Útok', 'levé tlačítko, nebo rovnou šipky'], ['Silný útok', 'útok podržet'], ['Kryt', 'pravé tlačítko nebo Q'], ['Klam', 'kryt během nápřahu'], ['Úskok', 'mezerník a směr'], ['Kop', 'E'], ['Změna soupeře', 'Tab'], ['Pauza', 'Esc nebo P']]).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   },
   show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; $('hud').hidden = id !== 'hud' && id !== 'pause'; if (id === 'menu') this.menu(); if (id === 'ladder') this.ladder(); if (id === 'armory') this.armory(); if (id !== 'hud') { const s = $(id); s.scrollTop = 0; if (s.classList.contains('mid')) s.querySelector('button.main')?.focus({ preventScroll: true }); } },
   menu() { const n = FOES[Math.min(save.wins, FOES.length - 1)]; $('mNext').textContent = save.wins >= FOES.length ? 'Turnaj je váš' : 'Čeká ' + n.name; $('mBest').textContent = save.best ? `Nejvíc ${save.best} ${save.best === 1 ? 'vlna' : save.best < 5 ? 'vlny' : 'vln'}` : 'Vlna za vlnou'; $('mGros').textContent = save.gros + ' grošů'; $('mTrain').textContent = save.trained ? 'Zopakovat základy' : 'Začněte tady, 60 grošů'; $('diffs').innerHTML = Object.entries(DIFFS).map(([k, d]) => `<button data-go="diff:${k}" aria-pressed="${save.diff === k}">${d.name}</button>`).join(''); if (Game.phase === 'menu') Game.showHero(); },
@@ -231,6 +232,6 @@ const UI = {
   flash(id) { const e = $(id); e.classList.remove('fl'); void e.offsetWidth; e.classList.add('fl'); },
   hurt(k) { const e = $('vig'); e.style.setProperty('--k', k); e.className = ''; void e.offsetWidth; e.className = 'go'; },
   tip(on) { $('tip').hidden = !on; $('combos').classList.toggle('tr', on); },
-  tipText(s, i, n) { $('tip').innerHTML = `<b>${s.t}</b><p>${s.d}</p><span>${[...Array(s.n)].map((_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>Lekce ${i + 1} ze ${STEPS.length}</small>`; }
+  tipText(s, i, n) { $('tip').innerHTML = `<b>${s.t}</b><p>${Pad.on && s.p || s.d}</p><span>${[...Array(s.n)].map((_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>Lekce ${i + 1} ze ${STEPS.length}</small>`; }
 };
 Promise.all([Crowd.load(), TOUCH || innerWidth < 700 ? 0 : Scan.load(k => { $('load').textContent = `Připravuji arénu… ${Math.round(k * 100)} %`; })]).then(() => { if (Scan.on) { TEX.mail.repeat.set(1, 1); TEX.wood = Scan.t.drevo_c; } Game.init(); });

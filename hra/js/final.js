@@ -31,7 +31,7 @@ const Final = {
     A.resolve = () => this.hit(); A.resolveKick = () => this.kicked();
     // kamera z té strany, kde je víc místa a kam svítí slunce
     const m = F.a1.clone().lerp(F.v1, .5), sun = World.sun.position, n = Math.hypot(sun.x, sun.z) || 1, side = s => { const x = -u.z * s, q = u.x * s; return Math.hypot(m.x + x * 2.8, m.z + q * 2.8) / ARENA_R - .4 * (x * sun.x + q * sun.z) / n; }; F.side = side(1) < side(-1) ? 1 : -1;
-    F.cam = { a: 1.05, r: 3.1, h: 1.5, y: 1.2, f: .5, fov: 37 }; document.body.classList.add('film'); $('skip').textContent = TOUCH ? 'Klepnutím přeskočíte' : 'Mezerník přeskočí'; if (!G.low) Post.u.dof.value = 1.7; this.camera(G, 0);
+    F.cam = { a: 1.05, r: 3.1, h: 1.5, y: 1.2, f: .5, fov: 37 }; document.body.classList.add('film'); $('skip').textContent = Pad.on ? 'A přeskočí' : TOUCH ? 'Klepnutím přeskočíte' : 'Mezerník přeskočí'; if (!G.low) Post.u.dof.value = 1.7; this.camera(G, 0);
   },
   skip() { const F = this.on; if (F && F.s > .4) F.fast = true; },
   stop(G) {
@@ -42,13 +42,13 @@ const Final = {
   // ---- průběh ----
   blood(k) { const { A, V, z, u } = this.on, bl = heavyW(A.spec.weapon), ar = V.spec.armor, h = V.state === 'dead' ? 1.12 : { U: 1.5, L: 1.28, R: 1.28, D: 1.16 }[z], p = V.pos.clone().addScaledVector(u, -.15).setY(h), d = u.clone().multiplyScalar(-1).setY(.35); World.emit(p, d, Math.round(26 * k), 'blood'); if (ar) World.emit(p, d, 16, 'spark'); World.splat(V.pos, 1.3 * k); if (!bl || !ar) A.view.bloody([.7, .5, .3][ar]); },
   hit() {
-    const F = this.on, { G, A, V, z, u } = F, bl = heavyW(A.spec.weapon), ar = V.spec.armor; F.hitS = F.s; F.hitT = F.t; Snd.hit(ar, bl, true); Snd.ouch(F.lose ? 1 : V.voice ??= rand(.82, 1.08), .62); Snd.drum(.05); G.shake(.4); G.cheer(1); this.blood(1);
+    const F = this.on, { G, A, V, z, u } = F, bl = heavyW(A.spec.weapon), ar = V.spec.armor; F.hitS = F.s; F.hitT = F.t; Pad.final(1, .8, 320); Snd.hit(ar, bl, true); Snd.ouch(F.lose ? 1 : V.voice ??= rand(.82, 1.08), .62); Snd.drum(.05); G.shake(.4); G.cheer(1); this.blood(1);
     V.view.wound(z, { r: .15, blood: (bl ? [.6, .35, .2] : [.8, .7, .5])[ar], dent: bl ? 1 : [0, .5, .8][ar] }); G.body(V, A, F.kind === 'shora' ? -2 : 5.5, { L: 1, R: -1, U: 0, D: 0 }[z] * .8);
     if (F.kind === 'sek') { V.go('dead'); V.fallBack = false; F.spin = z === 'L' ? 2.4 : -2.4; V.push.copy(u).multiplyScalar(1.5); }
     if (F.kind === 'shora') { F.hold = false; F.spin = pick([-1, 1]) * .95; V.push.copy(u).multiplyScalar(.6); }
     if (F.kind === 'bod') { F.stab = true; V.go('pierce'); }
   },
-  kicked() { const F = this.on, { V, u, G } = F; Snd.kick(); this.blood(.6); V.go('dead'); V.fallBack = true; V.push.copy(u).multiplyScalar(2.4); G.shake(.3); G.body(V, F.A, 5); },
+  kicked() { const F = this.on, { V, u, G } = F; Pad.final(.8, .3, 180); Snd.kick(); this.blood(.6); V.go('dead'); V.fallBack = true; V.push.copy(u).multiplyScalar(2.4); G.shake(.3); G.body(V, F.A, 5); },
   landed() {
     const F = this.on, G = F.G; F.landS = F.s; uCheer.value = 1; for (let i = 0; i < 3; i++) World.splat(F.V.pos, 1.5); G.ended(F.lose ? G.me : F.V);
   },

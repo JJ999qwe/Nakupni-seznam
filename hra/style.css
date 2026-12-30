@@ -146,3 +146,21 @@ input[type=range]{width:100%;height:44px;accent-color:var(--gold)}
 .film #hud>:not(#big):not(#skip){visibility:hidden}
 .film #skip{display:flex}
 @media(prefers-reduced-motion:reduce){#hud::before,#hud::after{transition:none}}
+
+/* ovladač: zvýrazněné tlačítko, nápověda dole a značky tlačítek */
+.xbox,.xbox *{cursor:none!important}
+.xbox #pad,.xbox #joy{display:none!important}
+.pf{outline:3px solid var(--gold);outline-offset:2px;scroll-margin:90px}
+nav .pf{padding-left:12px;color:var(--gold);outline-offset:-1px}
+#foelist .pf{outline-offset:-3px}
+.gb{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:#ece4d4;color:#15110f;text-shadow:none;vertical-align:middle}
+.gb.A{background:#7ccf5b}.gb.B{background:#ef6f62}.gb.X{background:#6db3f2}.gb.Y{background:#f3cf55}
+.gb.RT,.gb.RB,.gb.LT,.gb.LB{border-radius:5px;padding:0 8px}.gb.st{background:none;border:2px solid var(--bone);color:var(--bone)}
+#padState{margin:8px 0 12px;color:var(--gold)}
+.xbox #help .panel{display:flex;flex-direction:column}.xbox #help header{order:-2}.xbox #hPad{order:-1}.xbox #help .panel>*{flex:none}
+.chk{display:flex;align-items:center;gap:12px;min-height:44px}.chk input{width:24px;height:24px;margin:0;accent-color:var(--gold)}
+#padbar{display:none;position:fixed;right:calc(18px + var(--r));bottom:calc(16px + var(--b));z-index:6;gap:18px;padding:8px 14px;background:#15100dd9;font-size:16px;pointer-events:none}
+#padbar span{display:flex;gap:8px;align-items:center}#padbar em{display:none;font-style:normal;color:var(--gold)}
+.xbox:has(.screen:not([hidden])) #padbar,.xbox.mute #padbar{display:flex}
+.xbox.mute #padbar em{display:block}.xbox:not(:has(.screen:not([hidden]))) #padbar span{display:none}
+.xbox:not(:has(.screen:not([hidden]))) #padbar{right:auto;left:calc(18px + var(--l,0px))}
