@@ -412,7 +412,7 @@ def zaklad():
     return T
 
 
-def satna(T, n, f, mat, cil, relief=None, rukavy=True, kroku=45, prek=(), tah=18, ohyb=.6, hmota=.25, uv1=None, skryj=None, sub=2, stehna=.008):
+def satna(T, n, f, mat, cil, relief=None, rukavy=True, kroku=45, prek=(), tah=18, ohyb=.6, hmota=.25, uv1=None, skryj=None, sub=2, stehna=.008, boky=.01, dolad=None):
     """Oděv: střih z povrchu těla spadne na tělo, podrobná síť dostane prošití nebo okraje. relief(a, y, w, ar, t) -> výška."""
     TT = dict(V=T['V'], W=T['MW'], j=T['j'], kolize=T['kolize'])
     f = dict(dict(g='male', zdob=[], pas=1, seed=3), **f)
@@ -480,7 +480,7 @@ def satna(T, n, f, mat, cil, relief=None, rukavy=True, kroku=45, prek=(), tah=18
         np.add.at(Q, E[:, 0], W[E[:, 1]])
         np.add.at(Q, E[:, 1], W[E[:, 0]])
         W = W * .5 + Q / dd * .5
-    W = sukne(T, X, W, T['k']['panev'][1] + .01, (arm < .3).astype(float))
+    W = sukne(T, X, W, T['k']['panev'][1] + boky, (arm < .3).astype(float))
     W[W < .01] = 0
     for i, k in enumerate(KOSTI):
         if W[:, i].any():
@@ -493,6 +493,8 @@ def satna(T, n, f, mat, cil, relief=None, rukavy=True, kroku=45, prek=(), tah=18
     m.levels = m.render_levels = 1
     m.uv_smooth = 'NONE'
     pouzij(o)
+    if dolad:  # úprava usazené látky, dokud z ní nevznikly sítě pro hru
+        dolad(o)
     if skryj is not None:  # části schované pod jinými vrstvami
         g = lambda k: atr(o, k)
         z = skryj(body(o), g('arm') > .5, g('ta'))
@@ -686,39 +688,39 @@ def platy_trup(T):
     def zebro(s, v):  # spodní plát hrudi vybíhá uprostřed do špice
         yt = 1.165 + .085 * zvon(s, .2) + .022 * zvon(s, .5)
         y = lerp(1.05, yt, v)
-        a = s * 1.44
-        return ob.bod(a, y - y0, .0245 + hrb(a, y))
-    plat('zebro', zebro, w={'bricho': .35, 'hrud': .65}, nu=26, nv=8, lem=.0028, zrc=False, relief=lambda G: -.0013 * zvon(G['eb'] - .012, .0018) + nyty(G, [(0, G['y'][:, G['y'].shape[1] // 2].max() - .03)] + [(x * G['u'][0].max(), .02) for x in (-.93, .93)], .0052))
+        a = s * 1.6
+        return ob.bod(a, y - y0, .0275 + .004 * ss(1.13, 1.05, y) + hrb(a, y))
+    plat('zebro', zebro, w={'bricho': .35, 'hrud': .65}, nu=26, nv=8, lem=.0028, zrc=False, relief=lambda G: -.0013 * zvon(G['eb'] - .012, .0018) + nyty(G, [(0, G['y'][:, G['y'].shape[1] // 2].max() - .03)] + [(x * G['u'][0].max(), .02) for x in (-.8, .8)], .0052))
 
     def zada(s, v):
-        am = np.interp(v, [0, .2, .45, .65, .82, 1], [1.62, 1.6, 1.4, 1.1, .95, .9])
+        am = np.interp(v, [0, .2, .45, .65, .82, 1], [1.8, 1.76, 1.44, 1.1, .95, .9])
         y = lerp(1.05, 1.447 - .008 * (1 - s ** 2), v)
         a = s * am + np.pi
-        return ob.bod(a, y - y0, .016 + .012 * zvon(y - 1.33, .09) * np.abs(np.sin(s * 2.4)) - .004 * zvon(s, .09))
+        return ob.bod(a, y - y0, .016 + .010 * ss(1.14, 1.05, y) * ss(1, .84, np.abs(s)) + .012 * zvon(y - 1.33, .09) * np.abs(np.sin(s * 2.4)) - .004 * zvon(s, .09))  # dole se rozšiřuje přes první obruč, boky se schovají pod přední plát
     plat('zada', zada, w={'hrud': 1}, nu=22, nv=13, lem=.003, otoc=False, zrc=False, relief=lambda G: -.0014 * zvon(G['eb'] - .018, .002))
     # suknice z obručí
     for i in range(5):
         a0, a1 = pas - .006 - i * .036, pas - .058 - i * .036
         q = i / 4
-        w = {'bricho': (1 - q) * .8, 'panev': 1 - (1 - q) * .8}
+        w = lambda X, q=q: sukne(T, X, vahy_k(len(X), bricho=(1 - q) * .8, panev=1 - (1 - q) * .8), T['k']['panev'][1] - .03, np.ones(len(X)))  # dole se vychyluje stejně jako suknice pod ní
         def obruc(s, v, i=i, a0=a0, a1=a1):
             a, y = s * np.pi, lerp(a1, a0, v)
             sp = .008 * zvon(np.sin(a / 2), .3) if i == 4 else 0
-            return ob.bod(a, y - y0 - sp * (1 - v), .0165 + i * .0042 + .006 * (1 - v) + .0045 * np.exp(-np.abs(a) / .07))
+            return ob.bod(a, y - y0 - sp * (1 - v), .0095 + i * .0056 + .0125 * (1 - v) + .0045 * np.exp(-np.abs(a) / .07))  # horní okraj vždy hluboko pod předchozí obručí, aby se při otočení trupu neprotnuly
         plat(f'obruc{i}', obruc, w=w, nu=34, nv=3, dokola=True, lem=.0022, zrc=False, relief=lambda G: -.001 * zvon(G['ea'] - .009, .0014) + nyty(G, [(x * G['u'].max(), .017) for x in (-.77, -.5, -.23, .23, .5, .77)], .004))
     # stehenní cípy na řemíncích
     def cip(s, v):
         am = np.interp(v, [0, .15, .5, 1], [.17, .38, .47, .5])
         a = .62 + s * am
         y = lerp(.712 + .0 * s, .905, v) + .02 * np.abs(s) ** 2 * (1 - v)
-        P, Q = ob.bod(a, y - y0, .062 - .020 * v + .010 * zvon(s, .55) + .005 * np.exp(-np.abs(s) / .09)), T['suknice'].bod(a, y - .68, .010 + .006 * zvon(s, .55) + .005 * np.exp(-np.abs(s) / .09))
+        P, Q = ob.bod(a, y - y0, .070 - .014 * v + .010 * zvon(s, .55) + .005 * np.exp(-np.abs(s) / .09)), T['suknice'].bod(a, y - .68, .010 + .006 * zvon(s, .55) + .005 * np.exp(-np.abs(s) / .09))
         dal = lambda X: np.hypot(X[..., 0], X[..., 2])[..., None]
         return np.where(dal(Q) > dal(P), Q, P)  # leží na kroužkové suknici
     plat('cip', cip, w={'tasR': 1}, nu=12, nv=10, lem=.003, relief=lambda G: -.0014 * zvon(G['e'] - .014, .0018) + nyty(G, [(-.055, G['y'].max() - .012), (.055, G['y'].max() - .012)], .0055))
     # řemínky cípů, ramen a boků
     for k, x in enumerate((.38, .86)):
-        plat(f'rem_c{k}', lambda s, v, x=x: ob.bod(x + s * .052, lerp(.88, .925, v) - y0, .0475 - .012 * v), 'kuzeT', {'panev': .5, 'tasR': .5}, 2, 3, lem=.0012, tl=.002, relief=lambda G: nyty(G, [(0, .012)], .004))
-    plat('rem_bok', lambda s, v: ob.bod(np.pi / 2 + (v - .5) * .5, 1.115 + s * .014 - y0, .0235 + .01 * zvon(v - .5, .4)), 'kuzeT', {'hrud': 1}, 2, 6, lem=.0012, tl=.002, otoc=True)
+        plat(f'rem_c{k}', lambda s, v, x=x: ob.bod(x + s * .052, lerp(.88, .925, v) - y0, .0600 - .012 * v), 'kuzeT', {'panev': .5, 'tasR': .5}, 2, 3, lem=.0012, tl=.002, relief=lambda G: nyty(G, [(0, .012)], .004))
+    plat('rem_bok', lambda s, v: ob.bod(np.pi / 2 + (v - .5) * .5, 1.115 + s * .014 - y0, .0325 - .006 * v), 'kuzeT', {'hrud': .85, 'bricho': .15}, 2, 6, lem=.0012, tl=.002, otoc=True)
 
 
 def platy_ruka(T):
@@ -805,7 +807,7 @@ def platy_noha(T):
         a = lerp(-1.35, 1.95, (s + 1) / 2)
         th = .150 + .030 * ss(.2, -1.2, a) - .025 * ss(.4, 1.7, a)
         t = lerp(th, tk - .062, v)
-        return A.bod(a, t, .0105 + .006 * np.exp(-np.abs(a) / .07) + .004 * ss(.2, 0, v))
+        return A.bod(a, t, .0105 + .006 * np.exp(-np.abs(a) / .07) + .004 * ss(.2, 0, v) - .036 * ss(.255, .12, t))  # pod suknicí užší, aby ji neprorazil
     plat('stehno', stehno, w={'stehR': 1}, nu=22, nv=13, lem=.0032, relief=lambda G: -.0015 * zvon(G['ea'] - .016, .002) + .0032 * zvon(G['ea'] - .045 - .02 * G['s'] ** 2, .0032) * (np.abs(G['s']) < .82))
     for i, (x, y, k) in enumerate(((tk - .088, tk - .036, 'stehR'), (tk + .034, tk + .082, 'lytR'))):
         plat(f'kol{i}', lambda s, v, x=x, y=y: A.bod(s * 1.62, lerp(x, y, v), .0125 + .0045 * np.exp(-np.abs(s) / .05)), w={'kolR': .5, k: .5}, nu=18, nv=2, lem=.0022, relief=lambda G: nyty(G, [(x * G['u'].max(), G['y'].max() / 2) for x in (-.92, .92)], .004))
@@ -889,7 +891,7 @@ kr_uv = lambda n, m: (lambda a, y, tr: (np.where(tr, a / (2 * np.pi) * n, a / (2
 sum_ = lambda X, f, s: noise(X, f, s) - .5
 
 
-def nohavice(T, mat, uv=False, konec=None, off=None, zv=1.):
+def nohavice(T, mat, uv=False, konec=None, off=None, zv=1., lem=.27):
     A, (t0, tk, ta) = T['noha'], T['tn']
     OD = .05  # nahoře se nohavice zužují, aby při kroku neprorazily suknici
     def w(X):
@@ -898,7 +900,7 @@ def nohavice(T, mat, uv=False, konec=None, off=None, zv=1.):
         X, t = G['P'].reshape(-1, 3), G['v'] * ((konec or ta + .02) - OD) + OD
         h = sum_(X * [1, 1.8, 1], 17, 5).reshape(t.shape) * .010 + sum_(X * [1, 2.6, 1], 38, 2).reshape(t.shape) * .005
         return h * zv * (.35 + zvon(t - tk, .09) + .9 * ss(ta - .16, ta - .02, t)) * (1.2 if mat == 'krouzky' else 1)
-    trubka(T, 'nohavice', A, OD, konec or ta + .02, lambda a, t: (off or (.0065 if mat == 'krouzky' else .0045)) - .036 * ss(.27, .09, t), mat, w, 18, 26, relief=re, lem=0, tl=0, krok=.004,
+    trubka(T, 'nohavice', A, OD, konec or ta + .02, lambda a, t: (off or (.0065 if mat == 'krouzky' else .0045)) - .046 * ss(lem, lem - .17, t), mat, w, 18, 26, relief=re, lem=0, tl=0, krok=.004,
            uv1=(lambda s, v: (s * 2.5, v * (ta) / KRO)) if uv else None)
 
 
@@ -948,7 +950,7 @@ def postava0(T):  # prošívanice, nohavice, vysoké boty
         plat(f'knof{i}', lambda s, v, y=y, z=z: np.stack([np.sin(s * np.pi) * np.sin(v * 1.6) * .0095, y + np.cos(s * np.pi) * np.sin(v * 1.6) * .0095, z - .0065 - np.cos(v * 1.6) * .0075], -1), 'kuzeT', {'hrud': 1} if y > 1.22 else {'hrud': .5, 'bricho': .5}, 7, 2, dokola=True, zrc=False, lem=0, tl=0, krok=.001)
         if i:
             D[-1]['jako'] = 'knof0'
-    nohavice(T, 'nohavice', konec=T['tn'][1] + .17, off=.0035)
+    nohavice(T, 'nohavice', konec=T['tn'][1] + .17, off=.0035, lem=.29)
     bota(T, 'kuze', 0)
     # ohrnutý okraj bot
     A, tk = T['noha'], T['tn'][1]
@@ -963,7 +965,7 @@ def postava1(T):  # kroužková košile, přes ni varkoč s erbem
     k = satna(T, 'kosile', dict(lem=.535, sirka=.34, volno=.05, vule=.017, pas=.9, rukav=.56, vystrih=.0, seed=5), 'krouzky', 5200, lambda a, y, w, ar, t, X: sum_(X * [1, 1.4, 1], 16, 3) * .007, ohyb=.25, hmota=.6, uv1=kr_uv(13, 5), sub=1)
     v = satna(T, 'varkoc', dict(lem=.585, sirka=.62, volno=.06, vule=.034, pas=1, rukav=.5, vystrih=-.03, seed=8, prur=.0), 'kabat', 6000, lambda a, y, w, ar, t, X: sum_(X * [1, 1.6, 1], 26, 3) * .0035, rukavy=False, prek=(k,), ohyb=.5, uv1=lambda a, y, tr: (.5 - a / np.pi * .92, (y - 1.2) / .9 + .5))
     pasek(T, v, T['pasY'])
-    nohavice(T, 'krouzky', True, T['tn'][1] + .17, .005)
+    nohavice(T, 'krouzky', True, T['tn'][1] + .17, .005, lem=.33)
     bota(T, 'kuze', 0)
     A, tk = T['noha'], T['tn'][1]
 
@@ -991,13 +993,26 @@ def postava2(T):  # plátová zbroj přes kroužkovou košili
         y = X[:, 1]
         a = np.arctan2(X[:, 0], -X[:, 2])
         tr = ~ruk & (y > .93) & (y < 1.40) & ((np.abs(a) < 1.0) | (np.abs(a) > 2.2))
-        tr |= ~ruk & (y > .93) & (y < 1.13)
+        tr |= ~ruk & (y > .925) & (y < np.where((np.abs(a) > 1.2) & (np.abs(a) < 2.0), 1.10, 1.13))
         return tr | (ruk & (t > .10) & (t < .20)) | (ruk & (t > .335))
-    k = satna(T, 'kosile', dict(lem=.665, sirka=.26, volno=.03, vule=.010, pas=0, rukav=.40, vystrih=.0, seed=6), 'krouzky', 3600, lambda a, y, w, ar, t, X: sum_(X * [1, 1.4, 1], 16, 3) * .006, ohyb=.25, hmota=.6, uv1=kr_uv(13, 5), sub=1, skryj=skryj, stehna=.016)
+    def dolad(o):  # suknice se vychyluje přesně jako obruče nad ní a pod spodní obručí se stáhne k tělu, ať jí při zvednutém koleni neprolezou kroužky
+        X = body(o)
+        m = (np.abs(X[:, 0]) < .3) & (X[:, 1] < .95)
+        V = {k: vahy(o, 'b_' + k) for k in KOSTI if o.vertex_groups.get('b_' + k)}
+        N = sukne(T, X, vahy_k(len(X), panev=1.), T['k']['panev'][1] - .03, np.ones(len(X)))
+        j = ss(.95, .93, X[:, 1]) * m
+        for i, k in enumerate(KOSTI):
+            if k in V:
+                o.vertex_groups.remove(o.vertex_groups['b_' + k])
+            vaha(o, 'b_' + k, V.get(k, 0) * (1 - j) + N[:, i] * j)
+        d = X[:, [0, 2]] - [0, T['k']['panev'][2]]
+        X[:, [0, 2]] -= d / np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None] * (ss(.862, .888, X[:, 1]) * m * .012)[:, None]
+        nastav(o, X)
+    k = satna(T, 'kosile', dict(lem=.665, sirka=.26, volno=.03, vule=.010, pas=0, rukav=.40, vystrih=.0, seed=6), 'krouzky', 3600, lambda a, y, w, ar, t, X: sum_(X * [1, 1.4, 1], 16, 3) * .006, ohyb=.25, hmota=.6, uv1=kr_uv(13, 5), sub=1, skryj=skryj, stehna=.016, boky=-.03, dolad=dolad)
     k.data.calc_loop_triangles()
     X = body(k)
-    T['suknice'] = Obal(bvh(X, [t.vertices[:] for t in k.data.loop_triangles if X[t.vertices[0], 1] < 1.0 and abs(X[t.vertices[0], 0]) < .3]), [[0, .68, .004], [0, .93, .004]], [0, 0, -1], far=.45, S=[1, 0, 0], konvex=True, okoli=2, hladko=.02)
-    nohavice(T, 'krouzky', True, T['tn'][1] + .075, .0025, .3)
+    T['suknice'] = Obal(bvh(X, [t.vertices[:] for t in k.data.loop_triangles if X[t.vertices[0], 1] < 1.0 and abs(X[t.vertices[0], 0]) < .3]), [[0, .68, .004], [0, .905, .004]], [0, 0, -1], far=.45, S=[1, 0, 0], konvex=True, okoli=2, hladko=.02)
+    nohavice(T, 'krouzky', True, T['tn'][1] + .075, .0025, .3, lem=.26)
     platy_trup(T), platy_ruka(T), platy_noha(T), strevice(T)
     V = {d['n']: d['hi'] for d in D}
     zaves(T, 'zaves', [V['predni'], V['zada'], V['cepec'], k], 'krouzky', lambda a: .178 - .015 * np.cos(a * 2), jem=.009, uv1=lambda s, v: (s * 5.5, v * 3.2), relief=lambda G: (np.sin(G['s'] * np.pi * 6 + 1) + np.sin(G['s'] * np.pi * 10)) * .003 * ss(.45, 1, G['v']))

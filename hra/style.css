@@ -19,9 +19,9 @@ nav button{text-align:left;padding:11px 0;min-height:44px;border-top:1px solid #
 nav button b{font:600 29px/1 "Grenze Gotisch",Georgia,serif}
 nav button span{font-size:16px;color:#f7dccb}
 nav button:hover{padding-left:12px;color:var(--gold)}
-#diffs{display:flex;background:var(--deep)}
-#diffs button{flex:1;min-height:44px;font-size:16px}
-#diffs [aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:800}
+#diffs,#quals{display:flex;background:var(--deep)}
+#diffs button,#quals button{flex:1;min-height:44px;font-size:16px}
+#diffs [aria-pressed=true],#quals [aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:800}
 
 /* postranní panely */
 .panel{width:min(600px,100%);min-height:100%;margin-left:max(5vw,var(--l));padding:calc(22px + var(--t)) 26px calc(32px + var(--b));background:var(--ink)}
@@ -171,3 +171,8 @@ nav .pf{padding-left:12px;color:var(--gold);outline-offset:-1px}
 #keysPad .low{display:none}.set{display:grid;grid-template-columns:1fr auto;column-gap:12px;margin-top:18px}.set input{grid-column:1/-1}.set output{font-variant-numeric:tabular-nums;color:var(--gold)}
 @media(max-width:560px){#padMap{display:none}#keysPad .low{display:grid}}
 #loose{position:absolute;left:50%;bottom:calc(74px + var(--b));transform:translateX(-50%);padding:7px 14px;background:#1b1210c0;font-weight:800;white-space:nowrap;pointer-events:none}#loose span{font-weight:500;margin-left:10px}#loose[hidden]{display:none}
+
+/* obraz: opona při přípravě souboje a počítadlo snímků */
+#veil{position:fixed;inset:0;z-index:8;display:grid;place-items:center;font-size:22px;color:transparent;background:#0b0807;opacity:0;pointer-events:none;transition:opacity .35s}#veil.on{opacity:1;transition:none;color:var(--bone)}
+#fpsBox{position:fixed;left:0;top:0;z-index:9;padding:3px 9px;background:#0b0807cc;color:var(--bone);font-size:15px;font-variant-numeric:tabular-nums;pointer-events:none}
+#gWarn{margin:12px 0 0;padding:10px 14px;background:#533430}#gName{color:#ece4d4b0;font-size:16px;margin:0 0 18px}

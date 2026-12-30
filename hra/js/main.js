@@ -24,12 +24,12 @@ const Game = {
 
   init() {
     try { this.r = new T3.WebGLRenderer({ canvas: $('c'), antialias: innerWidth < 700 || TOUCH, powerPreference: 'high-performance' }); } catch { $('load').textContent = 'Hra potřebuje WebGL, a to tento prohlížeč nemá zapnuté.'; return; }
-    const r = this.r; this.low = TOUCH || innerWidth < 700; this.pr = Math.min(devicePixelRatio, this.low ? 1.5 : 1.75); r.setPixelRatio(this.pr); r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = this.low ? 1.5 : 1.05;
+    const r = this.r; this.low = TOUCH || innerWidth < 700; r.shadowMap.enabled = true; r.shadowMap.type = T3.PCFSoftShadowMap; r.toneMapping = T3.ACESFilmicToneMapping; r.toneMappingExposure = this.low ? 1.5 : 1.05;
     if (!this.low) Post.init(r); World.init(this.low); this.cam = new T3.PerspectiveCamera(68, 1, .03, 700); this.cam.rotation.order = 'YXZ'; World.scene.add(this.cam); World.set('louka', 'dusk', r);
     const caster = this.caster = new T3.Mesh(new T3.CapsuleGeometry(.24, 1.2, 4, 10), new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); caster.castShadow = true; caster.visible = false; World.scene.add(caster);
-    this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); Pad.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); this.slowF = 0; requestAnimationFrame(t => this.loop(t));
+    Vykon.init(this); this.resize(); addEventListener('resize', () => this.resize()); this.input(); UI.init(); Pad.init(); this.toMenu(); $('load').remove(); this.last = performance.now(); requestAnimationFrame(t => this.loop(t));
   },
-  resize() { const w = innerWidth, h = innerHeight, a = w / h; this.r.setSize(w, h, false); this.cam.aspect = a; this.portrait = a < .8; this.fov = a > 1.2 ? 64 : lerp(82, 66, clamp((a - .45) / .75, 0, 1)); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); if (!this.low) Post.size(w, h, this.pr); },
+  resize() { const w = innerWidth, h = innerHeight, a = w / h, pr = Vykon.ratio(); if (pr !== this.pr) this.r.setPixelRatio(this.pr = pr); this.r.setSize(w, h, false); this.cam.aspect = a; this.portrait = a < .8; this.fov = a > 1.2 ? 64 : lerp(82, 66, clamp((a - .45) / .75, 0, 1)); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); if (!this.low) Post.size(w, h, this.pr); },
   draw() { let x = 0, z = 0, n = 0; for (const f of [this.me, ...(this.foes || [])]) if (f && !f.dead) { x += f.pos.x; z += f.pos.z; n++; } Crowd.tick(this.cam, x / (n || 1), z / (n || 1)); this.low ? this.r.render(World.scene, this.cam) : Post.render(World.scene, this.cam); },
 
   // ---- režimy ----
@@ -57,7 +57,7 @@ const Game = {
     this.foes = L.map((s, i) => { const f = new Fighter(s, this, false), a = base + (L.length > 1 ? (i - .5) * .8 : 0); f.pos.set(Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4); f.yaw = f.angTo(me); f.dmgK = this.diff.dmg * (1 + .047 * Math.max(0, FOES.findIndex(x => x.name === s.name))); f.trail = new Trail(World.scene, '#ffe9d8'); World.scene.add(f.view.root); return f; });
     this.ais = this.foes.map(f => new AI(f, this.diff)); this.lockOn = this.foes[0]; this.setLoose(false); this.tokI = 0; this.tokT = 3; UI.foes();
   },
-  intro() { this.phase = 'intro'; this.introT = 1.9; const L = this.foes; UI.big(this.mode === 'preziti' ? `${this.wave}. vlna` : L[0].spec.name, this.mode === 'preziti' ? L.map(f => f.spec.name).join(' a ') : L[0].spec.title); Snd.horn(true); Snd.drum(.2); Snd.drum(1); Snd.drum(1.3); },
+  intro() { this.phase = 'intro'; this.introT = 1.9; const L = this.foes; UI.big(this.mode === 'preziti' ? `${this.wave}. vlna` : L[0].spec.name, this.mode === 'preziti' ? L.map(f => f.spec.name).join(' a ') : L[0].spec.title); Vykon.warm(() => { if (this.phase !== 'intro') return; Snd.horn(true); Snd.drum(.2); Snd.drum(1); Snd.drum(1.3); }); },
   setStep(i) { this.step = i; this.stepN = 0; this.stepSet.clear(); const s = STEPS[i], ai = this.ais[0]; if (!s) { UI.tip(false); this.finish(true); return; } ai.a = { ...DUMMY.ai, block: s.guard ? 1 : 0 }; ai.passive = !s.atk; UI.tipText(s, i, 0); },
   finish(win, wait) {
     if (this.phase === 'over') return; this.phase = 'over'; this.overWin = win; this.holding = false; let g = 0, first = false;
@@ -114,7 +114,7 @@ const Game = {
     const T = Final.on ? Final.on.fast ? 300 : 1900 : undefined; if (a.isPlayer) { UI.big('Padl jste', ''); this.finish(false, T); return; }
     this.kills++; const n = this.foes.find(f => !f.dead); if (n) { this.lockOn = n; this.setLoose(false); return; }
     if (this.mode === 'turnaj') { UI.big('Vítězství', ''); this.finish(true, T); return; }
-    if (this.mode === 'preziti') { const me = this.me; UI.big('Vlna zdolána', 'Zdraví částečně obnoveno'); this.phase = 'between'; setTimeout(() => { if (this.me !== me || me.dead) return; me.hp = Math.min(me.maxHp, me.hp + 38); me.st = 100; me.bleed = 0; this.nextWave(); this.intro(); }, 2600); }
+    if (this.mode === 'preziti') { const me = this.me; UI.big('Vlna zdolána', 'Zdraví částečně obnoveno'); this.phase = 'between'; setTimeout(() => { if (this.me !== me || me.dead) return; me.hp = Math.min(me.maxHp, me.hp + 38); me.st = 100; me.bleed = 0; Vykon.open(() => { if (this.me !== me) return; this.nextWave(); this.intro(); }); }, 2600); }
   },
   cheer(k) { Snd.cheer(k); uCheer.value = Math.min(1, uCheer.value + k * .7); },
   punch(p, y) { if (!REDUCED) { this.cv[0] += p; this.cv[1] += y; } }, // trhnutí hlavy: svisle, do strany
@@ -157,8 +157,8 @@ const Game = {
 
   // ---- smyčka ----
   loop(t) {
-    requestAnimationFrame(q => this.loop(q)); const real = Math.min(.05, (t - this.last) / 1000 || .016); this.slowF = this.slowF * .97 + ((t - this.last) > 27 ? .03 : 0); this.last = t; if (this.slowF > .7 && this.pr > .75) { this.pr *= .85; this.slowF = 0; this.r.setPixelRatio(this.pr); this.resize(); }
-    Pad.poll(real); this.frame(real); this.draw();
+    requestAnimationFrame(q => this.loop(q)); const raw = Math.max(.001, (t - this.last) / 1000 || .016); this.last = t; if (Vykon.wait) return; Vykon.tick(raw); const real = Vykon.step(raw);
+    Pad.poll(real); this.frame(real); Vykon.begin(); this.draw(); Vykon.end();
   },
   frame(real) {
     if (this.phase === 'menu') { World.update(real); this.menuCam(real); return; } if (this.phase === 'pause') return; Final.tick(); if (Final.on) { Final.frame(this, real); return; }
@@ -168,7 +168,7 @@ const Game = {
     this.tokT -= dt; const h = this.foes[this.tokI]; if (!h || h.dead || (this.tokT < 0 && h.state === 'idle')) { this.tokT = rand(2.5, 4.5); const L = this.foes.map((f, i) => i).filter(i => !this.foes[i].dead && i !== this.tokI); if (L.length) this.tokI = pick(L); }
     this.ais.forEach(a => { if (a.passive) a.cd = 9; if (this.phase === 'intro') { a.cd = rand(.5, 1.4); a.f.want.set(0, 0, 0); a.f.yaw = a.f.angTo(me); } else { a.update(dt); if (this.mode === 'cvik' && STEPS[this.step]?.guard && a.f.state === 'idle') { a.f.block(true); a.hold = 1; } } });
     me.update(dt); this.foes.forEach(f => { f.update(dt); if (!f.dead && (f.bt = (f.bt ?? 1) - dt * (1.6 - f.st / 100)) < 0) { f.bt = 1.7; const d = new V3(-Math.sin(f.yaw), -.15, -Math.cos(f.yaw)); World.emit(new V3(f.pos.x, 1.56, f.pos.z).addScaledVector(d, .24), d, 5, 'breath'); } }); if (me.st < 30 && !me.dead && (this.brT = (this.brT || 0) - dt) < 0) { this.brT = 1.05; Snd.breath(); }
-    const all = [me, ...this.foes].filter(f => !f.dead); for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || .01, m = i ? 1.7 : 1.28; if (d < m) { const s = (m - d) / d / 2 * (i ? Math.min(1, dt * 4) : 1); a.pos.x -= dx * s; a.pos.z -= dz * s; b.pos.x += dx * s; b.pos.z += dz * s; } }
+    const all = [me, ...this.foes].filter(f => !f.dead); for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz) || .01, m = i ? 1.7 : 1.28; if (d < m) { const s = (m - d) / d / 2 * Math.min(1, dt * (i ? 4 : d < .9 ? 40 : 15)); /* těla se odtlačí plynule, ne skokem */ a.pos.x -= dx * s; a.pos.z -= dz * s; b.pos.x += dx * s; b.pos.z += dz * s; } }
     if (Final.wait > 0 && (Final.wait -= real) <= 0) { Final.wait = 0; Final.cut(this); World.scene.updateMatrixWorld(); return; }
     this.camera(real, dt); World.scene.updateMatrixWorld(); for (const f of [me, ...this.foes]) f.trail.update(f.view.weapon, f.state === 'strike' || (f.state === 'follow' && !f.bounce), real); UI.hud(this);
   },
@@ -177,9 +177,9 @@ const Game = {
     if (this.loose && !me.dead) { const L = this.foes.filter(q => !q.dead), w = q => me.angErr(q) + me.dist(q) * .08; if (L.length) this.lockOn = L.reduce((a, b) => w(b) < w(a) ? b : a); }
     else if (f && !me.dead) { const d = me.dist(f), e = me.angTo(f) - me.yaw; me.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * (1 - Math.exp(-dt * 11)); const pt = Math.atan2((f.dead ? .55 : 1.36) - 1.66, Math.max(d, 1)); this.camPitch += (pt - this.camPitch) * (1 - Math.exp(-dt * 6)); }
     for (let i = 0; i < 2; i++) { this.cv[i] += (-this.ck[i] * 150 - this.cv[i] * 15) * real; this.ck[i] += this.cv[i] * real; } { const q = 1 - Math.exp(-real * 6), L = this.lag; L[0] += (me.vel.x - L[0]) * q; L[1] += (me.vel.z - L[1]) * q; L[2] += (this.lookX - L[2]) * q; }
-    const s = this.trauma * this.trauma, T = performance.now() / 1000, n = k => Math.sin(T * 47 * k + k * 9) * Math.sin(T * 31 * k), sp = Math.hypot(me.vel.x, me.vel.z), stp = Math.sin(me.stepD / .8 * Math.PI), bob = REDUCED ? 0 : -(stp ** 2) * .034 * Math.min(1, sp / 1.8);
-    let y = 1.66 + bob - (me.blocking ? .03 : 0), roll = this.roll + n(1.1) * s * .06 - me.vel.x * .004; if (me.dead) { const q = clamp(me.deadT / 1, 0, 1), e = q * q; y = lerp(1.66, .3, e); roll = e * 1.15; this.camPitch += (.12 - this.camPitch) * real * 3; }
-    c.position.set(me.pos.x, y, me.pos.z); c.rotation.set(this.camPitch + this.lookY + this.ck[0] * .35 + n(1.3) * s * .05, me.yaw + this.lookX + this.ck[1] * .35 + n(1.7) * s * .05, roll); const fv = this.fov - (this.slowT > 0 ? 5 : 0); if (Math.abs(c.fov - fv) > .05) { c.fov += (fv - c.fov) * Math.min(1, real * 9); c.updateProjectionMatrix(); }
+    const s = this.trauma * this.trauma, T = performance.now() / 1000, n = k => Math.sin(T * 27 * k + k * 9) * Math.sin(T * 17 * k), sp = Math.hypot(me.vel.x, me.vel.z), stp = Math.sin(me.stepD / .8 * Math.PI), bob = REDUCED ? 0 : -(stp ** 2) * .034 * Math.min(1, sp / 1.8);
+    this.bl = (this.bl || 0) + ((me.blocking ? .03 : 0) - (this.bl || 0)) * (1 - Math.exp(-real * 14)); let y = 1.66 + bob - this.bl, roll = this.roll + n(1.1) * s * .045 - this.lag[0] * .004; if (me.dead) { const q = clamp(me.deadT / 1, 0, 1), e = q * q; y = lerp(1.66, .3, e); roll = e * 1.15; this.camPitch += (.12 - this.camPitch) * real * 3; }
+    c.position.set(me.pos.x, y, me.pos.z); c.rotation.set(this.camPitch + this.lookY + this.ck[0] * .35 + n(1.3) * s * .04, me.yaw + this.lookX + this.ck[1] * .35 + n(1.7) * s * .04, roll); const fv = this.fov - (this.slowT > 0 ? 5 : 0); if (Math.abs(c.fov - fv) > .05) { c.fov += (fv - c.fov) * Math.min(1, real * 9); c.updateProjectionMatrix(); }
     const R = me.view.root, sw = REDUCED ? 0 : stp ** 2 * .016 * Math.min(1, sp), L = this.lag; R.rotation.set(this.ck[0] * -.25, (this.lookX - L[2]) * -1.1, -L[0] * .018); R.position.set(me.view.off.x + this.lookX * .25 - L[0] * .011 - (this.portrait ? .06 : 0), me.view.off.y - sw - this.lookY * .2 - (me.dead ? me.deadT * .5 : 0), me.view.off.z - L[1] * .012 - (this.portrait ? .1 : 0)); this.caster.position.set(me.pos.x, .85, me.pos.z); this.caster.visible = !me.dead;
   },
   menuCam(dt) {
@@ -195,7 +195,7 @@ const crest = A => { if (!A.url) { const c = document.createElement('canvas'); c
 const UI = {
   init() {
     document.body.classList.toggle('touch', TOUCH);
-    document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; Snd.start(); Snd.click(); const [k, v] = b.dataset.go.split(':'); ({ start: () => Game.start(v), foe: () => Game.start('turnaj', +v), show: () => { if (Game.phase !== 'menu') Game.toMenu(); this.show(v); }, menu: () => Game.toMenu(), resume: () => Game.pause(false), again: () => Game.start(Game.mode, Game.level), next: () => Game.start('turnaj', Math.min(Game.level + 1, FOES.length - 1)), diff: () => { save.diff = v; persist(); this.menu(); }, weapon: () => this.buyW(v), armor: () => this.buyA(+v), sharp: () => this.sharpen(v) })[k](); });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; Snd.start(); Snd.click(); const [k, v] = b.dataset.go.split(':'); ({ start: () => Vykon.open(() => Game.start(v)), foe: () => Vykon.open(() => Game.start('turnaj', +v)), show: () => { if (Game.phase !== 'menu') Game.toMenu(); this.show(v); }, menu: () => Game.toMenu(), resume: () => Game.pause(false), again: () => Vykon.open(() => Game.start(Game.mode, Game.level)), next: () => Vykon.open(() => Game.start('turnaj', Math.min(Game.level + 1, FOES.length - 1))), diff: () => { save.diff = v; persist(); this.menu(); }, weapon: () => this.buyW(v), armor: () => this.buyA(+v), sharp: () => this.sharpen(v) })[k](); });
     $('vol').value = save.vol * 100; $('vol').oninput = e => { save.vol = e.target.value / 100; Snd.setVol(save.vol); persist(); }; Snd.vol = save.vol;
     $('kH').textContent = TOUCH ? 'Dotyk' : 'Klávesnice a myš'; $('keys').innerHTML = (TOUCH ? [['Pohyb', 'táhněte v levé části'], ['Útok', 'švihněte v pravé části, směr tahu je směr útoku'], ['Silný útok', 'po švihu podržte prst'], ['Kryt', 'tlačítko Kryt, držet nebo načasovat'], ['Klam', 'během nápřahu klepněte na Kryt'], ['Kop a úskok', 'tlačítka vpravo']] : [['Pohyb', 'W A S D, Shift běh'], ['Směr útoku', 'pohyb myší'], ['Útok', 'levé tlačítko, nebo rovnou šipky'], ['Silný útok', 'útok podržet'], ['Kryt', 'pravé tlačítko nebo Q'], ['Klam', 'kryt během nápřahu'], ['Úskok', 'mezerník a směr'], ['Kop', 'E'], ['Změna soupeře', 'Tab'], ['Pauza', 'Esc nebo P']]).map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   },

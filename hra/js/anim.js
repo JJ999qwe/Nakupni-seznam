@@ -18,17 +18,31 @@ const arcPos = (() => { const a = new THREE.Vector3(), b = new THREE.Vector3(), 
 const sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
 const ANKLE = Telo.K.nohaR.y;
-class Feet { // chodidlo stojí na místě, dokud se tělo nevzdálí, pak udělá krok
-  constructor() { this.f = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, t: 1, dur: .3, fx: 0, fz: 0, fy: 0, lift: .06, l: new THREE.Vector3(), pitch: 0, ly: 0 })); this.init = false; this.lx = this.lz = 0; this.vx = this.vz = 0; this.land = 0; this.fid = 0; }
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+class Feet { // chodidlo stojí pevně na zemi; při chůzi se nohy střídají v rytmu podle rychlosti, na místě jen dorovnají postoj
+  constructor() {
+    this.f = [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, t: 1, dur: .3, fx: 0, fz: 0, fy: 0, tx: 0, tz: 0, lift: .06, l: new THREE.Vector3(), pitch: 0, ly: 0, p: { x: 0, v: 0 } }));
+    this.init = false; this.lx = this.lz = 0; this.vx = this.vz = 0; this.land = 0; this.clock = 9; this.last = 0; this.go = 0; // clock = čas od posledního zvednutí nohy, go = 0 stojí, 1 jde
+  }
   // R: kořen postavy, lead: 1 = levá noha vpředu, -1 = pravá, wide/long = postoj, rush = rychlý krok do útoku
   update(R, lead, wide, long, lunge, rush, dt, limp = 0) {
     const x = R.position.x, z = R.position.z, yaw = R.rotation.y, s = Math.sin(yaw), c = Math.cos(yaw), F = this.f; this.land = 0;
-    if (dt > .003) { const k = 1 - Math.exp(-18 * dt); this.vx += ((x - this.lx) / dt - this.vx) * k; this.vz += ((z - this.lz) / dt - this.vz) * k; } const far = Math.hypot(x - this.lx, z - this.lz) > .6; this.lx = x; this.lz = z; if (far) this.vx = this.vz = 0;
-    const sp = Math.min(6, Math.hypot(this.vx, this.vz)), want = (i, ahead) => { const sd = i ? -1 : 1, front = (i ? 1 : -1) * lead > 0, ox = sd * wide, oz = front ? -long - lunge : long; return [x + ox * c + oz * s + this.vx * ahead, z - ox * s + oz * c + this.vz * ahead, yaw - sd * (front ? .12 : .62)]; };
-    if (!this.init || far) { this.init = true; F.forEach((f, i) => { [f.x, f.z, f.yaw] = want(i, 0); f.t = 1; }); }
-    const err = F.map((f, i) => { if (f.t < 1) return 0; const w = want(i, .06), a = Math.abs(Math.atan2(Math.sin(w[2] - f.yaw), Math.cos(w[2] - f.yaw))); return Math.hypot(w[0] - f.x, w[1] - f.z) + Math.max(0, a - .35) * .3; });
-    const go = err[0] > err[1] ? 0 : 1, o = F[1 - go], lim = rush ? .1 : sp > .25 ? .15 : .12; if (err[go] > lim && (o.t >= 1 || (o.t > .55 && (sp > 2.4 || err[go] > .5)))) { const f = F[go]; f.t = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; f.dur = rush ? .19 : clamp(.36 - sp * .055, .18, .34); f.lift = clamp(.045 + sp * .02 + err[go] * .05, .05, .13); if (limp) { f.dur *= go ? 1 - .25 * limp : 1 + .3 * limp; f.lift *= go ? 1 : 1 - .7 * limp; } }
-    F.forEach((f, i) => { let y = 0; f.pitch = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.dur); const w = want(i, (1 - f.t) * f.dur + .09), k = sm(0, 1, f.t), da = Math.atan2(Math.sin(w[2] - f.fy), Math.cos(w[2] - f.fy)); f.x = lerp(f.fx, w[0], k); f.z = lerp(f.fz, w[1], k); f.yaw = f.fy + da * k; y = Math.sin(Math.PI * f.t ** .85) * f.lift; f.pitch = f.t < .5 ? -.55 * Math.sin(f.t * 2 * Math.PI) : .3 * Math.sin((f.t - .5) * 2 * Math.PI); if (f.t >= 1) this.land = Math.max(this.land, .3 + sp * .25); }
-      const dx = f.x - x, dz = f.z - z; f.l.set(dx * c - dz * s, ANKLE + y, dx * s + dz * c); f.ly = f.yaw - yaw; });
+    if (dt > .0005) { const k = 1 - Math.exp(-13 * dt); this.vx += ((x - this.lx) / dt - this.vx) * k; this.vz += ((z - this.lz) / dt - this.vz) * k; } const far = Math.hypot(x - this.lx, z - this.lz) > .6; this.lx = x; this.lz = z; if (far) this.vx = this.vz = 0;
+    const sp = Math.min(4.5, Math.hypot(this.vx, this.vz)), fw = -(this.vx * s + this.vz * c), sd_ = this.vx * c - this.vz * s, walk = sm(.25, 1, sp), run = sm(.5, 2, Math.abs(fw)); this.go += (walk - this.go) * (1 - Math.exp(-8 * dt));
+    // rytmus: H = čas mezi zvednutím jedné a druhé nohy, S = jak dlouho je noha ve vzduchu; do strany kratší kroky, aby se nohy nekřížily
+    const W = wide * (1 - .22 * run), L = long * (1 - .6 * run), H = rush ? .24 : Math.max(.26, Math.min(clamp(.56 - .11 * sp, .27, .5), (2 * W + .12) / Math.max(.05, Math.abs(sd_)))), S = rush ? .2 : lerp(.3, H * .8, walk), ahead = Math.min(.36, sp * (2 * H - S) / 2) / Math.max(sp, .01) * walk;
+    const home = (i, a) => { const sd = i ? -1 : 1, front = (i ? 1 : -1) * lead > 0, ox = sd * W, oz = front ? -L - lunge : L; return [x + ox * c + oz * s + this.vx * a, z - ox * s + oz * c + this.vz * a, yaw - sd * (front ? .12 : lerp(.62, .2, run))]; };
+    if (!this.init || far) { this.init = true; F.forEach((f, i) => { [f.x, f.z, f.yaw] = home(i, 0); f.t = 1; f.p.x = f.p.v = 0; }); }
+    this.clock += dt; const err = F.map((f, i) => { if (f.t < 1) return 0; const w = home(i, S + ahead); return Math.hypot(w[0] - f.x, w[1] - f.z) + Math.max(0, Math.abs(wrapA(w[2] - f.yaw)) - .3) * .35; }), both = F[0].t >= 1 && F[1].t >= 1;
+    const off = F.map((f, i) => { if (f.t < 1) return 0; const w = home(i, 0); return Math.hypot(w[0] - f.x, w[1] - f.z); }), far1 = off[0] > off[1] ? 0 : 1; // tělo odjelo daleko (úskok, strčení): krok hned, i když druhá noha ještě letí
+    let n = -1; if (off[far1] > .42) n = far1; else if (rush) { const g = err[0] > err[1] ? 0 : 1, o = F[1 - g]; if (err[g] > .1 && (o.t >= 1 || o.t > .7)) n = g; }
+    else if (sp > .22) { // chůze: střídat; rozejde se noha, která je blíž směru pohybu
+      const g = this.clock > H * 1.35 ? (F[0].x - F[1].x) * this.vx + (F[0].z - F[1].z) * this.vz > 0 ? 0 : 1 : 1 - this.last, h = H * (limp && this.last === 0 ? 1 - .3 * limp : 1); if (both && this.clock >= h) n = err[g] > .09 ? g : err[1 - g] > .16 ? 1 - g : -1; }
+    else if (both && this.clock > .42) { const g = err[0] > err[1] ? 0 : 1; if (err[g] > .13) n = g; }
+    if (n >= 0) { const f = F[n], w = home(n, S + ahead); f.t = 0; f.fx = f.x; f.fz = f.z; f.fy = f.yaw; f.tx = w[0]; f.tz = w[1]; f.dur = off[n] > .42 ? .2 : S; f.lift = clamp(.035 + sp * .022 + err[n] * .05, .045, .12); if (limp && !n) { f.dur *= 1 + .25 * limp; f.lift *= 1 - .65 * limp; } this.clock = 0; this.last = n; }
+    F.forEach((f, i) => { let y = 0, to = 0; if (f.t < 1) {
+        f.t = Math.min(1, f.t + dt / f.dur); const t = f.t, w = home(i, (1 - t) * f.dur + ahead), k = sm(0, 1, t), q = 1 - Math.exp(-16 * dt), ex = (w[0] - f.tx) * q, ez = (w[1] - f.tz) * q, m = Math.min(1, 4.5 * dt / (Math.hypot(ex, ez) || 1)); f.tx += ex * m; f.tz += ez * m; f.x = lerp(f.fx, f.tx, k); f.z = lerp(f.fz, f.tz, k); f.yaw = f.fy + wrapA(w[2] - f.fy) * k; y = Math.sin(Math.PI * t ** .85) ** 1.5 * f.lift;
+        to = t < .45 ? -.42 * clamp(.3 + sp * .5, 0, 1) : t > .62 ? clamp(fw * .2, -.3, .26) : 0; if (t >= 1) this.land = Math.max(this.land, .12 + sp * .12); }
+      let dx = f.x - x, dz = f.z - z; const far2 = Math.hypot(dx, dz); if (far2 > .6) { const q = .6 / far2; dx *= q; dz *= q; f.x = x + dx; f.z = z + dz; } f.l.set(dx * c - dz * s, ANKLE + y, dx * s + dz * c); f.ly = wrapA(f.yaw - yaw); if (f.t >= 1) to = -clamp((f.l.z - .15) * 1.7, 0, .7); /* noha vzadu zvedá patu */ f.pitch = Spr.num(f.p, to, 27, 1, dt); });
   }
 }

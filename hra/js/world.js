@@ -145,26 +145,28 @@ const World = {
       s.uniforms.uWet = uWet; s.uniforms.uT = uTime;
       s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
       const sc = Scan.on; s.fragmentShader = 'uniform float uWet,uT;varying vec3 vWP;' + NOISE + BUMP + (sc ? Scan.bind(s, yard ? ['sterk_c', 'sterk_n', 'kamen_n'] : ['hlina_c', 'hlina_n', 'sterk_c', 'sterk_n', 'trava_c']) + TRI + SOIL : '') + `
-        float rip(vec2 p){float s=0.;for(int k=0;k<2;k++){vec2 i=floor(p),f=fract(p)-.5;float a=h3(vec3(i,float(k)*3.+1.)),t=fract(uT*1.5+a),r=length(f+(vec2(h3(vec3(i,floor(uT*1.5+a))),a)-.5)*.5);s+=sin((r-t*.42)*70.)*smoothstep(.07,.0,abs(r-t*.42))*(1.-t);p=p*1.31+4.7;}return s;}
+        vec2 rip(vec2 p){vec2 s=vec2(0.);for(int k=0;k<2;k++){vec2 i=floor(p),e=fract(p)-.5;float a=h3(vec3(i,float(k)*3.+1.)),t=fract(uT*1.5+a);e+=(vec2(h3(vec3(i,floor(uT*1.5+a))),a)-.5)*.5;float r=length(e),x=r-t*.42;s+=e/max(r,.02)*cos(x*70.)*(1.-smoothstep(.0,.07,abs(x)))*(1.-t);p=p*1.31+4.7;}return s;} /* sklon kruhů od kapek */
         ${yard ? 'vec3 cob(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec2 g=vec2(x,y),c=i+g;vec2 o=vec2(h3(vec3(c,1.)),h3(vec3(c,2.)))*.62+.19;float d=length(g+o-f);if(d<a){b=a;a=d;id=h3(vec3(c,5.));}else b=min(b,d);}return vec3(b-a,id,a);}' : ''}
 ` + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        vec3 q=vec3(vWP.x,0.,vWP.z);float big=fb(q*.42+3.),mid=fb(q*2.3),fin=fb(q*11.),gr=n3(q*62.),R=length(vWP.xz);
-        float trod=n3(vec3(q.x*3.1+big*3.,1.,q.z*3.1));float hgt=big*.55+mid*.32+fin*.13;
+        vec3 q=vec3(vWP.x,0.,vWP.z);float fw=max(length(dFdx(vWP)),length(dFdy(vWP)))*.7;vec4 gB=fbd(q*.42+3.,fw*.42),gM=fbd(q*2.3,fw*2.3),gF=fbd(q*11.,fw*11.);float big=gB.w,mid=gM.w,fin=gF.w,gr=${sc ? '.56' : 'mix(.5,n3(q*62.),bl(fw*62.))'},R=length(vWP.xz);
+        vec4 gT=n3d(vec3(q.x*3.1+big*3.,1.,q.z*3.1));float trod=gT.w;float hgt=big*.55+mid*.32+fin*.13;vec3 dH=gB.xyz*.231+gM.xyz*.736+gF.xyz*1.43;dH.y=0.;float aw=min(.12,length(dH)*fw*.8); /* okraj kaluže nikdy ostřejší než bod obrazu */
         ${sc ? `Soil so=soil(${yard ? 't_sterk_c,t_sterk_n' : 't_hlina_c,t_hlina_n'},vWP.xz,${yard ? '.55' : '.62'},smoothstep(.36,.62,mid));so.c/=${yard ? mean('sterk') : mean('hlina')};
         ${yard ? '' : `Soil s2=soil(t_sterk_c,t_sterk_n,vWP.xz+3.7,.8,.0);s2.c/=${mean('sterk')};float gk=smoothstep(.47,.6,mid*.6+big*.5+(s2.h-.5)*.3);so.c=mix(so.c,s2.c,gk);so.g=mix(so.g,s2.g,gk);so.h=mix(so.h,s2.h,gk);`}
-        so.c=mix(vec3(dot(so.c,vec3(.3,.6,.1))),so.c,.75);hgt+=(so.h-.5)*.045;fin=mix(fin,.5+(so.h-.5)*.5,.6);gr=.56;` : ''}
+        so.c=mix(vec3(dot(so.c,vec3(.3,.6,.1))),so.c,.75);hgt+=(so.h-.5)*.045;fin=mix(fin,.5+(so.h-.5)*.5,.6);` : ''}
         float grass=${yard ? '0.' : 'smoothstep(10.6,13.,R+(mid-.5)*2.)*(1.-smoothstep(2.6,1.3,abs(vWP.x-sin(vWP.z*.045)*7.*smoothstep(14.,70.,vWP.z))+(mid-.5)*1.6)*step(8.,vWP.z))'};float wy=uWet*.045;
-        float pud=smoothstep(.412,.372,hgt+(trod-.5)*.04-wy)*(1.-grass);float wetz=max(smoothstep(.52,.4,hgt),uWet*.8);
+        float pud=smoothstep(.412+aw,.372-aw,hgt+(trod-.5)*.04-wy)*(1.-grass);float wetz=max(smoothstep(.52,.4,hgt),uWet*.8);
         vec3 dry=mix(vec3(.105,.08,.056),vec3(.185,.148,.106),fin*.7+mid*.45),wet=vec3(.052,.037,.025);
         vec3 col=mix(dry,wet,clamp(wetz*.95+(trod-.55)*.5,0.,1.))*(.72+.5*gr);${sc ? 'col*=so.c;' : ''}
         vec3 gc=mix(vec3(.06,.07,.03),vec3(.15,.145,.07),fin)*(.6+.8*gr);${sc && !yard ? `vec3 tg=texture2D(t_trava_c,vWP.xz*.42).rgb*.55+texture2D(t_trava_c,vWP.zx*.17+.4).rgb*.45;gc=mix(gc*tg/${mean('trava')},tg*vec3(.42,.5,.36),.5)*1.15;` : ''}float dal=smoothstep(38.,80.,R);gc=mix(gc,gc*mix(vec3(.62,.8,.42),vec3(.95,.86,.5),smoothstep(.4,.62,n3(vec3(q.x*.035,2.,q.z*.035)))),dal);col=mix(col,gc,grass);pud*=1.-dal;col=mix(col,vec3(.028,.021,.015),pud);
         float hc=0.;
-        ${yard ? `vec3 cb=cob(vWP.xz*4.3+(vec2(mid,fin)-.5)*.5);float gap=smoothstep(.05,.24,cb.x),dirt=smoothstep(.5,.72,big*.6+mid*.5+(trod-.5)*.15${sc ? '+(so.h-.5)*.12' : ''});${sc ? 'vec2 cu=vWP.xz*1.15;vec3 ck=textureGrad(t_kamen_n,cu+vec2(cb.y*7.3,fract(cb.y*13.)*5.),dFdx(cu),dFdy(cu)).rgb;fin=.5+(ck.b-.5)*.9;gr=.5;' : ''}
+        ${yard ? `vec3 cb=cob(vWP.xz*4.3+(vec2(mid,fin)-.5)*.5);float gap=smoothstep(max(0.,.05-fw*3.),.24+fw*3.,cb.x),dirt=smoothstep(.5,.72,big*.6+mid*.5+(trod-.5)*.15${sc ? '+(so.h-.5)*.12' : ''});${sc ? 'vec2 cu=vWP.xz*1.15;vec3 ck=textureGrad(t_kamen_n,cu+vec2(cb.y*7.3,fract(cb.y*13.)*5.),dFdx(cu),dFdy(cu)).rgb;fin=.5+(ck.b-.5)*.9;gr=.5;' : ''}
         vec3 sc=mix(vec3(.2,.185,.165),vec3(.36,.335,.3),cb.y)*(.62+.6*fin)*(.8+.4*gr);sc*=mix(vec3(1.05,1.,.92),vec3(.94,.99,1.04),fract(cb.y*7.));sc=mix(vec3(.07,.055,.04)*(.6+.8*gr)${sc ? '*so.c*1.3' : ''},sc,gap);sc*=1.-uWet*.4;
         hc=gap*(1.-cb.z*.55)*(1.-dirt);pud*=mix(1.-gap*.75,1.,dirt);col=mix(sc,col*1.25,dirt);col=mix(col,vec3(.03,.027,.024),pud);wetz=mix(uWet*.75+smoothstep(.5,.42,hgt)*.3,wetz,dirt);` : ''}
-        diffuseColor.rgb=col;roughnessFactor=mix(mix(.97,.5,wetz*(1.-grass)),.05,pud);`)
+        diffuseColor.rgb=col;roughnessFactor=mix(mix(.97,.5,wetz*(1.-grass)),${yard ? 'mix(.42,.05,dirt)' : '.05'},pud);`)
+        .replace('#include <lights_fragment_end>', yard ? '#include <lights_fragment_end>\nfloat occ=mix(.1+.9*gap*gap,1.,dirt);reflectedLight.directSpecular*=occ;reflectedLight.indirectSpecular*=occ;' : '#include <lights_fragment_end>') // do spár mezi kameny odlesk nedosáhne, jinak v pohybu jiskří
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${sc ? `{vec3 g=vec3(so.g.x,0.,so.g.y)*${yard ? '1.1' : 'mix(1.25,.5,grass)'};${yard ? 'g=mix(vec3(ck.x-.5,0.,ck.y-.5)*2.2,g,max(dirt,1.-gap));' : ''}normal=tilt(normal,(viewMatrix*vec4(g,0.)).xyz,k);}` : ''}normal=bumpN(normal,-vViewPosition,(mid*.075+fin*.034*fade+trod*.03+gr*.004*fade)*k*${yard ? '.45' : '1.'}+hc*.035*fade+(uWet>.01?rip(vWP.xz*4.)*.0016*uWet*pud*fade:0.));`);
+float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${sc ? `{vec3 g=vec3(so.g.x,0.,so.g.y)*${yard ? '1.1' : 'mix(1.25,.5,grass)'};${yard ? 'g=mix(vec3(ck.x-.5,0.,ck.y-.5)*2.2,g,max(dirt,1.-gap));' : ''}normal=tilt(normal,(viewMatrix*vec4(g,0.)).xyz,k);}` : ''}{vec3 gh=(gM.xyz*.1725+gF.xyz*${sc ? '.15' : '.374'}*fade+vec3(gT.x*(3.1+gB.x*1.26),0.,gT.z*3.1+gT.x*gB.z*1.26)*.03)*k*${yard ? '.45' : '1.'}+dH*pud*(1.-pud)*.3;gh.y=0.;normal=slope(normal,(viewMatrix*vec4(gh,0.)).xyz);}
+${yard ? 'normal=bumpN(normal,-vViewPosition,hc*.035*fade);' : ''}if(uWet>.01&&pud>.02){vec2 rp=rip(vWP.xz*4.)*.38*uWet*pud*bl(fw*55.);normal=slope(normal,(viewMatrix*vec4(rp.x,0.,rp.y,0.)).xyz);}`);
     }; m.customProgramCacheKey = () => 'ground' + !!yard + Scan.on; return m;
   },
   inst(S) { const O = new T3.Object3D(); return (g, m, n, f, cast = true) => { const i = new T3.InstancedMesh(g, m, n); let k = 0; for (let j = 0; j < n; j++) { O.position.set(0, 0, 0); O.rotation.set(0, 0, 0); O.scale.set(1, 1, 1); if (f(O, j, i) === false) continue; O.updateMatrix(); i.setMatrixAt(k++, O.matrix); } i.count = k; i.castShadow = cast; i.receiveShadow = true; i.frustumCulled = false; S.add(i); return i; }; },
@@ -236,6 +238,11 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${
     // krvavé skvrny v blátě
     const dt = canvasTex(128, 128, (g, w) => { g.clearRect(0, 0, w, w); for (let i = 0; i < 70; i++) { const a = rand(0, 7), r = Math.random() ** 1.6 * 58, s = rand(1, 11) * (1 - r / 70); g.fillStyle = `rgba(255,255,255,${rand(.4, 1)})`; g.beginPath(); g.ellipse(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, s * 1.6, s, a, 0, 7); g.fill(); } });
     this.dec = [...Array(26)].map(() => { const m = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshStandardMaterial({ color: '#1f0605', alphaMap: dt, transparent: true, depthWrite: false, roughness: .3, polygonOffset: true, polygonOffsetFactor: -2 })); m.material.alphaMap = dt; m.rotation.x = -Math.PI / 2; m.visible = false; m.receiveShadow = true; this.scene.add(m); return m; }); this.di = 0;
+  },
+  // první vykreslení všeho najednou: povrchy a tvary se nahrají do grafiky dřív, než se na ně hráč otočí
+  warm(on) {
+    if (on) { this.wl = []; const d = this.dec.find(m => !m.visible); if (d) { d.visible = true; this.wd = d; } this.scene.traverseVisible(o => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { o.frustumCulled = false; this.wl.push(o); } }); }
+    else { this.wl.forEach(o => { o.frustumCulled = true; }); this.wl = null; if (this.wd) this.wd.visible = false; this.wd = null; }
   },
   splat(p, k) { const m = this.dec[this.di = (this.di + 1) % this.dec.length]; m.visible = true; m.position.set(p.x + rand(-.35, .35), .006 + this.di * .0004, p.z + rand(-.35, .35)); m.rotation.z = rand(0, 6); m.scale.setScalar(rand(.25, .5) * k); },
   emit(p, dir, n, kind) { // [rychlost od, do, velikost, protažení, život, barva, tíha, krytí, růst]

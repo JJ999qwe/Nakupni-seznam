@@ -40,7 +40,7 @@
     <button data-go="start:preziti"><b>Přežití</b><span id="mBest"></span></button>
     <button data-go="start:cvik"><b>Cvičiště</b><span id="mTrain"></span></button>
     <button data-go="show:armory"><b>Zbrojnice</b><span id="mGros"></span></button>
-    <button data-go="show:help"><b>Ovládání</b><span>Klávesy, ovladač, zvuk</span></button>
+    <button data-go="show:help"><b>Ovládání</b><span>Klávesy, ovladač, obraz, zvuk</span></button>
   </nav>
   <div id="diffs" role="group" aria-label="Obtížnost"></div>
 </div></section>
@@ -66,6 +66,9 @@
     <label class="chk"><input type="checkbox" id="vib">Vibrace ovladače</label></div>
   <h2>Jak vyhrát</h2>
   <ul><li>Červený směr ukazuje, odkud přijde rána.</li><li>Zelený štít je okamžik pro dokonalý kryt. Nestojí výdrž a otevře soupeře.</li><li>Útok z opačné strany v tu samou chvíli je mistrovský úder. Nedá se vykrýt.</li><li>Útočte tam, kde soupeř zrovna nedrží zbraň.</li><li>Bez výdrže se kryt prolomí. Občas ustupte a vydechněte.</li><li>Na pláty berte palcát nebo kladivo, na kroužky bodejte.</li></ul>
+  <div id="gfx"><h2>Obraz</h2><p>Automaticky ubírá rozlišení, když grafika nestíhá.</p><div id="quals" role="group" aria-label="Kvalita obrazu"></div>
+    <p id="gWarn" hidden></p><label class="chk"><input type="checkbox" id="fps">Ukazovat počet snímků za sekundu</label><p id="gName"></p></div>
+  <h2>Zvuk</h2>
   <label for="vol">Hlasitost</label><input type="range" id="vol" min="0" max="100">
 </div></section>
 
@@ -73,6 +76,7 @@
 <section id="result" class="screen mid" hidden><div class="box"><h2 id="rT"></h2><p id="rD"></p><div id="rS"></div><div class="btns" id="rB"></div></div></section>
 
 <div id="padbar"></div>
+<div id="veil">Připravuji arénu…</div><div id="fpsBox" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="js/data.js"></script>
@@ -97,6 +101,7 @@
 <script src="js/combat.js"></script>
 <script src="js/final.js"></script>
 <script src="js/ovladac.js"></script>
+<script src="js/vykon.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
