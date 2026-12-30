@@ -5,7 +5,10 @@ import time
 
 import unreal
 
-LIMITY = {"/Game/Knight2": 2048, "/Game/EuropeanBeech": 2048}
+# platí nejdelší shodná složka; zem, střechy a plot jsou nejblíž u kamery
+LIMITY = {"/Game/Knight2": 2048, "/Game/EuropeanBeech": 2048,
+          "/Game/Megascans": 1024, "/Game/Megascans/Surfaces": 2048, "/Game/Materials": 2048,
+          "/Game/Meshes": 1024, "/Game/Meshes/Houses/Roofs": 2048, "/Game/Meshes/Fences": 2048, "/Game/ThirdParty": 1024}
 CAS = 90.0
 
 ar = unreal.AssetRegistryHelpers.get_asset_registry()
@@ -14,6 +17,8 @@ for slozka, limit in LIMITY.items():
     for x in ar.get_assets_by_path(slozka, recursive=True):
         if str(x.asset_class_path.asset_name) != "Texture2D":
             continue
+        if any(len(s) > len(slozka) and str(x.package_name).startswith(s + "/") for s in LIMITY):
+            continue                                          # patří do podrobnější složky
         rozmer = str(x.get_tag_value("Dimensions") or "0x0").split("x")
         if max(int(r) for r in rozmer) <= limit:
             continue
