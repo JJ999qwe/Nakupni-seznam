@@ -52,9 +52,13 @@ def materialy():
     """Jiskra (svítí), krev (lesklá, tmavá) a krvavá stopa na zemi."""
     MEL = unreal.MaterialEditingLibrary
 
-    def novy(jmeno):
+    def novy(jmeno, uzlu):
         if EAL.does_asset_exist(f"{S}/{jmeno}"):
-            return None
+            m = EAL.load_asset(f"{S}/{jmeno}")
+            if MEL.get_num_material_expressions(m) == uzlu:
+                return None
+            MEL.delete_all_material_expressions(m)            # nedokončený z přerušeného běhu
+            return m
         return AT.create_asset(jmeno, S, unreal.Material, unreal.MaterialFactoryNew())
 
     def cislo(m, h, y=0):
@@ -67,21 +71,21 @@ def materialy():
         c.set_editor_property("constant", unreal.LinearColor(*rgb, 1))
         return c
     P = unreal.MaterialProperty
-    m = novy("M_Jiskra")
+    m = novy("M_Jiskra", 1)
     if m:
         m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
         m.set_editor_property("used_with_instanced_static_meshes", True)
         MEL.connect_material_property(barva(m, 60, 26, 7), "", P.MP_EMISSIVE_COLOR)
         MEL.recompile_material(m)
         EAL.save_loaded_asset(m)
-    m = novy("M_Krev")
+    m = novy("M_Krev", 2)
     if m:
         m.set_editor_property("used_with_instanced_static_meshes", True)
         MEL.connect_material_property(barva(m, .09, .003, .002), "", P.MP_BASE_COLOR)
         MEL.connect_material_property(cislo(m, .18, 120), "", P.MP_ROUGHNESS)
         MEL.recompile_material(m)
         EAL.save_loaded_asset(m)
-    m = novy("M_KrevStopa")
+    m = novy("M_KrevStopa", 5)
     if m:
         m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
         m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
@@ -89,7 +93,12 @@ def materialy():
         MEL.connect_material_property(cislo(m, .25, 120), "", P.MP_ROUGHNESS)
         tvar = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 300)
         tvar.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-        tvar.set_editor_property("inputs", [unreal.CustomInput(input_name="UV"), unreal.CustomInput(input_name="W")])
+        vstupy = []
+        for n in ("UV", "W"):
+            v = unreal.CustomInput()
+            v.set_editor_property("input_name", n)
+            vstupy.append(v)
+        tvar.set_editor_property("inputs", vstupy)
         tvar.set_editor_property("code", """float2 p = UV - 0.5; float s = dot(floor(W.xy), float2(0.013, 0.027)); float a = atan2(p.y, p.x), r = length(p) * 2;
 float okraj = 0.42 + 0.12 * sin(a * 3 + s * 7) + 0.09 * sin(a * 7 + s * 13) + 0.06 * sin(a * 13 + s * 29);
 float v = smoothstep(okraj + 0.03, okraj - 0.03, r);
@@ -189,6 +198,7 @@ def zaloz():
         if jm == "BP_Bojovnik":
             m = soucast(b[jm], "Mec", unreal.StaticMeshComponent, _koren(b[jm]))
             m.set_editor_property("static_mesh", EAL.load_asset("/Game/Klani/Zbrane/SM_Mec"))
+            m.set_editor_property("receives_decals", False)
             m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         if jm == "BP_Castice":
             t = soucast(b[jm], "Telo", unreal.InstancedStaticMeshComponent, "DefaultSceneRoot")
@@ -226,9 +236,10 @@ def hodnoty(b, vychozi):
             m.set_editor_property("relative_location", unreal.Vector(0, 0, -91))
             m.set_editor_property("relative_rotation", unreal.Rotator(roll=0, pitch=0, yaw=-90))
             m.set_editor_property("anim_class", BEL.generated_class(anim))
+            m.set_editor_property("receives_decals", False)                     # krev na zemi nesmí barvit boty
             c = cdo.get_editor_property("capsule_component")
             c.set_editor_property("capsule_half_height", 90.0)
-            c.set_editor_property("capsule_radius", 34.0)
+            c.set_editor_property("capsule_radius", 46.0)
             p = cdo.get_editor_property("character_movement")
             for k, v in dict(max_acceleration=1100.0, braking_deceleration_walking=700.0, ground_friction=6.0, max_walk_speed=210.0, use_controller_desired_rotation=False, orient_rotation_to_movement=False).items():
                 p.set_editor_property(k, v)

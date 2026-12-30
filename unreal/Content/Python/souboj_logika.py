@@ -484,7 +484,7 @@ HRAC = r"""
   (if $ZOci
     (SkinnedMeshComponent.HideBoneByName $Mesh :BoneName "head" :PhysBodyOption "PBO_None")
     (set `SpringArmComponent.TargetArmLength` $Rameno 0.0)
-    (set `SpringArmComponent.SocketOffset` $Rameno (6.0 -4.0 2.0))
+    (set `SpringArmComponent.SocketOffset` $Rameno (13.0 -3.0 7.0))
     (CameraComponent.SetFieldOfView $Kamera 94.0)
    (else
     (SkinnedMeshComponent.UnHideBoneByName $Mesh :BoneName "head")
@@ -632,7 +632,7 @@ OBRAZ = r"""
   (!Pruh (* 60.0 $M) (- _sy (* 60.0 $M)) (* 340.0 $M) (* 6.0 $M) (/ $Ja>Vydrz 100.0) (/ $Ja>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
   (if (ok $On)
     (= UkazOn (K.FInterpTo $UkazOn $On>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
-    (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr $On>Titul "  ") $On>Jmeno) (/ _sx 2.0) (* 28.0 $M) 0.4 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
+    (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr $On>Titul " ") $On>Jmeno) (/ _sx 2.0) (* 28.0 $M) 0.4 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
     (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 74.0 $M) (* 460.0 $M) (* 9.0 $M) (/ $On>Zivot $On>ZivotMax) (/ $UkazOn $On>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
     (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 91.0 $M) (* 460.0 $M) (* 4.0 $M) (/ $On>Vydrz 100.0) (/ $On>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
     ; směrová růžice na soupeřově hrudi
@@ -673,7 +673,7 @@ CASTICE = r"""
   (% V (* (K.RandomUnitVectorInConeInRadiansFromStream _proud $Smer (? $Krev 0.75 1.1)) (K.RandomFloatInRangeFromStream _proud (? $Krev 60.0 120.0) (? $Krev 330.0 620.0))))
   (% P (+ KDE (* %V $Vek) (K.MakeVector 0.0 0.0 (* -490.0 $Vek $Vek))))
   (% V (+ %V (K.MakeVector 0.0 0.0 (* -980.0 $Vek))))
-  (% Tl (* (K.RandomFloatInRangeFromStream _proud 0.5 1.0) (- 1.0 (/ $Vek $Doba)) (? $Krev 0.016 0.007)))
+  (% Tl (* (K.RandomFloatInRangeFromStream _proud 0.5 1.0) (- 1.0 (/ $Vek $Doba)) (? $Krev 0.022 0.011)))
   (InstancedStaticMeshComponent.UpdateInstanceTransform $Telo :InstanceIndex I
     :NewInstanceTransform (K.MakeTransform (K.MakeVector (.x %P) (.y %P) (K.FMax 0.6 (.z %P))) (K.MakeRotFromX %V) (K.MakeVector (* %Tl (? $Krev 1.8 7.0)) %Tl %Tl))
     :bWorldSpace true :bMarkRenderStateDirty (== I (- $Pocet 1)) :bTeleport true))

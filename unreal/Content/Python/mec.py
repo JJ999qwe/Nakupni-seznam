@@ -110,17 +110,22 @@ def vloz():
     if not mesh:
         raise RuntimeError("Meč se nepodařilo vložit.")
     mat = "/Game/Klani/Materialy"
-    cesta = f"{mat}/MI_Cepel"
-    mi = EAL.load_asset(cesta) if EAL.does_asset_exist(cesta) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        "MI_Cepel", mat, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     MEL = unreal.MaterialEditingLibrary
-    MEL.set_material_instance_parent(mi, EAL.load_asset(f"{mat}/M_Zbroj"))
-    for k, h in dict(Rez=0.03, Hustota_rzi=20.0, Drsnost_lesk=0.2, Drsnost_mat=0.4, Vyska_blata=0.0).items():
-        MEL.set_material_instance_scalar_parameter_value(mi, k, h)
-    MEL.set_material_instance_vector_parameter_value(mi, "Odstin", unreal.LinearColor(0.62, 0.63, 0.65, 1))
-    MEL.update_material_instance(mi)
-    EAL.save_loaded_asset(mi)
-    druhy = {"Ocel": mi, "Kuze": EAL.load_asset(f"{mat}/MI_Kuze"), "Kov": EAL.load_asset(f"{mat}/MI_Platy_osoupane")}
+
+    def ocel(jmeno, odstin, **cisla):
+        """udržovaná ocel bez skvrn rzi, zblízka by na úzké čepeli rušily"""
+        cesta = f"{mat}/{jmeno}"
+        mi = EAL.load_asset(cesta) if EAL.does_asset_exist(cesta) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            jmeno, mat, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, EAL.load_asset(f"{mat}/M_Zbroj"))
+        for k, h in dict(Rez=-3.0, Vyska_blata=-500.0, **cisla).items():
+            MEL.set_material_instance_scalar_parameter_value(mi, k, h)
+        MEL.set_material_instance_vector_parameter_value(mi, "Odstin", unreal.LinearColor(*odstin, 1))
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi)
+        return mi
+    druhy = {"Ocel": ocel("MI_Cepel", (0.60, 0.59, 0.57), Drsnost_lesk=0.26, Drsnost_mat=0.42), "Kuze": EAL.load_asset(f"{mat}/MI_Kuze"),
+             "Kov": ocel("MI_Zastita", (0.40, 0.39, 0.375), Drsnost_lesk=0.38, Drsnost_mat=0.55)}
     for i, s in enumerate(mesh.static_materials):
         for k, m in druhy.items():
             if k.lower() in str(s.material_slot_name).lower():
