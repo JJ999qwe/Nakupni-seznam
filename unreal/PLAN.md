@@ -10,7 +10,7 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 4. Po stažení European Beech a Knight 2 z Fabu spustit i `Content/Python/okoli.py` (buky kolem arény, tři rytíři, tlumené barvy).
 5. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
 
-6. Dál v tomto pořadí: `textury.py` (textury rytířů ze 4K na 2K), `mec.py` (meč), `pohyby.py` (30 pohybů z webové hry), `souboj.py` (souboj, viz níž).
+6. Dál v tomto pořadí: `textury.py` (textury rytířů ze 4K na 2K), `mec.py` (meč), `pohyby.py` (33 pohybů), `souboj.py` (souboj, viz níž).
 
 Skripty jde spouštět opakovaně: znovu nastaví světlo, mlhu, obraz a materiály podle hodnot v souborech, postavené věci nechají být.
 
@@ -37,12 +37,18 @@ Hotový a hratelný: otevřít mapu `Arena` a stisknout Play. Tři soupeři po s
 | Kryt | pravé tlačítko nebo Q | LT |
 | Klam | kryt během nápřahu | kryt během nápřahu |
 | Úskok, kop | mezerník, E | B, X |
+| Odstrčit rukou (jen zblízka) | F | Y |
+| Odstrčit mečem (jen zblízka) | G, nebo F v krytu | LT + Y |
 | Rána rovnou do směru | šipky | |
 | Volný pohled | Tab | RB, zpět stisk pravé páčky |
-| Pohled z očí | V | |
+| Pohled z očí | V | křížek dolů |
 | Další soupeř | R | A |
 
 Kryt těsně před dopadem je dokonalý a soupeře odhodí.
+
+Odstrčení funguje do vzdálenosti 1,5 m a přeruší soupeřův nápřah. Rukou je rychlé (dopad za 0,17 s, odsune zhruba o 80 cm), ale kryt ho ustojí. Mečem drženým napříč je pomalejší (0,26 s, zhruba o 110 cm) a rozhodí i kryt. Soupeři se občas natlačí na tělo a odstrkují taky.
+
+Kamera v pohledu z očí jde s hlavou postavy, takže se při ráně nakloní s tělem. Polohu očí určuje `SocketOffset` ve funkci `PrepniOci`.
 
 Celá logika je v textu, Blueprinty se z něj staví:
 - `souboj_logika.py`: pravidla, soupeři, ovládání, ukazatele, jiskry a krev. Tady se ladí hodnoty.
@@ -51,9 +57,15 @@ Celá logika je v textu, Blueprinty se z něj staví:
 
 Úpravy udělané ručně v těchto Blueprintech další spuštění `souboj.py` přepíše.
 
-Pohyby: `nastroje/nahraj.js` nahraje pohyby z webové hry, `nastroje/prevod.py` je převede na kostru rytíře a sevře prsty kolem jílce.
+Pohyby: `nastroje/nahraj.js` nahraje pohyby z webové hry, `nastroje/prevod.py` je převede na kostru rytíře a sevře prsty kolem jílce. `node nahraj.js odstrc` nahraje jen odstrčení, `NAHLED=9 KAM=slozka` k tomu uloží obrázky.
 
-Zbývá: ploty, domy a povrchy z vesnice místo hrubé ohrady, hostina, diváci, nabídka.
+Pravidla se dají vyzkoušet i bez Unrealu: `python3 nastroje/zkouska_souboje.py` odehraje odstrčení a 24 zápasů. Po každé změně v `souboj_logika.py` je dobré ji spustit.
+
+Připravené, v Unrealu ještě nevyzkoušené (30. 12. 2026): odstrčení, nová kamera z očí, `kolbiste.py` a nové limity v `textury.py`.
+
+`kolbiste.py` postaví kolem arény plot, domy, porost a hory z balíku Medieval Village (`nastroje/vesnice.py` je z něj vybere).
+
+Zbývá: hostina, diváci, nabídka.
 
 ## Kroky podle poměru efekt/práce
 

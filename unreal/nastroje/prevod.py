@@ -59,22 +59,24 @@ def snimek(r):
     Sw = (pw['pazeR'] + pw['pazeL']) / 2; Su = (P['upperarm_r'] + P['upperarm_l']) / 2; G = {}; Y = {}
     for s in 'rl': H = RUKA[s]; w = H['w']; G[s] = pw['ruka' + w] + dw['ruka' + w] @ (H['gw'] - W0['ruka' + w]); Y[s] = dw['ruka' + w] @ H['ax']
     obe = np.linalg.norm(np.cross(G['l'] - G['r'], Y['r'])) < 3 and abs((G['l'] - G['r']) @ Y['r']) < 30 and Y['l'] @ Y['r'] > .85
+    cep = Y['l'] @ Y['r'] < -.9 and np.linalg.norm(np.cross(G['l'] - G['r'], Y['r'])) < 5            # levá drží čepel (odstrčení mečem)
     for s in 'rl':
         H = RUKA[s]; w = H['w']; cil = Su + (G[s] - Sw) * KR
+        if s == 'l' and cep: cil = mecG + mecY * ((G['l'] - G['r']) @ Y['r']) * KR; Y['l'] = -mecY
         if s == 'l' and obe: cil = mecG + mecY * ((G['l'] - G['r']) @ Y['r']) * 1.12; Y['l'] = mecY
         rh = ram(Y[s], dw['ruka' + w] @ H['wp']) @ H['F0'].T; W = cil + rh @ (P0['hand_' + s] - H['g']); S = P['upperarm_' + s]
         W, E = ik(S, W, pw['loket' + w] - (pw['paze' + w] + pw['ruka' + w]) / 2, P0['upperarm_' + s], P0['lowerarm_' + s], P0['hand_' + s]); n0 = P0['lowerarm_' + s] - (P0['upperarm_' + s] + P0['hand_' + s]) / 2; n = E - (S + W) / 2
         dej('upperarm_' + s, ram(E - S, n) @ ram(P0['lowerarm_' + s] - P0['upperarm_' + s], n0).T @ M0['upperarm_' + s]); dej('lowerarm_' + s, ram(W - E, n) @ ram(P0['hand_' + s] - P0['lowerarm_' + s], n0).T @ M0['lowerarm_' + s]); dej('hand_' + s, rh @ M0['hand_' + s])
         o = nrm(W - E); dp = R['lowerarm_' + s] @ M0['lowerarm_' + s].T; X = rh @ dp.T; q = quat(X); tw = 2 * np.arctan2(q[:3] @ o, q[3]); tw = np.arctan2(np.sin(tw), np.cos(tw)); dej('lowerarm_twist_01_' + s, osa(o, tw * .55) @ dp @ M0['lowerarm_twist_01_' + s])
         if s == 'r': mecG = P['hand_r'] + rh @ (H['g'] - P0['hand_r']); mecY = Y['r']
-        volna = s == 'l' and not obe
+        volna = s == 'l' and not obe and not cep
         for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
             for k in (1, 2, 3): b = f'{f}_0{k}_{s}'; dej(b, rh @ (osa(H['u'], H['stah'] * .12 * k) if volna and f != 'thumb' else np.eye(3) if volna else H['prsty'][f][0][k-1]) @ M0[b])
     for s, w in (('r', 'R'), ('l', 'L')):
         S = P['thigh_' + s] = P['pelvis'] + R['pelvis'] @ T0['thigh_' + s]; an = pw['noha' + w] - W0['noha' + w]; W = np.array([pw['noha' + w][0], pw['noha' + w][1], P0['foot_' + s][2] + an[2]]); W, E = ik(S, W, pw['lyt' + w] - (pw['steh' + w] + pw['noha' + w]) / 2, P0['thigh_' + s], P0['calf_' + s], P0['foot_' + s])
         n0 = np.array([0, 1., 0]); n = E - (S + W) / 2; n = n if np.linalg.norm(n) > .6 else R['pelvis'] @ M0['pelvis'].T @ n0
         dej('thigh_' + s, ram(E - S, n) @ ram(P0['calf_' + s] - P0['thigh_' + s], n0).T @ M0['thigh_' + s]); dej('calf_' + s, ram(W - E, n) @ ram(P0['foot_' + s] - P0['calf_' + s], n0).T @ M0['calf_' + s]); dej('foot_' + s, dw['noha' + w] @ M0['foot_' + s]); dej('ball_' + s, dw['spic' + w] @ M0['ball_' + s])
-    return R, P, np.array([-r[0] * 100, -r[1] * 100, r[2] * 100]), (mecG, mecY), obe, G
+    return R, P, np.array([-r[0] * 100, -r[1] * 100, r[2] * 100]), (mecG, mecY), obe, G, 1 if obe else 2 if cep else 0
 def ik(S, W, pole, a, b, c):
     la, lb = np.linalg.norm(b - a), np.linalg.norm(c - b); d = W - S; D = np.linalg.norm(d); mx = (la + lb) * .996
     if D > mx: W = S + d / D * mx; D = mx
@@ -86,6 +88,10 @@ def pohyb(jm, L, fps, smycka):
         pel[i] = P['pelvis']
         for j, b in enumerate(STOPA):
             q = quat(R[RODIC[b]].T @ R[b]); loc[i, j] = q if i == 0 or q @ loc[i-1, j] >= 0 else -q
+    if jm.startswith('odstrc'): # levá ruka přehmatává: skok na přechodu mezi úchopy se rozloží do několika snímků
+        d = [f[6] for f in F]; zm = [i for i in range(1, n) if d[i] != d[i-1]]; ruka = [j for j, b in enumerate(STOPA) if b.endswith('_l') and not b.startswith(('thigh', 'calf', 'foot', 'ball'))]
+        v = np.array([max([0.] + [1 - max(0, abs(i - z + .5) - 4) / 5 for z in zm]) for i in range(n)]).clip(0, 1); x = loc[:, ruka]; sou = np.pad(x, ((5, 5), (0, 0), (0, 0)), 'edge'); hl = sum(w * sou[5+k:5+k+n] for k, w in zip(range(-5, 6), np.hanning(13)[1:-1])); hl /= np.linalg.norm(hl, axis=-1, keepdims=True)
+        x = x * (1 - v[:, None, None]) + hl * v[:, None, None]; loc[:, ruka] = x / np.linalg.norm(x, axis=-1, keepdims=True)
     return dict(F=F, loc=loc, pel=pel, kor=kor)
 def smyc(x, a, T, prol): # úsek [a, a+T] s prolnutím konce do snímků před začátkem
     y = x[a:a+T+1].copy(); V = np.eye(x.shape[-1])[0] * 0
