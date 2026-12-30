@@ -18,7 +18,7 @@ EAL = unreal.EditorAssetLibrary
 BEL = unreal.BlueprintEditorLibrary
 AT = unreal.AssetToolsHelpers.get_asset_tools()
 TYPY = {"F": "Float (double-precision)", "I": "Integer", "B": "Boolean", "S": "String", "BOJ": S + "/BP_Bojovnik Object Reference", "HRA": S + "/BP_Hrac Object Reference",
-        "MON": "AnimMontage Object Reference", "ZV": "Array of SoundBase Object Reference", "ROT": "Rotator Structure"}
+        "MON": "AnimMontage Object Reference", "ZV": "Array of SoundBase Object Reference", "ROT": "Rotator Structure", "VEK": "Vector Structure"}
 SADY = {"ZvSvih": "svih", "ZvTezky": "svih_tezky", "ZvCink": "cink", "ZvDokonaly": "dokonaly", "ZvZbroj": "platy krouzky", "ZvTelo": "telo", "ZvHlas": "hlas", "ZvKrok": "krok",
         "ZvCinkani": "cinkani", "ZvPad": "pad", "ZvKop": "kop", "ZvDech": "dech", "ZvJasot": "jasot"}
 
@@ -46,6 +46,62 @@ def zvuky():
         a.set_editor_property("attenuation", n)
         EAL.save_loaded_asset(a)
     return len(ulohy)
+
+
+def materialy():
+    """Jiskra (svítí), krev (lesklá, tmavá) a krvavá stopa na zemi."""
+    MEL = unreal.MaterialEditingLibrary
+
+    def novy(jmeno):
+        if EAL.does_asset_exist(f"{S}/{jmeno}"):
+            return None
+        return AT.create_asset(jmeno, S, unreal.Material, unreal.MaterialFactoryNew())
+
+    def cislo(m, h, y=0):
+        c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -300, y)
+        c.set_editor_property("r", h)
+        return c
+
+    def barva(m, *rgb):
+        c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -300, 0)
+        c.set_editor_property("constant", unreal.LinearColor(*rgb, 1))
+        return c
+    P = unreal.MaterialProperty
+    m = novy("M_Jiskra")
+    if m:
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+        m.set_editor_property("used_with_instanced_static_meshes", True)
+        MEL.connect_material_property(barva(m, 60, 26, 7), "", P.MP_EMISSIVE_COLOR)
+        MEL.recompile_material(m)
+        EAL.save_loaded_asset(m)
+    m = novy("M_Krev")
+    if m:
+        m.set_editor_property("used_with_instanced_static_meshes", True)
+        MEL.connect_material_property(barva(m, .09, .003, .002), "", P.MP_BASE_COLOR)
+        MEL.connect_material_property(cislo(m, .18, 120), "", P.MP_ROUGHNESS)
+        MEL.recompile_material(m)
+        EAL.save_loaded_asset(m)
+    m = novy("M_KrevStopa")
+    if m:
+        m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+        MEL.connect_material_property(barva(m, .07, .003, .002), "", P.MP_BASE_COLOR)
+        MEL.connect_material_property(cislo(m, .25, 120), "", P.MP_ROUGHNESS)
+        tvar = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 300)
+        tvar.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+        tvar.set_editor_property("inputs", [unreal.CustomInput(input_name="UV"), unreal.CustomInput(input_name="W")])
+        tvar.set_editor_property("code", """float2 p = UV - 0.5; float s = dot(floor(W.xy), float2(0.013, 0.027)); float a = atan2(p.y, p.x), r = length(p) * 2;
+float okraj = 0.42 + 0.12 * sin(a * 3 + s * 7) + 0.09 * sin(a * 7 + s * 13) + 0.06 * sin(a * 13 + s * 29);
+float v = smoothstep(okraj + 0.03, okraj - 0.03, r);
+for (int i = 0; i < 9; i++) { float2 h = frac(sin(float2(i * 12.7 + s, i * 31.1 + s * 1.7)) * 4375.5) - 0.5; v = max(v, smoothstep(0.05, 0.03, length(p - h * 0.92) * (1 + i * 0.35))); }
+return v * 0.88;""")
+        uv = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -700, 260)
+        poloha = MEL.create_material_expression(m, unreal.MaterialExpressionObjectPositionWS, -700, 380)
+        MEL.connect_material_expressions(uv, "", tvar, "UV")
+        MEL.connect_material_expressions(poloha, "", tvar, "W")
+        MEL.connect_material_property(tvar, "", P.MP_OPACITY)
+        MEL.recompile_material(m)
+        EAL.save_loaded_asset(m)
 
 
 def pisma():
@@ -120,10 +176,10 @@ def zaloz():
     BEL.compile_blueprint(b["BP_Bojovnik"])
     tb = BEL.generated_class(b["BP_Bojovnik"])
     b["BP_Souper"], b["BP_Hrac"] = blueprint("BP_Souper", tb), blueprint("BP_Hrac", tb)
-    b["BP_Rezim"], b["BP_Obraz"] = blueprint("BP_Rezim", unreal.GameModeBase), blueprint("BP_Obraz", unreal.HUD)
+    b["BP_Rezim"], b["BP_Obraz"], b["BP_Castice"] = blueprint("BP_Rezim", unreal.GameModeBase), blueprint("BP_Obraz", unreal.HUD), blueprint("BP_Castice", unreal.Actor)
     vychozi = {}
     for jm, popis, funkce, prepsane in (("BP_Bojovnik", L.BOJOVNIK_PROMENNE, L.BOJOVNIK_FUNKCE, []), ("BP_Souper", L.SOUPER_PROMENNE, L.SOUPER_FUNKCE, L.SOUPER_PREPSANE), ("BP_Hrac", L.HRAC_PROMENNE, L.HRAC_FUNKCE, L.HRAC_PREPSANE),
-                                        ("BP_Rezim", L.REZIM_PROMENNE, L.REZIM_FUNKCE, []), ("BP_Obraz", L.OBRAZ_PROMENNE, L.OBRAZ_FUNKCE, [])):
+                                        ("BP_Rezim", L.REZIM_PROMENNE, L.REZIM_FUNKCE, []), ("BP_Obraz", L.OBRAZ_PROMENNE, L.OBRAZ_FUNKCE, []), ("BP_Castice", L.CASTICE_PROMENNE, L.CASTICE_FUNKCE, [])):
         vychozi[jm] = promenne(b[jm], popis)
         grafy = {str(x) for x in BEL.list_graph_names(b[jm])}
         for f in funkce:
@@ -134,6 +190,11 @@ def zaloz():
             m = soucast(b[jm], "Mec", unreal.StaticMeshComponent, _koren(b[jm]))
             m.set_editor_property("static_mesh", EAL.load_asset("/Game/Klani/Zbrane/SM_Mec"))
             m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        if jm == "BP_Castice":
+            t = soucast(b[jm], "Telo", unreal.InstancedStaticMeshComponent, "DefaultSceneRoot")
+            t.set_editor_property("static_mesh", EAL.load_asset("/Engine/BasicShapes/Sphere"))
+            t.set_editor_property("cast_shadow", False)
+            t.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         if jm == "BP_Hrac":
             r = soucast(b[jm], "Rameno", unreal.SpringArmComponent, _koren(b[jm]))
             for k, v in dict(target_arm_length=255.0, socket_offset=unreal.Vector(0, 72, 16), relative_location=unreal.Vector(0, 0, 66), use_pawn_control_rotation=True, enable_camera_lag=True, camera_lag_speed=14.0, probe_size=10.0).items():
@@ -157,7 +218,7 @@ def _koren(bp):
 
 def hodnoty(b, vychozi):
     anim = EAL.load_asset(S + "/ABP_Rytir")
-    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz"):
+    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice"):
         cdo = nastav(b[jm], vychozi[jm])
         if jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac"):
             m = cdo.get_editor_property("mesh")
@@ -217,12 +278,13 @@ async def main(call_tool, jen=None):
     importlib.reload(Z)
     r = [f"zvuků vloženo: {zvuky()}"]
     pisma()
+    materialy()
     b, vychozi = zaloz()
     for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac"):
         for f in b[jm + "_prepsane"]:
             if not BEL.add_function_override(b[jm], f):
                 r.append(f"!! {jm}.{f} nejde přepsat")
-    texty = {"BP_Bojovnik": L.BOJOVNIK, "BP_Rezim": L.REZIM, "BP_Hrac": L.HRAC, "BP_Souper": L.SOUPER, "BP_Obraz": L.OBRAZ}
+    texty = {"BP_Castice": L.CASTICE, "BP_Bojovnik": L.BOJOVNIK, "BP_Rezim": L.REZIM, "BP_Hrac": L.HRAC, "BP_Souper": L.SOUPER, "BP_Obraz": L.OBRAZ}
     for jm, t in texty.items():
         if jen and jm not in jen:
             continue

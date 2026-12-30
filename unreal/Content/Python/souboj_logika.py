@@ -18,7 +18,7 @@ Cil BOJ | Montaz MON | Zprava S  | ZpravaCas F -9 | ZpravaBarva I 0
 ZvSvih ZV | ZvTezky ZV | ZvCink ZV | ZvDokonaly ZV | ZvZbroj ZV | ZvTelo ZV | ZvHlas ZV | ZvKrok ZV | ZvCinkani ZV | ZvPad ZV | ZvKop ZV | ZvDech ZV | ZvJasot ZV
 """
 
-BOJOVNIK_FUNKCE = "Oblec Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Pohyb Natoc Krok".split()
+BOJOVNIK_FUNKCE = "Oblec Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Pohyb Natoc Krok".split()
 
 BOJOVNIK = r"""
 (fn UserConstructionScript
@@ -29,6 +29,17 @@ BOJOVNIK = r"""
   (= Zivot $ZivotMax)
   (= Vydrz 100.0)
   (!Oblec))
+
+; jiskry (Krev = false) na čepeli obránce, nebo krev v místě zásahu
+(fn Castice (params (Od :type <BOJ>) (Krev :type <B>) (Vyska :type <F>))
+  (bind _smer (Actor.GetActorForwardVector Od))
+  (bind _misto (K.SelectVector (+ KDE (* _smer -16.0) (K.MakeVector 0.0 0.0 Vyska)) (K.TransformLocation (SceneComponent.K2_GetComponentToWorld $Mec) (0.0 0.0 42.0)) Krev))
+  (bind _cst (|SpawnActorFromClass :Class "/Game/Klani/Souboj/BP_Castice.BP_Castice_C" :SpawnTransform (K.MakeTransform _misto (struct :Yaw 0.0) (1 1 1)) :CollisionHandlingOverride "AlwaysSpawn"))
+  (`/Game/Klani/Souboj/BP_Castice.Vystrel` _cst _smer Krev)
+  (if Krev (GameplayStatics.SpawnDecalAtLocation :DecalMaterial "/Game/Klani/Souboj/M_KrevStopa.M_KrevStopa"
+    :DecalSize (K.MakeVector 40.0 (K.RandomFloatInRange 12.0 30.0) (K.RandomFloatInRange 12.0 30.0))
+    :Location (+ (* KDE (1 1 0)) (* _smer (K.RandomFloatInRange 10.0 60.0)))
+    :Rotation (K.MakeRotator (K.RandomFloatInRange 0.0 360.0) -90.0 0.0) :LifeSpan 90.0)))
 
 ; vlastní tlumené barvy zbroje místo původních z balíku
 (fn Oblec
@@ -206,6 +217,7 @@ BOJOVNIK = r"""
       (=> $Cil RipostaDo (+ NOW 0.95))
       (=> $Cil Vydrz (K.FMin 100.0 (+ $Cil>Vydrz 6.0)))
       (!> $Cil Zahraj "/Game/Klani/Pohyby/A_naraz.A_naraz" 1.2 0.0 0.04 "Horni")
+      (!> $Cil Castice self false 0.0)
       (!> $Cil Udalost "dokonaly")))
   (if (not %Hotovo)
     (= KomboCas NOW)
@@ -220,13 +232,14 @@ BOJOVNIK = r"""
       (!> $Cil Strc self (? $Silny 420.0 220.0))
       (if (<= $Cil>Zivot 0.0) (!> $Cil Zemri)
        (elif (<= $Cil>Vydrz 0.0) (!> $Cil Zranen $UtokSmer true) (!> $Cil Udalost "prolomeno"))
-       (else (!> $Cil Zahraj "/Game/Klani/Pohyby/A_naraz.A_naraz" 1.1 0.0 0.04 "Horni") (!> $Cil Udalost "kryt") (!> $Cil Vykryl)))
+       (else (!> $Cil Zahraj "/Game/Klani/Pohyby/A_naraz.A_naraz" 1.1 0.0 0.04 "Horni") (!> $Cil Castice self false 0.0) (!> $Cil Udalost "kryt") (!> $Cil Vykryl)))
      (else
       (=> $Cil Zivot (- $Cil>Zivot (* %Skoda (? (== $Cil>Stav 7) 1.25 1.0))))
       (=> $Cil Krvaceni (+ $Cil>Krvaceni (? (== $UtokSmer 3) (? (> %KomboNas 1.0) 6.5 1.5) 0.0)))
       (!> $Cil Sila 6.0)
       (!> $Cil Strc self (? (or $Silny $Mistr) 480.0 260.0))
       (!> $Cil Udalost "zasah")
+      (!> $Cil Castice self true (? (== $UtokSmer 2) 58.0 (? (== $UtokSmer 3) 20.0 36.0)))
       (!Udalost "trefa")
       (if (<= $Cil>Zivot 0.0) (!> $Cil Zemri) (!Udalost "vitezstvi")
        (else (!> $Cil Zranen $UtokSmer $Mistr)))))))
@@ -471,11 +484,13 @@ HRAC = r"""
   (if $ZOci
     (SkinnedMeshComponent.HideBoneByName $Mesh :BoneName "head" :PhysBodyOption "PBO_None")
     (set `SpringArmComponent.TargetArmLength` $Rameno 0.0)
-    (set `SpringArmComponent.SocketOffset` $Rameno (14.0 0.0 0.0))
+    (set `SpringArmComponent.SocketOffset` $Rameno (6.0 -4.0 2.0))
+    (CameraComponent.SetFieldOfView $Kamera 94.0)
    (else
     (SkinnedMeshComponent.UnHideBoneByName $Mesh :BoneName "head")
     (set `SpringArmComponent.TargetArmLength` $Rameno 255.0)
-    (set `SpringArmComponent.SocketOffset` $Rameno (0.0 72.0 16.0)))))
+    (set `SpringArmComponent.SocketOffset` $Rameno (0.0 72.0 16.0))
+    (CameraComponent.SetFieldOfView $Kamera 76.0))))
 
 (fn Kamerovani (params (Dt :type <F>))
   (= Otres (K.FInterpTo $Otres 0.0 Dt 7.0))
@@ -613,13 +628,13 @@ OBRAZ = r"""
   (bind _sy (K.Conv_IntToDouble SizeY))
   (= UkazZivot (K.FInterpTo $UkazZivot $Ja>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
   ; vy: vlevo dole
-  (!Pruh (* 60.0 $M) (- _sy (* 92.0 $M)) (* 420.0 $M) (* 16.0 $M) (/ $Ja>Zivot $Ja>ZivotMax) (/ $UkazZivot $Ja>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
-  (!Pruh (* 60.0 $M) (- _sy (* 64.0 $M)) (* 420.0 $M) (* 9.0 $M) (/ $Ja>Vydrz 100.0) (/ $Ja>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
+  (!Pruh (* 60.0 $M) (- _sy (* 82.0 $M)) (* 340.0 $M) (* 11.0 $M) (/ $Ja>Zivot $Ja>ZivotMax) (/ $UkazZivot $Ja>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
+  (!Pruh (* 60.0 $M) (- _sy (* 60.0 $M)) (* 340.0 $M) (* 6.0 $M) (/ $Ja>Vydrz 100.0) (/ $Ja>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
   (if (ok $On)
     (= UkazOn (K.FInterpTo $UkazOn $On>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
     (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr $On>Titul "  ") $On>Jmeno) (/ _sx 2.0) (* 28.0 $M) 0.4 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
-    (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 74.0 $M) (* 460.0 $M) (* 12.0 $M) (/ $On>Zivot $On>ZivotMax) (/ $UkazOn $On>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
-    (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 96.0 $M) (* 460.0 $M) (* 5.0 $M) (/ $On>Vydrz 100.0) (/ $On>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
+    (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 74.0 $M) (* 460.0 $M) (* 9.0 $M) (/ $On>Zivot $On>ZivotMax) (/ $UkazOn $On>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
+    (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 91.0 $M) (* 460.0 $M) (* 4.0 $M) (/ $On>Vydrz 100.0) (/ $On>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
     ; směrová růžice na soupeřově hrudi
     (if (and (< $Ja>Stav 10) (< $On>Stav 10) (not $Ja>Volne))
       (bind _zb (!> $On Zbyva))
@@ -637,6 +652,36 @@ OBRAZ = r"""
   (if (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)
     (!Napis (select bool (>= $Ja>Stav 10) :true "Padli jste" :false "Vítězství" :!type "String") (/ _sx 2.0) (* _sy 0.3) 1.15 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
     (!Napis (select bool (>= $Ja>Stav 10) :true "R nebo A: znovu" :false "R nebo A: další soupeř" :!type "String") (/ _sx 2.0) (* _sy 0.44) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)))
+"""
+
+# ---------------------------------------------------------------- jiskry a krev
+CASTICE_PROMENNE = "Vek F 0 | Doba F 0.7 | Pocet I 0 | Krev B 0 | Semeno I 0 | Smer VEK"
+CASTICE_FUNKCE = ["Vystrel", "Posun"]
+CASTICE = r"""
+(fn Vystrel (params (Kam :type "Vector Structure") (Krvava :type <B>))
+  (= Smer (K.Normal (+ (* Kam (? Krvava 1.0 -0.6)) (K.MakeVector 0.0 0.0 (? Krvava 0.25 0.5)))))
+  (= Krev Krvava)
+  (= Semeno (K.RandomInteger 90000))
+  (= Pocet (select bool Krvava :true 26 :false 20))
+  (= Doba (? Krvava 0.9 0.5))
+  (PrimitiveComponent.SetMaterial $Telo :ElementIndex 0 :Material (select bool Krvava :true "/Game/Klani/Souboj/M_Krev.M_Krev" :false "/Game/Klani/Souboj/M_Jiskra.M_Jiskra" :!type "MaterialInterface Object Reference"))
+  (for _i (range $Pocet) (InstancedStaticMeshComponent.AddInstance $Telo :InstanceTransform (K.MakeTransform (0 0 0) (struct :Yaw 0.0) (0.001 0.001 0.001)))))
+
+; dráha každé kapky se počítá přímo z času, takže není potřeba si nic pamatovat
+(fn Posun (params (I :type <I>)) (locals (V :type "Vector Structure") (P :type "Vector Structure") (Tl :type <F>))
+  (bind _proud (K.MakeRandomStream (+ $Semeno (* I 37))))
+  (% V (* (K.RandomUnitVectorInConeInRadiansFromStream _proud $Smer (? $Krev 0.75 1.1)) (K.RandomFloatInRangeFromStream _proud (? $Krev 60.0 120.0) (? $Krev 330.0 620.0))))
+  (% P (+ KDE (* %V $Vek) (K.MakeVector 0.0 0.0 (* -490.0 $Vek $Vek))))
+  (% V (+ %V (K.MakeVector 0.0 0.0 (* -980.0 $Vek))))
+  (% Tl (* (K.RandomFloatInRangeFromStream _proud 0.5 1.0) (- 1.0 (/ $Vek $Doba)) (? $Krev 0.016 0.007)))
+  (InstancedStaticMeshComponent.UpdateInstanceTransform $Telo :InstanceIndex I
+    :NewInstanceTransform (K.MakeTransform (K.MakeVector (.x %P) (.y %P) (K.FMax 0.6 (.z %P))) (K.MakeRotFromX %V) (K.MakeVector (* %Tl (? $Krev 1.8 7.0)) %Tl %Tl))
+    :bWorldSpace true :bMarkRenderStateDirty (== I (- $Pocet 1)) :bTeleport true))
+
+(event self.ReceiveTick (params (DeltaSeconds))
+  (= Vek (+ $Vek DeltaSeconds))
+  (if (>= $Vek $Doba) (self.K2_DestroyActor)
+   (else (for _i (range $Pocet) (!Posun _i)))))
 """
 
 # ---------------------------------------------------------------- pohyb postavy
