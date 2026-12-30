@@ -7,13 +7,17 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 1. Epic Games Launcher > Unreal Engine > nainstalovat 5.9.
 2. Otevřít `Klani.uproject`. První start dlouho kompiluje shadery.
 3. Tools > Execute Python Script: `Content/Python/vse.py` (spustí `atmosfera.py` i `materialy.py`).
-4. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
+4. Po stažení European Beech a Knight 2 z Fabu spustit i `Content/Python/okoli.py` (buky kolem arény, tři rytíři, tlumené barvy).
+5. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
 
 Skripty jde spouštět opakovaně: znovu nastaví světlo, mlhu, obraz a materiály podle hodnot v souborech, postavené věci nechají být.
 
 Stav: první verze proběhla v UE 5.9 na PC s RTX (30. 12. 2026). Založila arénu i materiály, ale scéna byla tmavá a obarvení se neuložilo do mapy. Oprava obojího je v editoru vyzkoušená: obloha je světlá a materiály drží. Rez a bláto se ale dělaly i na dřevě, hlíně a látce, protože uzel Noise přetéká přes 1. Oříznutí šumu to v editoru opravilo.
 
 Výkon prázdné arény na RTX 5060 Ti 8 GB (okno editoru 2552 × 1222, hra spuštěná v editoru): 8,3 ms na snímek (strop 120 snímků/s), grafika 7,2 ms, obsazeno 4,5 z 8,2 GB paměti. Paměť je hlavní omezení, textury postav držet na 2K.
+
+S 68 buky a třemi rytíři (okno 3828 × 1833, tedy 2,25krát víc bodů): nejdřív 39,6 ms, po odlehčení stromů 17,6 ms, bez stromů 13,6 ms. Pomohl vítr jen do 22 m, stíny stromů bez přepočítávání a stromy mimo ray tracing. Obsazeno 7,6 z 8,2 GB, další na řadě jsou textury rytíře ze 4K na 2K.
+První načtení modelů z Fabu trvá i přes 10 minut, editor při něm nereaguje a stahování z Fabu stojí.
 
 Ovládání editoru zvenku: Unreal 5.9 má zapnutý vlastní MCP server na 127.0.0.1:8000. Pomocník `Saved/Claude/ue.py` v projektu na PC mu předá skript (`py ue.py skript.py`) nebo seznam volání (`py ue.py volani.json`).
 Hláška „Video memory has been exhausted“ se po prvním spuštění objevila a po restartu editoru zmizela.
@@ -63,7 +67,11 @@ Licenci vždy zkontrolovat na stránce konkrétního assetu, autoři ji můžou 
 |---|---|---|
 | Prostředí, povrchy | Quixel Megascans na Fabu | zdarma od listopadu 2026, licence Fabu |
 | Povrchy, HDRI | Poly Haven | CC0 |
-| Rytíř s kostrou | Sketchfab, Andy Woodhead: Medieval Knight - rigged for UE4/5 | CC BY, autora uvést v titulcích |
+| Buky kolem arény | Fab: European Beech | Fab Standard, zdarma |
+| Jídlo a nádobí na hostinu | Fab: Medieval Banquet | Fab Standard, zdarma |
+| Rytíř (kostra UE4, díly zbroje, palcát, štít; bez meče) | Fab: Knight 2, BLACK SKY | Fab Standard, zdarma |
+| Domy, ploty, povrchy | Fab: Medieval Village Megascans Sample (samostatný projekt) | Fab Standard, zdarma |
+| Rytíř s kostrou, náhradní | Sketchfab, Andy Woodhead: Medieval Knight - rigged for UE4/5 | CC BY, autora uvést v titulcích |
 | Tváře | MetaHuman | součást licence Unrealu |
 | Chůze, běh, kroky | Game Animation Sample (Epic, Fab) | zdarma, podmínky na Fabu |
 | Souboj | Mixamo, balíčky s mečem | zdarma i komerčně, nešířit samotné soubory |
