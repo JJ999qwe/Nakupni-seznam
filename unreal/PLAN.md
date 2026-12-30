@@ -1,6 +1,6 @@
 # Rytířské klání v Unreal Engine 5.9
 
-Cíl: realistický středověk, tlumené barvy, opotřebovaný kov, bláto, mlha, těžký pohyb. PC, silná grafika (RTX 4070 a lepší), 1440p a 60 snímků/s. Vše zdarma.
+Cíl: realistický středověk, tlumené barvy, opotřebovaný kov, bláto, mlha, těžký pohyb. PC s RTX 5060 Ti 8 GB, 32 GB RAM a 4K monitorem, 60 snímků/s (vnitřní rozlišení kolem 1440p, dopočet TSR). Vše zdarma.
 Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, časování, komba) a `../hra/js/data.js` (zbraně, soupeři).
 
 ## Spuštění
@@ -11,7 +11,11 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 
 Skripty jde spouštět opakovaně: znovu nastaví světlo, mlhu, obraz a materiály podle hodnot v souborech, postavené věci nechají být.
 
-Stav: první verze proběhla v UE 5.9 na PC s RTX (30. 12. 2026). Založila arénu i materiály, ale scéna byla tmavá a obarvení se neuložilo do mapy. Oprava obojího je v editoru vyzkoušená: obloha je světlá a materiály drží. Rez a bláto se ale dělaly i na dřevě, hlíně a látce, protože uzel Noise přetéká přes 1. Oříznutí šumu čeká na vyzkoušení.
+Stav: první verze proběhla v UE 5.9 na PC s RTX (30. 12. 2026). Založila arénu i materiály, ale scéna byla tmavá a obarvení se neuložilo do mapy. Oprava obojího je v editoru vyzkoušená: obloha je světlá a materiály drží. Rez a bláto se ale dělaly i na dřevě, hlíně a látce, protože uzel Noise přetéká přes 1. Oříznutí šumu to v editoru opravilo.
+
+Výkon prázdné arény na RTX 5060 Ti 8 GB (okno editoru 2552 × 1222, hra spuštěná v editoru): 8,3 ms na snímek (strop 120 snímků/s), grafika 7,2 ms, obsazeno 4,5 z 8,2 GB paměti. Paměť je hlavní omezení, textury postav držet na 2K.
+
+Ovládání editoru zvenku: Unreal 5.9 má zapnutý vlastní MCP server na 127.0.0.1:8000. Pomocník `Saved/Claude/ue.py` v projektu na PC mu předá skript (`py ue.py skript.py`) nebo seznam volání (`py ue.py volani.json`).
 Hláška „Video memory has been exhausted“ se po prvním spuštění objevila a po restartu editoru zmizela.
 
 ## Kroky podle poměru efekt/práce
