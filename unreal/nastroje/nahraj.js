@@ -34,7 +34,8 @@ const fs = require('fs');
       D.arm = function (k, W, Y, pole, lo, open) { const u = i < 0 || k !== 1 ? 0 : li('vol'); if (u > .001) { const cep = s[0].cepel || s[1].cepel, wm = v.weapon.matrix, wq = v.weapon.quaternion; let cil, Yc, Mc; if (cep) { Yc = V(0, -1, 0).applyQuaternion(wq); Mc = V(-.15, -.45, 1).addScaledVector(Yc, -Yc.dot(V(-.15, -.45, 1))).normalize(); cil = V(0, .56, 0).applyMatrix4(wm).addScaledVector(Mc, Telo.ARMS[1].rw).addScaledVector(Yc, Telo.ARMS[1].rl); } else { cil = lv('rz'); Yc = lv('ro').normalize(); Mc = lv('rh'); } W.lerp(cil, u); const Yn = Y ? Y.clone().lerp(Yc, u) : Yc; Yn.normalize(); this.M[1].lerp(Mc.normalize(), u).normalize(); pole.lerp(V(-1, -.55, .25), u); return arm.call(this, k, W, Yn, pole, 0, open); } return arm.call(this, k, W, Y, pole, lo, open); };
       film(jm, f, m, n, () => { i++; kazdy && kazdy(i); f.state = 'idle'; drz(); m.pos.z = 1.6; }); v.set = set; D.arm = arm; };
     const G0 = { cr: .04, ln: -.05, tw: -.19, hip: -.09 };
-        { [f, m] = zacni(2.6); // levá dlaň do prsou, meč drží pravá stažený u ramene
+        if (!JEN || JEN === 'odstrc') {
+    { [f, m] = zacni(2.6); // levá dlaň do prsou, meč drží pravá stažený u ramene
       const dl = { ro: [1, .3, .1], rh: [.22, -.93, .3] };
       klice(f, m, 'odstrc_ruka', 60, [{ t: 0, ...G0 }, { t: .1, z: [[.29, -.19, -.17], [.4, .9, .16], [-.2, 0, -1]], vol: .85, rz: [-.17, 1.24, -.3], ...dl, tw: .24, hip: .1, ln: .03, cr: .09, sh: -.04 },
         { t: .2, ease: 'in', z: [[.33, -.22, -.08], [.46, .86, .22], [-.2, 0, -1]], vol: 1, rz: [-.02, 1.36, -.74], ...dl, tw: -.62, hip: -.34, ln: -.24, cr: .15, sh: .15, st: 1, lead: 1 },
@@ -48,10 +49,21 @@ const fs = require('fs');
     { [f, m] = zacni(2.6); f.guard = 'R'; // odstrčený zavrávorá dozadu
       klice(f, m, 'odstrcen', 60, [{ t: 0, ...G0 }, { t: .1, ease: 'out', z: [[.34, -.04, -.26], [.62, .74, .1], [-.2, .2, -1]], tw: .14, hip: -.12, ln: .3, rl: .05, cr: .09, sh: -.1, st: 1, lead: -1 },
         { t: .26, z: [[.36, -.1, -.3], [.6, .78, -.15], [-.2, .2, -1]], tw: .2, hip: -.05, ln: .2, rl: .04, cr: .13, sh: -.09, st: 1, lead: 1 }, { t: .46, z: [[.3, -.2, -.33], [.45, .88, -.2], [-.3, 0, -1]], tw: 0, hip: 0, ln: -.12, cr: .13, sh: .02 }, { t: .75, ...G0 }, { t: 1.2, ...G0 }], i => { if (!i) f.push.set(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)).multiplyScalar(-6); }); }
+    }
+    if (!JEN || JEN === 'zaver') { // zakončení souboje: vítěz a poražený současně. Vítěz stojí na místě (k oběti ho dovede hra), poražený má posun i otočení v kořeni
+      const landed = Final.landed; for (const [jm, z] of [['sek_R', 'R'], ['sek_L', 'L'], ['shora', 'U'], ['bod', 'D']]) {
+        [f, m] = zacni(1.75); f.hp = 1; let lezi = 0, kopnul = 0, dopad = 0, vzdal = 0; Game.phase = 'final'; Final.landed = () => { Final.on.landS = Final.on.s; lezi ||= n; }; Final.plan = { v: f, by: m, z }; Final.cut(Game); const F = Final.on, A = F.A, V = F.V, oV = { x: V.pos.x, z: V.pos.z, yaw: V.yaw }, LA = [], LV = [], yV = []; let n = 0; if (F.spin) F.spin = -1;
+        const kicked = A.resolveKick; A.resolveKick = () => { kopnul = n; kicked(); };
+        for (; n < 260 && !(lezi && n > lezi + 36); n++) {
+          LA.push(snimek(A, { x: A.pos.x, z: A.pos.z, yaw: A.yaw })); LV.push(snimek(V, oV)); yV.push(V.yaw - oV.yaw);
+          if (NAHLED && n % +NAHLED === 0) { const C = Game.cam, u = A.yaw; C.position.set((A.pos.x + V.pos.x) / 2 + Math.cos(u) * 3.4, 1.4, (A.pos.z + V.pos.z) / 2 - Math.sin(u) * 3.4); C.fov = 44; C.aspect = 420 / 520; C.updateProjectionMatrix(); C.lookAt((A.pos.x + V.pos.x) / 2, .95, (A.pos.z + V.pos.z) / 2); C.updateMatrixWorld(); document.getElementById('hud').style.opacity = 0; kresli(); R.obr.push(['zaver_' + jm, n, 0, Game.r.domElement.toDataURL('image/jpeg', .85)]); }
+          F.fast = true; F.landS = undefined; NOW += 0; Final.frame(Game, 1 / 60 / 3.5); if (F.hitS !== undefined && !dopad) { dopad = n; vzdal = A.dist(V); } if (F.cheer) F.cheer = false; }
+        const u = { dopad: dopad / 60, kop: kopnul / 60, lezi: lezi / 60, vzdal }; R.zaznam[`zaver_${jm}_vitez`] = { fps: 60, stavy: [[0, 'zaver']], snimky: LA, udalosti: u }; R.zaznam[`zaver_${jm}_obet`] = { fps: 60, stavy: [[0, 'zaver']], snimky: LV, yaw: yV, udalosti: u }; Final.stop(Game); }
+      Final.landed = landed; }
     return R;
   }, [JEN, NAHLED]);
   for (const [jm, i, u, d] of out.obr) fs.writeFileSync(`${process.env.KAM || '.'}/n_${jm}_${u > 2 ? 'b' : 'a'}_${String(i).padStart(3, 0)}.jpg`, Buffer.from(d.split(',')[1], 'base64')); delete out.obr;
-  for (const [k, v] of Object.entries(out.zaznam)) { const s = v.snimky, z = s[s.length - 1]; console.log(k.padEnd(14), s.length, 'posun', z[0], z[1], z[2], 'nan', s.some(r => r.some(x => x === null || Number.isNaN(x))), JSON.stringify(v.stavy)); }
+  for (const [k, v] of Object.entries(out.zaznam)) { const s = v.snimky, z = s[s.length - 1]; console.log(k.padEnd(20), v.udalosti ? JSON.stringify(v.udalosti) : '', s.length, 'posun', z[0], z[1], z[2], 'nan', s.some(r => r.some(x => x === null || Number.isNaN(x))), JSON.stringify(v.stavy)); }
   if (JEN) { const st = JSON.parse(fs.readFileSync(__dirname + '/zaznam.json')); for (const k in out.zaznam) if (k.startsWith(JEN)) st.zaznam[k] = out.zaznam[k]; out.zaznam = st.zaznam; }
   fs.writeFileSync(__dirname + '/zaznam.json', JSON.stringify(out)); console.log(fs.statSync(__dirname + '/zaznam.json').size, 'chyb', p.errs.length); await b.close();
 })();

@@ -5,6 +5,7 @@ pohyby.json vzniká z nástrojů v unreal/nastroje: nahraj.js nahraje pohyby web
 import array
 import base64
 import json
+import math
 import os
 
 import unreal
@@ -42,7 +43,8 @@ def vloz(jmeno, d, kosti, mista, kostra):
         c.add_bone_curve(kost, False)
         c.set_bone_track_keys(kost, mista_, natoceni, jedna, False)
 
-    stopa("root", [unreal.Vector(*(koren[i * 3 + k] / 100 for k in range(3))) for i in range(n)], [unreal.Quat(0, 0, 0, 1)] * n)
+    uhly = [math.radians(u) / 2 for u in d.get("natoc", [0.0] * n)]         # otočení celé postavy (jen poražený v zakončení)
+    stopa("root", [unreal.Vector(*(koren[i * 3 + k] / 100 for k in range(3))) for i in range(n)], [unreal.Quat(0, 0, math.sin(u), math.cos(u)) for u in uhly])
     sirka = len(d["hybe"])
     for poradi, j in enumerate(d["hybe"]):
         rot = []

@@ -93,13 +93,13 @@ def v_poradku(v):
 
 
 def pohyby():
-    return spust(modul("pohyby", 'pohyby.main(jen=["odstrc_ruka", "odstrc_mec", "odstrcen"])'))
+    return spust(modul("pohyby", 'pohyby.main(jen=["odstrc_ruka", "odstrc_mec", "odstrcen"] + [f"zaver_{d}_{k}" for d in ("sek_R", "sek_L", "shora", "bod") for k in ("vitez", "obet")])'))
 
 
 def souboj():
     v = spust(modul("souboj", "await souboj.main(call_tool)"))
-    s = spust('"\\n".join(f"{n}: {unreal.EditorAssetLibrary.load_asset(\'/Game/Klani/Souboj/\' + n).get_editor_property(\'status\')}" for n in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "ABP_Rytir"))')
-    return v + "\n" + s + ("" if s.count("BS_UP_TO_DATE") == 7 else "\n!! něco není přeložené")
+    s = spust('"\\n".join(f"{n}: {unreal.EditorAssetLibrary.load_asset(\'/Game/Klani/Souboj/\' + n).get_editor_property(\'status\')}" for n in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "BP_Zaver", "ABP_Rytir"))')
+    return v + "\n" + s + ("" if s.count("BS_UP_TO_DATE") == 8 else "\n!! něco není přeložené")
 
 
 KLID = [["h", "Zkouska", True], ["s", "SancKryt", 0.0], ["s", "SancUhyb", 0.0], ["s", "SancKop", 0.0], ["s", "Cd", 99.0], ["s", "Odstup", -80.0], ["s", "StranaCas", 99.0], ["s", "Strana", 0.0]]
@@ -111,6 +111,9 @@ ZKOUSKY = {
                 povely=K + [[0.0, "h", "PrepniOci", []], [3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]], [7.5, "h", "Utok", [0, False, 0.3, False]], [9.0, "h", "Utok", [1, False, 0.3, False]],
                             [10.5, "h", "Utok", [2, False, 0.3, False]], [12.0, "h", "Utok", [3, False, 0.3, False]], [13.2, "h", "Kryt", [True]]]),
     "souper": dict(cekej=1, delka=8, krok=0.15, nastav=KLID + [["s", "Tesno", 0.5]], foto=[], povely=K),
+    **{f"zaver{smer}": dict(cekej=1, delka=9, krok=0.4, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Zivot", 1.0]], foto=[2.75, 3.3, 3.7, 4.3, 5.2, 7.5], povely=K + [[2.2, "h", "Utok", [smer, False, 0.3, False]]]) for smer in (0, 2, 3)},
+    # všech deset soupeřů po sobě, každý se představí a přijde blíž
+    "souperi": dict(cekej=1, delka=31, krok=1.0, nastav=[["h", "Zkouska", True], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]], foto=[2.6 + 3 * i for i in range(10)], povely=[[3.0 * i, "g", "DalsiKolo", []] for i in range(1, 10)]),
     "prohra": dict(cekej=1, delka=9, krok=0.4, nastav=[["h", "Zkouska", True], ["h", "Zivot", 1.0], ["s", "Cd", 0.1]], foto=[4.5, 7.5], povely=K + [[6.0, "g", "DalsiKolo", []]]),
 }
 

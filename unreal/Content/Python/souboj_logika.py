@@ -6,7 +6,12 @@ Směry: 0 zprava, 1 zleva, 2 shora, 3 bod. Stavy: 0 střeh, 1 nápřah, 2 rána,
 
 TYPY = {"<F>": '"Float (double-precision)"', "<I>": '"Integer"', "<B>": '"Boolean"', "<S>": '"String"', "<N>": '"Name"',
         "<BOJ>": '"/Game/Klani/Souboj/BP_Bojovnik Object Reference"', "<ANI>": '"AnimSequenceBase Object Reference"',
-        "<ZV>": '"Array of SoundBase Object Reference"'}
+        "<ZV>": '"Array of SoundBase Object Reference"', "<SKM>": '"SkeletalMeshComponent Object Reference"'}
+
+# díly zbroje z balíku Knight 2 (/Game/Knight2/Mesh/Parts/SK_*); kalhoty nese hlavní Mesh, ostatní díly se pohybují s ním
+DILY = "Head Head_2 helmet hood mask Hend Hend_short gloves cloak hauberk hauberk_short boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag".split()
+DILY_HLAVY = DILY[:5]                                                            # v pohledu z očí je hráč nevidí, stín ale vrhají
+HRAC_VYSTROJ = " Head_2 helmet hood gloves hauberk_short cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag "     # vzhled 3 z balíku bez masky, ať je vidět obličej
 
 BOJOVNIK_PROMENNE = """
 Zivot F 100 | ZivotMax F 100 | Vydrz F 100 | Krvaceni F 0 | Stav I 0 | Cas F 0 | Smer I 0 | UtokSmer I 0
@@ -15,16 +20,21 @@ Kryje B 0 | ChceKryt B 0 | KrytOd F -9 | OkDokonaly B 1 | Okno F 0.11 | Posledni
 Bafr I -1 | BafrCas F -9 | JeHrac B 0 | Dosah F 235 | SilaRany F 1 | ZbrojSek F 0.38 | ZbrojBod F 0.2 | ZbrojTup F 0.16
 Vpred F 0 | Vpravo F 0 | Beh B 0 | Volne B 0 | KopHotov B 0 | KrokDraha F 0 | PadVpred B 0 | Jmeno S  | Titul S  | Tempo F 0
 Uder I 0 | Vravora F 0.4 | StrcV F 0 | StrcSmer VEK
+Zuri B 0 | Pohyblivost F 1 | Tip S  | KoloOd F -99 | VZaveru B 0 | ZaverSmer I 0 | PustZa F 0.35 | MecPusten B 0 | MecCas F 0 | MecOd VEK | MecRot ROT
+Vystroj S  | LatkaOdstin F 0 | LatkaSyt F 0.45 | LatkaJas F 0.55 | KovJas F 0.55 | SpodJas F 0.5 | MatLatka MID | MatVrch MID | MatSpod MID
 Cil BOJ | Montaz MON | Zprava S  | ZpravaCas F -9 | ZpravaBarva I 0
 ZvSvih ZV | ZvTezky ZV | ZvCink ZV | ZvDokonaly ZV | ZvZbroj ZV | ZvTelo ZV | ZvHlas ZV | ZvKrok ZV | ZvCinkani ZV | ZvPad ZV | ZvKop ZV | ZvDech ZV | ZvJasot ZV
 """
 
-BOJOVNIK_FUNKCE = "Oblec Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Pohyb Natoc Krok".split()
+BOJOVNIK_FUNKCE = "Oblec Barvi Dil SkryjHlavu Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Dokonci Znehybni Zmraz PadMece Pohyb Natoc Krok".split()
+
+# meč do pravé ruky
+MEC = """(SceneComponent.K2_AttachToComponent $Mec :Parent $Mesh :SocketName "hand_r" :LocationRule "KeepRelative" :RotationRule "KeepRelative" :ScaleRule "KeepRelative" :bWeldSimulatedBodies false)
+  (SceneComponent.K2_SetRelativeLocationAndRotation $Mec :NewLocation (-12.079 1.565 -2.388) :NewRotation (struct :Pitch -7.39 :Yaw -175.126 :Roll -5.008))"""
 
 BOJOVNIK = r"""
 (fn UserConstructionScript
-  (SceneComponent.K2_AttachToComponent $Mec :Parent $Mesh :SocketName "hand_r" :LocationRule "KeepRelative" :RotationRule "KeepRelative" :ScaleRule "KeepRelative" :bWeldSimulatedBodies false)
-  (SceneComponent.K2_SetRelativeLocationAndRotation $Mec :NewLocation (-12.079 1.565 -2.388) :NewRotation (struct :Pitch -7.39 :Yaw -175.126 :Roll -5.008)))
+@MEC@)
 
 (event self.ReceiveBeginPlay
   (= Zivot $ZivotMax)
@@ -42,12 +52,36 @@ BOJOVNIK = r"""
     :Location (+ (* KDE (1 1 0)) (* _smer (K.RandomFloatInRange 10.0 60.0)))
     :Rotation (K.MakeRotator (K.RandomFloatInRange 0.0 360.0) -90.0 0.0) :LifeSpan 90.0)))
 
-; vlastní tlumené barvy zbroje místo původních z balíku
+; výstroj poskládaná z dílů; barvy jsou vlastní tlumené, látku tuniky si každý bojovník barví po svém
 (fn Oblec
-  (for _i (range (PrimitiveComponent.GetNumMaterials $Mesh))
-    (bind _jm (KismetSystemLibrary.GetObjectName (PrimitiveComponent.GetMaterial $Mesh _i)))
-    (if (== _jm "MI_Knight2_things_top") (PrimitiveComponent.SetMaterial $Mesh :ElementIndex _i :Material "/Game/Klani/Rytir/MI_Rytir_things_top.MI_Rytir_things_top")
-     (elif (== _jm "MI_Knight2_thihgs_down_shield") (PrimitiveComponent.SetMaterial $Mesh :ElementIndex _i :Material "/Game/Klani/Rytir/MI_Rytir_thihgs_down_shield.MI_Rytir_thihgs_down_shield")))))
+  (if (not (ok $MatLatka))
+    (= MatLatka (KismetMaterialLibrary.CreateDynamicMaterialInstance :Parent "/Game/Klani/Rytir/MI_Rytir_things_top.MI_Rytir_things_top"))
+    (= MatVrch (KismetMaterialLibrary.CreateDynamicMaterialInstance :Parent "/Game/Klani/Rytir/MI_Rytir_things_top.MI_Rytir_things_top"))
+    (= MatSpod (KismetMaterialLibrary.CreateDynamicMaterialInstance :Parent "/Game/Klani/Rytir/MI_Rytir_thihgs_down_shield.MI_Rytir_thihgs_down_shield")))
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatLatka :ParameterName "Hue Shift" :Value $LatkaOdstin)
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatLatka :ParameterName "Desaturation" :Value $LatkaSyt)
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatLatka :ParameterName "Base_color_multiply" :Value $LatkaJas)
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatVrch :ParameterName "Base_color_multiply" :Value $KovJas)
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatSpod :ParameterName "Base_color_multiply" :Value $SpodJas)
+  (!Barvi $Mesh false)
+@DILY@)
+
+(fn Barvi (params (D :type <SKM>) (Latka :type <B>))
+  (for _i (range (PrimitiveComponent.GetNumMaterials D))
+    (bind _jm (KismetSystemLibrary.GetObjectName (PrimitiveComponent.GetMaterial D _i)))
+    (if (== _jm "MI_Knight2_things_top")
+      (if Latka (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatLatka) (else (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatVrch)))
+     (elif (== _jm "MI_Knight2_thihgs_down_shield") (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatSpod)))))
+
+(fn Dil (params (D :type <SKM>) (Jm :type <S>))
+  (bind _ma (KismetStringLibrary.Contains $Vystroj Jm true false))
+  (SceneComponent.SetVisibility D :bNewVisibility _ma :bPropagateToChildren false)
+  (if _ma
+    (SkinnedMeshComponent.SetLeaderPoseComponent D :NewLeaderBoneComponent $Mesh :bForceUpdate true :bInFollowerShouldTickPose false)
+    (!Barvi D (== Jm " cloak "))))
+
+(fn SkryjHlavu (params (Ano :type <B>))
+@HLAVA@)
 
 (event self.ReceiveTick (params (DeltaSeconds))
   (!Krok DeltaSeconds))
@@ -91,6 +125,7 @@ BOJOVNIK = r"""
     (:krok (!Hraj $ZvKrok 0.45 1.0) (!Hraj $ZvCinkani 0.12 1.1))
     (:uskok (!Hraj $ZvKrok 0.8 1.0) (!Hraj $ZvCinkani 0.35 1.0))
     (:dech (!Hraj $ZvDech 0.7 1.0))
+    (:zuri (!Hraj $ZvHlas 1.0 0.8) (!Hraj $ZvJasot 0.5 1.0))
     (:smrt (!Hraj $ZvHlas 0.9 0.85) (!Hraj $ZvPad 1.0 1.0) (!Hraj $ZvJasot 0.9 1.0))
     (:Default _)))
 
@@ -190,15 +225,15 @@ BOJOVNIK = r"""
 
 (fn Zemri
   (= Zivot 0.0) (= Kryje false) (= ChceKryt false) (= Nabiji false)
-  (= PadVpred (K.RandomBoolWithWeight 0.35))
+  (= PadVpred (K.RandomBoolWithWeight 0.35)) (= PustZa 0.35) (= MecPusten false)
   (!Prejdi 10)
   (AnimInstance.Montage_Stop ANIM :InBlendOutTime 0.12)
-  (CharacterMovementComponent.DisableMovement $CharacterMovement)
-  (PrimitiveComponent.SetCollisionEnabled $CapsuleComponent :NewType "NoCollision")
-  (!Udalost "smrt"))
+  (!Znehybni)
+  (!Udalost "smrt")
+  (if (ok $Cil) (!> $Cil Udalost "vitezstvi")))
 
 ; dopad rány: minutí, dokonalý kryt, kryt, nebo zásah
-(fn Vyhodnot (locals (Hotovo :type <B> :default false) (Sek :type <F>) (Bod :type <F>) (Tup :type <F>) (Nas :type <F>) (Rada :type <S>) (KomboNas :type <F>) (Vykryto :type <B>) (Skoda :type <F>) (Uhel :type <F>))
+(fn Vyhodnot (locals (Hotovo :type <B> :default false) (Sek :type <F>) (Bod :type <F>) (Tup :type <F>) (Nas :type <F>) (Rada :type <S>) (KomboNas :type <F>) (Vykryto :type <B>) (Skoda :type <F>) (Uhel :type <F>) (Vydrzel :type <B> :default false))
   (% Hotovo (or (not (ok $Cil)) (!= $Stav 3)))
   (if (not %Hotovo)
     (% Uhel (K.Abs (.yaw (K.NormalizedDeltaRotator (K.FindLookAtRotation KDE (Actor.K2_GetActorLocation $Cil)) (self.K2_GetActorRotation)))))
@@ -240,13 +275,43 @@ BOJOVNIK = r"""
      (else
       (=> $Cil Zivot (- $Cil>Zivot (* %Skoda (? (== $Cil>Stav 7) 1.25 1.0))))
       (=> $Cil Krvaceni (+ $Cil>Krvaceni (? (== $UtokSmer 3) (? (> %KomboNas 1.0) 6.5 1.5) 0.0)))
-      (!> $Cil Sila 6.0)
-      (!> $Cil Strc self (? (or $Silny $Mistr) 480.0 260.0))
+      (% Vydrzel (and $Cil>Zuri (== $Cil>Stav 1) (not $Silny) (not $Mistr) (<= %KomboNas 1.0)))
+      (!> $Cil Sila (? %Vydrzel 0.0 6.0))
+      (!> $Cil Strc self (? %Vydrzel 100.0 (? (or $Silny $Mistr) 480.0 260.0)))
       (!> $Cil Udalost "zasah")
       (!> $Cil Castice self true (? (== $UtokSmer 2) 58.0 (? (== $UtokSmer 3) 20.0 36.0)))
       (!Udalost "trefa")
-      (if (<= $Cil>Zivot 0.0) (!> $Cil Zemri) (!Udalost "vitezstvi")
-       (else (!> $Cil Zranen $UtokSmer $Mistr)))))))
+      (if (<= $Cil>Zivot 0.0) (!Dokonci)
+       (elif (not %Vydrzel) (!> $Cil Zranen $UtokSmer $Mistr)))))))
+
+; poslední rána: oba se předají scéně zakončení (BP_Zaver, spouští ji BP_Rezim)
+(fn Dokonci
+  (= VZaveru true) (=> $Cil VZaveru true)
+  (= ZaverSmer $UtokSmer) (= Kombo "") (= ChceKryt false) (= Nabiji false) (= Drzi false) (= Bafr -1)
+  (!Prejdi 11)
+  (=> $Cil Zivot 0.0) (=> $Cil Kryje false) (=> $Cil ChceKryt false) (=> $Cil Nabiji false) (=> $Cil StrcV 0.0) (=> $Cil PustZa 99.0) (=> $Cil MecPusten false)
+  (!> $Cil Prejdi 10)
+  (!> $Cil Zahraj "/Game/Klani/Pohyby/A_omracen.A_omracen" 1.0 0.0 0.08 "DefaultSlot"))
+
+(fn Znehybni
+  (CharacterMovementComponent.DisableMovement $CharacterMovement)
+  (PrimitiveComponent.SetCollisionEnabled $CapsuleComponent :NewType "NoCollision"))
+
+; ležící zůstane ležet, jinak by se po dohrání pohybu zvedl do střehu
+(fn Zmraz (AnimInstance.Montage_SetPlayRate ANIM :Montage $Montaz :NewPlayRate 0.0))
+
+; mrtvému vypadne meč z ruky a dopadne naplocho na zem
+(fn PadMece (params (Dt :type <F>)) (locals (Q :type <F>))
+  (if (and (not $MecPusten) (>= $Cas $PustZa))
+    (= MecPusten true) (= MecCas 0.0)
+    (= MecOd (SceneComponent.K2_GetComponentLocation $Mec)) (= MecRot (SceneComponent.K2_GetComponentRotation $Mec))
+    (SceneComponent.K2_DetachFromComponent $Mec :LocationRule "KeepWorld" :RotationRule "KeepWorld" :ScaleRule "KeepWorld" :bCallModify true))
+  (if (and $MecPusten (< $MecCas 0.45))
+    (= MecCas (K.FMin 0.45 (+ $MecCas Dt)))
+    (% Q (/ $MecCas 0.45))
+    (SceneComponent.K2_SetWorldLocationAndRotation $Mec
+      :NewLocation (K.MakeVector (.x $MecOd) (.y $MecOd) (K.Lerp (.z $MecOd) 3.0 (* %Q %Q)))
+      :NewRotation (K.RLerp $MecRot (K.MakeRotator 90.0 0.0 (.yaw $MecRot)) %Q true) :bSweep false :bTeleport true)))
 
 (fn VyhodnotKop
   (if (and (ok $Cil) (< (self.GetHorizontalDistanceTo $Cil) 185.0) (< $Cil>Stav 10) (not (and (== $Cil>Stav 8) (< $Cil>Cas 0.3))))
@@ -291,7 +356,8 @@ BOJOVNIK = r"""
 
 ; do dalšího kola: plné síly, i po prohře
 (fn Ozij
-  (= Zivot $ZivotMax) (= Vydrz 100.0) (= Krvaceni 0.0) (= StrcV 0.0) (= ChceKryt false) (= Kryje false) (= Kombo "") (= Bafr -1)
+  (= Zivot $ZivotMax) (= Vydrz 100.0) (= Krvaceni 0.0) (= StrcV 0.0) (= ChceKryt false) (= Kryje false) (= Kombo "") (= Bafr -1) (= VZaveru false) (= Zuri false) (= MecPusten false)
+  @MEC@
   (CharacterMovementComponent.SetMovementMode $CharacterMovement :NewMovementMode "MOVE_Walking")
   (PrimitiveComponent.SetCollisionEnabled $CapsuleComponent :NewType "QueryAndPhysics")
   (!Klid 0.1))
@@ -304,6 +370,7 @@ BOJOVNIK = r"""
     (:3 (= Tempo 50.0))
     (:4 (= Tempo 140.0))
     (:Default (= Tempo 0.0)))
+  (= Tempo (* $Tempo $Pohyblivost))
   (if (> $Tempo 0.0)
     (set `CharacterMovementComponent.MaxWalkSpeed` $CharacterMovement $Tempo)
     (self.AddMovementInput :WorldDirection (self.GetActorForwardVector) :ScaleValue $Vpred)
@@ -331,6 +398,7 @@ BOJOVNIK = r"""
 
 (fn Krok (params (Dt :type <F>)) (locals (B :type <I>))
   (= Cas (+ $Cas Dt))
+  (if (== $Stav 10) (!PadMece Dt))
   (if (< $Stav 10)
     (if (> (- NOW $PosledniSila) 0.7) (= Vydrz (+ $Vydrz (* Dt (? $Kryje 6.0 19.0)))))
     (= Vydrz (K.FMin $Vydrz (+ 45.0 (* 55.0 (/ (K.FMax $Zivot 0.0) $ZivotMax)))))
@@ -374,46 +442,82 @@ SOUPER_PROMENNE = """
 Cd F 1.5 | Strana F 1 | StranaCas F 1 | Odstup F 60 | Odpoved I 0 | OdpovedOd F 0 | DrziKryt F 0 | Retez I 0 | Klame B 0 | Dalsi I -1 | DalsiCas F 0
 Tlak F 0 | NaprahAI F 0.7 | SancKryt F 0.36 | SancDokonaly F 0.08 | SancMistr F 0 | SancUhyb F 0.1 | SancKlam F 0.08 | SancSilny F 0.15 | SancKop F 0.1
 RetezMax I 2 | CdMin F 0.7 | CdMax F 1.5 | Krouzeni F 0.5 | Tesno F 0.6
+Smery S RLUD | OdstupMin F 10 | OdstupMax F 70 | SancTela F 0.12 | Tlaci B 0 | Odskok F 0 | Zurivost F 0 | DrziOdstup B 0 | Zed B 0 | Tresta F 0 | Uci B 0 | Couva B 0 | StrehCas F 1 | StrehMin F 1.2 | StrehMax F 2.8
+Ustup F 0 | Rychle F 1 | UzTrestal B 0 | Nalakan F -9 | Videl S  | MinulyStav I 0 | PosledniSmer I 0
 """
-SOUPER_FUNKCE = ["Mysli", "Udel"]
+SOUPER_FUNKCE = ["Mysli", "Udel", "Zvyky"]
 SOUPER_PREPSANE = ["Hrozba", "Vykryl", "Zranen", "Odstrcen"]
 SOUPER = r"""
 (event self.ReceiveTick (params (DeltaSeconds))
   (!Mysli DeltaSeconds)
   (parent.ReceiveTick DeltaSeconds))
 
+; útok do svého oblíbeného směru (Smery: písmena, víckrát = častěji)
 (fn Udel (params (S :type <I>)) (locals (Kam :type <I>) (Tezce :type <B>))
   (% Kam S)
-  (if (< S 0) (% Kam (K.RandomIntegerInRange 0 3)))
-  (= Klame (K.RandomBoolWithWeight $SancKlam))
-  (% Tezce (and (not $Klame) (K.RandomBoolWithWeight $SancSilny)))
-  (!Utok %Kam %Tezce (* $NaprahAI (K.RandomFloatInRange 0.94 1.1)) false)
+  (if (< S 0) (% Kam (KismetStringLibrary.FindSubstring "RLUD" (KismetStringLibrary.GetSubstring $Smery (K.RandomIntegerInRange 0 (- (KismetStringLibrary.Len $Smery) 1)) 1) true false 0)))
+  (= PosledniSmer %Kam)
+  (= Klame (and (not $Zuri) (K.RandomBoolWithWeight $SancKlam)))
+  (% Tezce (and (not $Klame) (K.RandomBoolWithWeight (+ $SancSilny (? $Zuri 0.12 0.0)))))
+  (!Utok %Kam %Tezce (* $NaprahAI $Rychle (? $Zuri 0.92 1.0) (K.RandomFloatInRange 0.94 1.1)) false)
   (if (== $Stav 1)
+    (= Rychle 1.0)
     (= Retez (- $Retez 1))
     (= Cd (? (> $Retez 0) 0.08 (K.RandomFloatInRange $CdMin $CdMax)))))
 
-; hráč napřahuje: rozhodne se, jestli kryje, uhne nebo odpoví mistrovským úderem
-(fn Hrozba (params (Kdo :type <BOJ>)) (locals (Sance :type <F>) (Hod :type <F>))
-  (if (and VOLNY (< (self.GetHorizontalDistanceTo Kdo) (* #Kdo.Dosah 1.35)))
-    (% Sance (K.FMin 0.78 (+ $SancKryt (* $Tlak 0.13) (? (== $Smer (select int #Kdo.UtokSmer :0 1 :1 0 :2 2 :3 3)) 0.22 -0.08))))
-    (if (K.RandomBoolWithWeight $SancUhyb) (= Odpoved 3)
-     (elif (K.RandomBoolWithWeight %Sance)
-      (% Hod (K.RandomFloat))
-      (= Odpoved (select bool (< %Hod $SancMistr) :true 4 :false (select bool (< %Hod (+ $SancMistr $SancDokonaly)) :true 2 :false 1)))))
-    (= OdpovedOd (+ NOW (K.RandomFloatInRange 0.1 0.22)))))
+; hráč napřahuje: rozhodne se, jestli kryje, uhne nebo odpoví mistrovským úderem. Kdo se učí, pozná opakovaný směr
+(fn Hrozba (params (Kdo :type <BOJ>)) (locals (Sance :type <F>) (Hod :type <F>) (Pis :type <S>) (Zna :type <F>) (Mist :type <F>))
+  (if (< (self.GetHorizontalDistanceTo Kdo) (* #Kdo.Dosah 1.35))
+    (% Pis (select int #Kdo.UtokSmer :0 "R" :1 "L" :2 "U" :3 "D" :!type "String"))
+    (= Videl (KismetStringLibrary.Right (KismetStringLibrary.Concat_StrStr $Videl %Pis) 4))
+    (% Zna (? $Uci (K.FMax 0.0 (K.Conv_IntToDouble (- (- (KismetStringLibrary.Len $Videl) (KismetStringLibrary.Len (KismetStringLibrary.Replace $Videl %Pis "" true))) 2))) 0.0))
+    (if (and VOLNY (> $SancKryt 0.0))
+      (% Sance (+ $SancKryt (* $Tlak 0.13) (* %Zna 0.17) (? $Zuri -0.25 0.0) (? (< NOW $Nalakan) -0.55 0.0) (? #Kdo.Riposta -0.5 0.0) (? (< $Vydrz 20.0) -0.25 0.0)
+        (? (== $Smer (select int #Kdo.UtokSmer :0 1 :1 0 :2 2 :3 3)) 0.22 -0.08)))
+      (% Sance (K.FClamp %Sance 0.0 (? (> %Zna 0.0) 0.9 0.78)))
+      (% Mist (* $SancMistr (+ 1.0 (* 1.6 %Zna))))
+      (if (K.RandomBoolWithWeight $SancUhyb) (= Odpoved 3)
+       (elif (K.RandomBoolWithWeight %Sance)
+        (% Hod (K.RandomFloat))
+        (= Odpoved (select bool (< %Hod %Mist) :true 4 :false (select bool (< %Hod (+ %Mist $SancDokonaly)) :true 2 :false 1)))))
+      (= OdpovedOd (+ NOW (K.RandomFloatInRange 0.1 0.22))))))
 
 (fn Vykryl
-  (if (and (> $Vydrz 26.0) (K.RandomBoolWithWeight 0.55)) (= Cd (K.FMin $Cd (K.RandomFloatInRange 0.02 0.16)))))
+  (if (and (> $Vydrz 26.0) (K.RandomBoolWithWeight 0.55)) (= Rychle 0.8) (= Cd (K.FMin $Cd (K.RandomFloatInRange 0.02 0.16)))))
 
 (fn Zranen (params (S :type <I>) (Omracen :type <B>))
   (parent.Zranen S Omracen)
   (= Tlak (+ $Tlak 1.0)) (= Odpoved 0) (= Dalsi -1) (= DrziKryt 0.0)
-  (= Cd (K.FMax $Cd 0.25)))
+  (= Cd (K.FMax $Cd (? $Couva 0.8 0.25)))
+  (if $Couva (= Ustup 0.7)))
 
 (fn Odstrcen (params (Od :type <BOJ>) (Mecem :type <B>))
   (parent.Odstrcen Od Mecem)
   (= Odpoved 0) (= Dalsi -1) (= Klame false) (= DrziKryt 0.0) (= ChceKryt false)
   (= Cd (K.FMax $Cd 0.25)))
+
+; vlastní styl: zuřivost, trestání chyb, postup v krytu, odskoky a odstup
+(fn Zvyky (params (Dt :type <F>) (Dal :type <F>)) (locals (Otevren :type <B>))
+  (if (and (> $Zurivost 0.0) (not $Zuri) (< $Zivot (* $ZivotMax $Zurivost)))
+    (= Zuri true) (= Vydrz 100.0) (= Cd 0.35) (!Udalost "zuri") (!> $Cil Udalost "zuri"))
+  ; minul nebo se ještě nestihl vrátit do střehu: hned po něm
+  (% Otevren (or (== $Cil>Stav 3) (== $Cil>Stav 4) (== $Cil>Stav 5) (and (== $Cil>Stav 8) (> $Cil>Cas 0.28))))
+  (if (not %Otevren) (= UzTrestal false)
+   (elif (and (not $UzTrestal) (> $Tresta 0.0) (== $Stav 0) (== $Odpoved 0) (< Dal (* $Dosah 1.1)))
+    (= UzTrestal true)
+    (if (K.RandomBoolWithWeight (* $Tresta 0.8)) (= Cd 0.0) (= Rychle 0.82))))
+  ; zeď: blíží se schovaný v krytu
+  (if (and $Zed (== $Stav 0) (== $Odpoved 0) (> $Cd 0.3) (<= $DrziKryt 0.0) (> $Vydrz 45.0) (> NOW $Nalakan) (< Dal 400.0) (> Dal (* $Dosah 0.95))) (!Kryt true) (= DrziKryt 0.35))
+  ; po útoku odskočí
+  (if (and (> $Odskok 0.0) (== $MinulyStav 4) (== $Stav 0) (<= $Retez 0) (> $Vydrz 20.0) (< Dal 280.0))
+    (if (K.RandomBoolWithWeight $Odskok) (!Uskok 0.0 -1.0) (= Ustup 0.45) (= Cd (K.FMax $Cd 0.5))))
+  (= MinulyStav $Stav)
+  ; zblízka si dělá místo
+  (if (and $DrziOdstup (== $Stav 0) (< Dal (* $Dosah 0.7)))
+    (= Vpred -1.0)
+    (if (and (< Dal 170.0) (< $Cd 0.5) (> $Vydrz 26.0) (K.RandomBoolWithWeight (* Dt 2.2)))
+      (if (and (< Dal 150.0) (K.RandomBool)) (!Odstrc (K.RandomBoolWithWeight 0.4)) (else (!Uskok 0.0 -1.0) (= Ustup 0.45)))))
+  (if (> $Ustup 0.0) (= Ustup (- $Ustup Dt)) (if (> $Vydrz 24.0) (= Vpred -1.0) (= Vpravo (* $Strana 0.4)))))
 
 (fn Mysli (params (Dt :type <F>)) (locals (Dal :type <F>) (Rozdil :type <F>) (Unaven :type <B>) (Za :type <F>))
   (= Vpred 0.0) (= Vpravo 0.0)
@@ -427,7 +531,10 @@ SOUPER = r"""
       (if (> $Odpoved 0)
         (bind _za (!> $Cil Zbyva))
         (% Za _za)
-        (if (and (!= $Cil>Stav 1) (!= $Cil>Stav 2)) (= Odpoved 0) (!Kryt false)
+        (if (and (!= $Cil>Stav 1) (!= $Cil>Stav 2))
+          (= Odpoved 0)
+          (if (and $Kryje (== $Cil>Stav 0)) (= Nalakan (+ NOW 0.65)))
+          (!Kryt false)
          (else
           (switch int $Odpoved
             (:1 (if (and (>= NOW $OdpovedOd) (not $Kryje)) (!Kryt true)))
@@ -443,8 +550,11 @@ SOUPER = r"""
         (= StranaCas (K.RandomFloatInRange 0.9 2.8))
         (= Strana (K.Conv_IntToDouble (K.RandomIntegerInRange -1 1)))
         ; občas se natlačí až na tělo
-        (= Odstup (? (K.RandomBoolWithWeight 0.16) -80.0 (K.RandomFloatInRange 10.0 75.0)))
-        (= Smer (K.RandomIntegerInRange 0 2)))
+        (= Odstup (? (K.RandomBoolWithWeight $SancTela) -80.0 (? $Zuri 0.0 (K.RandomFloatInRange $OdstupMin $OdstupMax)))))
+      (= StrehCas (- $StrehCas Dt))
+      (if (< $StrehCas 0.0)
+        (= StrehCas (K.RandomFloatInRange $StrehMin $StrehMax))
+        (if (== $Stav 0) (= Smer (K.RandomIntegerInRange 0 3))))
       (% Rozdil (/ (- %Dal (+ (* $Dosah 0.8) (? %Unaven 110.0 $Odstup))) 100.0))
       (= Vpred (K.FClamp (* %Rozdil 1.6) -0.7 1.0))
       (= Vpravo (* $Strana $Krouzeni (? (< (K.Abs %Rozdil) 1.2) 0.8 0.25)))
@@ -457,29 +567,31 @@ SOUPER = r"""
           (= Cd (K.FMin $Cd 0.35))
           (!Odstrc (K.RandomBoolWithWeight (? $Cil>Kryje 0.75 0.35))))
        (elif (> %Dal 170.0) (= Tesno (* $NaprahAI (K.RandomFloatInRange 0.6 1.4)))))
+      (!Zvyky Dt %Dal)
       ; útok
-      (if (and (== $Stav 0) (== $Odpoved 0) (<= $DrziKryt 0.0))
-        (= Cd (- $Cd (* Dt (? (< NOW $RipostaDo) 4.0 1.0))))
+      (if (and (== $Stav 0) (== $Odpoved 0) (or (<= $DrziKryt 0.0) (and $Zed (not %Unaven))))
+        (= Cd (- $Cd (* Dt (? (< NOW $RipostaDo) 4.0 (? (and $Tlaci $Cil>Kryje) 1.4 1.0)) (? $Zuri 1.7 1.0))))
         (if (>= $Dalsi 0)
           (if (>= NOW $DalsiCas) (% Za (K.Conv_IntToDouble $Dalsi)) (= Dalsi -1) (if (< %Dal (* $Dosah 1.18)) (!Udel (K.FTrunc %Za))))
          (elif (and (<= $Cd 0.0) (not %Unaven))
           (= Vpred 1.0)
           (if (< %Dal (* $Dosah 1.15))
+            (= DrziKryt 0.0)
             (!Kryt false)
             (if (and (< %Dal 180.0) (K.RandomBoolWithWeight (* $SancKop (? $Cil>Kryje 2.2 0.5)))) (!Kop) (= Cd 0.35)
-             (else (if (<= $Retez 0) (= Retez (K.RandomIntegerInRange 1 $RetezMax))) (!Udel -1)))))))
+             (else (if (<= $Retez 0) (= Retez (K.RandomIntegerInRange 1 (+ $RetezMax (select bool $Zuri :true 1 :false 0))))) (!Udel -1)))))))
       ; klam: ránu stáhne a vzápětí udeří odjinud
       (if (and (== $Stav 1) $Klame (> $Cas (* $Naprah 0.62)))
         (= Klame false) (!Kryt true) (!Kryt false)
-        (= Dalsi (K.RandomIntegerInRange 0 3)) (= DalsiCas (+ NOW 0.06)))))))
+        (= Dalsi (mod (+ $PosledniSmer (K.RandomIntegerInRange 1 3)) 4)) (= DalsiCas (+ NOW 0.06)))))))
 """
 
 # ---------------------------------------------------------------- hráč
 HRAC_PROMENNE = """
-MysX F 0 | MysY F 0 | PohledX F 0 | PohledY F 0 | Otres F 0 | StojDo F -9 | ZOci B 0 | Ovladac B 0 | Zkouska B 0 | Konec B 0 | KonecCas F 0 | OciPosun VEK
+MysX F 0 | MysY F 0 | PohledX F 0 | PohledY F 0 | Otres F 0 | StojDo F -9 | ZOci B 0 | Ovladac B 0 | Zkouska B 0 | Konec B 0 | KonecCas F 0 | OciPosun VEK | Preskoc B 0
 """
 HRAC_FUNKCE = ["Ovladani", "Kamerovani", "Zastav", "Ohlas", "PrepniOci"]
-HRAC_PREPSANE = ["Udalost"]
+HRAC_PREPSANE = ["Udalost", "Ozij"]
 PC = "(GameplayStatics.GetPlayerController 0)"
 HRAC = r"""
 (fn Ohlas (params (Text :type <S>) (Barva :type <I>)) (= Zprava Text) (= ZpravaCas NOW) (= ZpravaBarva Barva))
@@ -487,8 +599,14 @@ HRAC = r"""
 ; krátké zastavení času při dopadu dodá ráně váhu
 (fn Zastav (params (Sekund :type <F>) (Sila :type <F>))
   (= Otres (K.FMax $Otres Sila))
-  (= StojDo (+ (GameplayStatics.GetRealTimeSeconds) Sekund))
-  (GameplayStatics.SetGlobalTimeDilation :TimeDilation 0.06))
+  (if (not $VZaveru)
+    (= StojDo (+ (GameplayStatics.GetRealTimeSeconds) Sekund))
+    (GameplayStatics.SetGlobalTimeDilation :TimeDilation 0.06)))
+
+(fn Ozij
+  (parent.Ozij)
+  (= Preskoc false) (= Konec false)
+  (!SkryjHlavu $ZOci))
 
 (fn Udalost (params (Co :type <S>))
   (parent.Udalost Co)
@@ -506,12 +624,13 @@ HRAC = r"""
     (:hneviva (!Ohlas "Hněvivá rána" 1))
     (:zradny (!Ohlas "Zrádný bod" 1))
     (:dech (!Ohlas "Nemáte dech" 2))
+    (:zuri (!Ohlas "Soupeř zuří" 2))
     (:smrt (= Konec true) (= KonecCas NOW))
     (:vitezstvi (= Konec true) (= KonecCas NOW))
     (:Default _)))
 
 (event self.ReceiveTick (params (DeltaSeconds))
-  (if (and (> $StojDo 0.0) (> (GameplayStatics.GetRealTimeSeconds) $StojDo)) (= StojDo -9.0) (GameplayStatics.SetGlobalTimeDilation :TimeDilation 1.0))
+  (if (and (> $StojDo 0.0) (not $VZaveru) (> (GameplayStatics.GetRealTimeSeconds) $StojDo)) (= StojDo -9.0) (GameplayStatics.SetGlobalTimeDilation :TimeDilation 1.0))
   (if (not $Zkouska) (!Ovladani DeltaSeconds))
   (parent.ReceiveTick DeltaSeconds)
   (!Kamerovani DeltaSeconds))
@@ -549,15 +668,14 @@ HRAC = r"""
 
 (fn PrepniOci
   (= ZOci (not $ZOci))
+  (!SkryjHlavu (and $ZOci (not $VZaveru)))
   (if $ZOci
-    (SkinnedMeshComponent.HideBoneByName $Mesh :BoneName "head" :PhysBodyOption "PBO_None")
     (set `SpringArmComponent.TargetArmLength` $Rameno 0.0)
     (set `SpringArmComponent.SocketOffset` $Rameno (-4.0 0.0 13.0))
     (set `SpringArmComponent.bEnableCameraLag` $Rameno false)
     (= OciPosun (- (SceneComponent.GetSocketLocation $Mesh "head") (SceneComponent.K2_GetComponentLocation $Rameno)))
     (CameraComponent.SetFieldOfView $Kamera 94.0)
    (else
-    (SkinnedMeshComponent.UnHideBoneByName $Mesh :BoneName "head")
     (set `SpringArmComponent.TargetArmLength` $Rameno 255.0)
     (set `SpringArmComponent.SocketOffset` $Rameno (0.0 72.0 16.0))
     (set `SpringArmComponent.TargetOffset` $Rameno (0.0 0.0 0.0))
@@ -585,7 +703,7 @@ HRAC = r"""
 (event `Key|RightMouseButton` (:Pressed (= Ovladac false) (!Kryt true)) (:Released (!Kryt false)))
 (event `Key|Q` (:Pressed (!Kryt true)) (:Released (!Kryt false)))
 (event `Key|E` (:Pressed (!Kop)))
-(event `Key|SpaceBar` (:Pressed (!Uskok $Vpravo $Vpred)))
+(event `Key|SpaceBar` (:Pressed (= Preskoc $VZaveru) (!Uskok $Vpravo $Vpred)))
 ; F odstrčí rukou (v krytu mečem), G mečem
 (event `Key|F` (:Pressed (= Ovladac false) (!Odstrc $ChceKryt)))
 (event `Key|G` (:Pressed (= Ovladac false) (!Odstrc true)))
@@ -606,32 +724,65 @@ HRAC = r"""
 (event `Key|Gamepad_RightShoulder` (:Pressed (= Volne (not $Volne))))
 (event `Key|Tab` (:Pressed (= Volne (not $Volne))))
 (event `Key|R` (:Pressed (if (and $Konec (> (- NOW $KonecCas) 1.5)) (`/Game/Klani/Souboj/BP_Rezim.DalsiKolo` (cast `/Game/Klani/Souboj/BP_Rezim` (GameplayStatics.GetGameMode) :!pure true)))))
-(event `Key|Gamepad_FaceButton_Bottom` (:Pressed (if (and $Konec (> (- NOW $KonecCas) 1.5)) (`/Game/Klani/Souboj/BP_Rezim.DalsiKolo` (cast `/Game/Klani/Souboj/BP_Rezim` (GameplayStatics.GetGameMode) :!pure true)))))
+(event `Key|Gamepad_FaceButton_Bottom` (:Pressed (= Preskoc $VZaveru) (if (and $Konec (> (- NOW $KonecCas) 1.5)) (`/Game/Klani/Souboj/BP_Rezim.DalsiKolo` (cast `/Game/Klani/Souboj/BP_Rezim` (GameplayStatics.GetGameMode) :!pure true)))))
 """.replace("@PC@", PC)
 
 # ---------------------------------------------------------------- pravidla kola
-REZIM_PROMENNE = "Kolo I 0 | Vyher I 0 | Hrac BOJ | Souper BOJ"
+REZIM_PROMENNE = "Kolo I 0 | Vyher I 0 | Hrac BOJ | Souper BOJ | Zaver ZAV"
 REZIM_FUNKCE = ["DalsiKolo", "Postav"]
-# jméno, titul, výstroj 1-3, život, nápřah, prodlevy, kryt, dokonalý, mistr, úhyb, klam, silný, kop, série, zbroj proti seku/bodu/tupému
+ZBROJE = {"latka": (.1, .06, .22), "krouzky": (.38, .2, .16), "platy": (.47, .33, .18)}     # ochrana proti seku, bodu a tupé ráně
+# Hodnoty i styly odpovídají webové hře (hra/js/data.js); neuvedené zůstává podle SOUPER_PROMENNE.
+# odstin = posun barvy látky (0 až 1), syt = kolik barvy ubrat, jas = světlost; dily viz DILY
 SOUPERI = [
-    ("Vávra z Podlesí", "Zbrojnoš", 1, 70, .82, 1.0, 1.9, .22, .02, 0, .04, 0, .1, .05, 1, .1, .06, .22),
-    ("Jindra Sokol", "Zeman", 2, 90, .68, .7, 1.5, .36, .08, 0, .2, .08, .1, .08, 2, .38, .2, .16),
-    ("Bořek z Havraní", "Rytíř", 3, 115, .6, .45, 1.1, .42, .15, .04, .12, .28, .18, .18, 3, .45, .3, .17),
+    dict(jmeno="Vávra z Podlesí", titul="Zbrojnoš", tip="Po zásahu couvne, nenechte ho vydechnout.", zivot=70, zbroj="latka", dily="Head_2 Hend cloak boots belt_1 belt_3", odstin=0, syt=.45, jas=.55,
+         NaprahAI=.82, Cd=(1., 1.9), Kryt=.22, Dokonaly=.02, Uhyb=.04, Klam=0., Silny=.1, Kop=.05, RetezMax=1, Smery="UUURL", Odstup=(30, 90), Krouzeni=.4, SancTela=.04, Couva=True),
+    dict(jmeno="Ota Kovář", titul="Měšťan", tip="Tlačí se na tělo. Odstrčte ho, nebo ustupte stranou.", zivot=95, zbroj="latka", dily="Head Hend_short gloves cloak boots belt_2 bag", odstin=.55, syt=.7, jas=.3,
+         NaprahAI=.8, Cd=(.8, 1.7), Kryt=.3, Dokonaly=.04, Uhyb=.02, Klam=0., Silny=.35, Kop=.15, RetezMax=2, Smery="UURL", Odstup=(0, 12), Krouzeni=.2, SancTela=.4, Tlaci=True, Meritko=1.03),
+    dict(jmeno="Jindra Sokol", titul="Zeman", tip="Bodne a odskočí. Zaútočte, když odskok skončí.", zivot=85, zbroj="krouzky", dily="Head_2 Hend helmet hauberk boots shield_down strap_2 belt_3",
+         NaprahAI=.66, Cd=(.6, 1.4), Kryt=.36, Dokonaly=.08, Uhyb=.22, Klam=.08, Silny=.1, Kop=.05, RetezMax=2, Smery="DDLR", Odstup=(55, 100), Krouzeni=1., SancTela=.03, Odskok=.75, Pohyblivost=1.12, Meritko=.97),
+    dict(jmeno="Matouš Drvoštěp", titul="Lesák", tip="Když krvácí, zuří a obyčejná rána ho nezastaví. Kryjte se.", zivot=110, zbroj="latka", dily="Head Hend hood cloak boots belt_2 belt_3", odstin=.86, syt=.5, jas=.42,
+         NaprahAI=.72, Cd=(.5, 1.1), Kryt=.16, Dokonaly=.03, Uhyb=.03, Klam=0., Silny=.3, Kop=.15, RetezMax=2, Smery="UULR", Odstup=(0, 25), Krouzeni=.3, SancTela=.25, Tlaci=True, Zurivost=.42, Meritko=1.06),
+    dict(jmeno="Hynek Věžník", titul="Purkrabí", tip="Drží si vás od těla. Projděte přes bodnutí k němu.", zivot=110, zbroj="krouzky", dily="Head Hend_short gloves helmet hood hauberk boots shield_down strap_2 belt_1 belt_2 belt_3", syt=.5, jas=.5,
+         NaprahAI=.74, Cd=(.55, 1.3), Kryt=.4, Dokonaly=.1, Uhyb=.05, Klam=.1, Silny=.25, Kop=.3, RetezMax=2, Smery="DDDUR", Odstup=(35, 60), Krouzeni=.35, SancTela=0., DrziOdstup=True),
+    dict(jmeno="Bořek z Havraní", titul="Rytíř", tip="Rád klame. Počkejte, jestli rána opravdu letí.", zivot=110, zbroj="krouzky", dily="Head_2 gloves hauberk_short helmet hood cloak boots shield_down strap_2 belt_1 belt_3", odstin=.5, syt=.25, jas=.3,
+         NaprahAI=.6, Cd=(.4, 1.1), Kryt=.42, Dokonaly=.15, Mistr=.03, Uhyb=.12, Klam=.34, Silny=.12, Kop=.15, RetezMax=3, Smery="ULRD", Odstup=(10, 60), Krouzeni=.6, SancTela=.1, Streh=(.45, 1.08)),
+    dict(jmeno="Mikeš Železný", titul="Kapitán žoldnéřů", tip="Jde na vás schovaný v krytu. Kopněte ho, nebo odstrčte mečem.", zivot=125, zbroj="platy", dily="Head gloves Hend_short helmet hood mask hauberk boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3", kov=.75,
+         NaprahAI=.64, Cd=(.4, 1.), Kryt=.36, Dokonaly=.12, Mistr=.04, Uhyb=.04, Klam=.14, Silny=.35, Kop=.3, RetezMax=3, Smery="UULR", Odstup=(0, 20), Krouzeni=.15, SancTela=.2, Zed=True, Meritko=1.04),
+    dict(jmeno="Jošt z Kamene", titul="Johanita", tip="Neútočte naprázdno. Minutou ránu potrestá hned.", zivot=125, zbroj="platy", dily="Head_2 gloves hauberk_short helmet hood cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_3", syt=1., jas=.14, kov=.6,
+         NaprahAI=.6, Cd=(.7, 1.4), Kryt=.4, Dokonaly=.2, Mistr=.06, Uhyb=.08, Klam=.12, Silny=.25, Kop=.15, RetezMax=2, Smery="ULRD", Odstup=(35, 60), Krouzeni=.55, SancTela=.05, Tresta=1.),
+    dict(jmeno="Vilém z Růžového vrchu", titul="Mistr šermu", tip="Pamatuje si, odkud útočíte. Střídejte směry.", zivot=120, zbroj="platy", dily="Head gloves hauberk_short cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3", syt=.9, jas=1.1, kov=.8,
+         NaprahAI=.55, Cd=(.35, .95), Kryt=.48, Dokonaly=.24, Mistr=.1, Uhyb=.14, Klam=.26, Silny=.15, Kop=.12, RetezMax=3, Smery="ULRD", Odstup=(20, 60), Krouzeni=.5, SancTela=.08, Uci=True, Tresta=.45),
+    dict(jmeno="Černý hrabě", titul="Šampion arény", tip="Když krvácí, začne zabíjet. Šetřete si výdrž.", zivot=150, zbroj="platy", dily="Head gloves hauberk_short helmet hood mask cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag", odstin=.5, syt=.55, jas=.1, kov=.16, spod=.14,
+         NaprahAI=.5, Cd=(.3, .85), Kryt=.5, Dokonaly=.28, Mistr=.13, Uhyb=.12, Klam=.3, Silny=.25, Kop=.22, RetezMax=4, Smery="ULRD", Odstup=(20, 50), Krouzeni=.5, SancTela=.1, Uci=True, Tresta=.5, Zurivost=.35, Meritko=1.05),
 ]
-_POLE = "Jmeno Titul _ ZivotMax NaprahAI CdMin CdMax SancKryt SancDokonaly SancMistr SancUhyb SancKlam SancSilny SancKop RetezMax ZbrojSek ZbrojBod ZbrojTup".split()
+
+
+def vlastnosti(p):
+    """Vlastnosti jednoho soupeře jako proměnné Blueprintu; meritko zvlášť."""
+    v = {"Jmeno": p["jmeno"], "Titul": p["titul"], "Tip": p["tip"], "ZivotMax": float(p["zivot"]), "Vystroj": f" {p['dily']} "}
+    v.update(zip(("ZbrojSek", "ZbrojBod", "ZbrojTup"), ZBROJE[p["zbroj"]]))
+    for k, jm in (("odstin", "LatkaOdstin"), ("syt", "LatkaSyt"), ("jas", "LatkaJas"), ("kov", "KovJas"), ("spod", "SpodJas")):
+        if k in p:
+            v[jm] = float(p[k])
+    for k, h in p.items():
+        if k[0].isupper() and k != "Meritko":
+            if isinstance(h, tuple):
+                v[k + "Min"], v[k + "Max"] = float(h[0]), float(h[1])
+            else:
+                v[("Sanc" + k) if k in ("Kryt", "Dokonaly", "Mistr", "Uhyb", "Klam", "Silny", "Kop") else k] = h
+    return v
 
 
 def _nastav_soupere():
     radky = []
-    for i, s in enumerate(SOUPERI):
+    spolecne = {x.split()[0] for x in BOJOVNIK_PROMENNE.replace("\n", "|").split("|") if x.split()}
+    for i, p in enumerate(SOUPERI):
         n = []
-        for pole, h in zip(_POLE, s):
-            if pole == "_":
-                n.append(f'(SkeletalMeshComponent.SetSkeletalMeshAsset (`/Game/Klani/Souboj/BP_Bojovnik.Mesh` _s) "/Game/Knight2/Mesh/Full/SK_Knight2_skin_{h}.SK_Knight2_skin_{h}")')
-                continue
-            trida = "BP_Bojovnik" if pole in ("Jmeno", "Titul", "ZivotMax") or pole.startswith("Zbroj") else "BP_Souper"
-            hod = f'"{h}"' if isinstance(h, str) else str(h) if pole == "RetezMax" else str(float(h))
-            n.append(f"(set `/Game/Klani/Souboj/{trida}.{pole}` _s {hod})")
+        for pole, h in vlastnosti(p).items():
+            hod = f'"{h}"' if isinstance(h, str) else str(h).lower() if isinstance(h, bool) else str(h)
+            n.append(f"(set `/Game/Klani/Souboj/{'BP_Bojovnik' if pole in spolecne else 'BP_Souper'}.{pole}` _s {hod})")
+        if "Meritko" in p:
+            n.append(f"(Actor.SetActorScale3D _s (K.MakeVector {p['Meritko']} {p['Meritko']} {p['Meritko']}))")
         radky.append(f"(:{i} " + " ".join(n) + ")")
     return "\n".join(radky)
 
@@ -651,20 +802,30 @@ REZIM = r"""
   (= Hrac _h)
   (bind _s (|SpawnActorFromClass :Class "/Game/Klani/Souboj/BP_Souper.BP_Souper_C" :SpawnTransform (K.MakeTransform (330.0 0.0 95.0) (struct :Yaw 180.0) (1 1 1)) :CollisionHandlingOverride "AlwaysSpawn"))
   (= Souper _s)
-  (switch int (mod $Kolo 3) @SOUPERI@ (:Default _))
+  (switch int (mod $Kolo @KOLIK@) @SOUPERI@ (:Default _))
   ; každé další kolečko turnaje je o něco tužší
-  (=> _s ZivotMax (* #_s.ZivotMax (+ 1.0 (* 0.2 (K.Conv_IntToDouble (/ $Kolo 3))))))
+  (=> _s ZivotMax (* #_s.ZivotMax (+ 1.0 (* 0.2 (K.Conv_IntToDouble (/ $Kolo @KOLIK@))))))
   (=> _s Zivot #_s.ZivotMax)
+  (=> _s KoloOd NOW)
   (=> _s Cil _h)
   (=> _h Cil _s)
   (`/Game/Klani/Souboj/BP_Bojovnik.Oblec` _s))
 
+; poslední rána: scénu zakončení vede BP_Zaver
+(event self.ReceiveTick (params (DeltaSeconds))
+  (if (and (ok $Hrac) (ok $Souper))
+    (if (and $Hrac>VZaveru (not (ok $Zaver)))
+      (bind _z (|SpawnActorFromClass :Class "/Game/Klani/Souboj/BP_Zaver.BP_Zaver_C" :SpawnTransform (K.MakeTransform (0.0 0.0 150.0) (struct :Yaw 0.0) (1 1 1)) :CollisionHandlingOverride "AlwaysSpawn"))
+      (= Zaver _z)
+      (if (== $Hrac>Stav 10) (`/Game/Klani/Souboj/BP_Zaver.Zacni` _z $Souper $Hrac)
+       (else (`/Game/Klani/Souboj/BP_Zaver.Zacni` _z $Hrac $Souper))))))
+
 ; po výhře další soupeř, po prohře stejný znovu; aréna se nenačítá znovu, takže zůstane i zvolený pohled
 (fn DalsiKolo
   (if (ok $Hrac)
-    (if (< $Hrac>Stav 10) (= Kolo (+ $Kolo 1)) (= Vyher (+ $Vyher 1)))
+    (if (ok $Zaver) (`/Game/Klani/Souboj/BP_Zaver.Uklid` $Zaver))
+    (if (!= $Hrac>Stav 10) (= Kolo (+ $Kolo 1)) (= Vyher (+ $Vyher 1)))
     (if (ok $Souper) (Actor.K2_DestroyActor $Souper))
-    (set `/Game/Klani/Souboj/BP_Hrac.Konec` (cast `/Game/Klani/Souboj/BP_Hrac` $Hrac :!pure true) false)
     (Actor.K2_SetActorLocationAndRotation $Hrac :NewLocation (-330.0 0.0 95.0) :NewRotation (struct :Yaw 0.0) :bTeleport true)
     (!> $Hrac Ozij)
     (!Postav)))
@@ -672,7 +833,7 @@ REZIM = r"""
 
 # ---------------------------------------------------------------- obrazovka
 OBRAZ_PROMENNE = "Ja HRA | On BOJ | M F 1 | UkazVydrz F 100 | UkazZivot F 100 | UkazOn F 100 | RuzeX F 960 | RuzeY F 540"
-OBRAZ_FUNKCE = ["Pruh", "Napis", "Klin"]
+OBRAZ_FUNKCE = ["Pruh", "Napis", "Klin", "Ukazatele"]
 OBRAZ = r"""
 ; ukazatel: tmavý podklad, doběh ztráty a vlastní hodnota
 (fn Pruh (params (X :type <F>) (Y :type <F>) (W :type <F>) (V :type <F>) (Kolik :type <F>) (Dobeh :type <F>) (Barva :type "LinearColor Structure"))
@@ -696,22 +857,16 @@ OBRAZ = r"""
   (self.DrawLine :StartScreenX (+ X (* AX $M)) :StartScreenY (+ Y (* AY $M)) :EndScreenX X :EndScreenY Y :LineColor _barva :LineThickness %Sila)
   (self.DrawLine :StartScreenX (+ X (* BX $M)) :StartScreenY (+ Y (* BY $M)) :EndScreenX X :EndScreenY Y :LineColor _barva :LineThickness %Sila))
 
-(event self.ReceiveDrawHUD (params (SizeX) (SizeY))
-  (bind _hrac (cast `/Game/Klani/Souboj/BP_Hrac` (HUD.GetOwningPawn)))
-  (= Ja _hrac)
-  (= On #_hrac.Cil)
-  (= M (/ (K.Conv_IntToDouble SizeY) 1080.0))
-  (bind _sx (K.Conv_IntToDouble SizeX))
-  (bind _sy (K.Conv_IntToDouble SizeY))
-  (= UkazZivot (K.FInterpTo $UkazZivot $Ja>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
+; životy, výdrž, směrová růžice, představení soupeře a nápověda
+(fn Ukazatele (params (Sx :type <F>) (Sy :type <F>))
   ; vy: vlevo dole
-  (!Pruh (* 60.0 $M) (- _sy (* 82.0 $M)) (* 340.0 $M) (* 11.0 $M) (/ $Ja>Zivot $Ja>ZivotMax) (/ $UkazZivot $Ja>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
-  (!Pruh (* 60.0 $M) (- _sy (* 60.0 $M)) (* 340.0 $M) (* 6.0 $M) (/ $Ja>Vydrz 100.0) (/ $Ja>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
+  (!Pruh (* 60.0 $M) (- Sy (* 82.0 $M)) (* 340.0 $M) (* 11.0 $M) (/ $Ja>Zivot $Ja>ZivotMax) (/ $UkazZivot $Ja>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
+  (!Pruh (* 60.0 $M) (- Sy (* 60.0 $M)) (* 340.0 $M) (* 6.0 $M) (/ $Ja>Vydrz 100.0) (/ $Ja>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
   (if (ok $On)
     (= UkazOn (K.FInterpTo $UkazOn $On>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
-    (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr $On>Titul " ") $On>Jmeno) (/ _sx 2.0) (* 28.0 $M) 0.4 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
-    (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 74.0 $M) (* 460.0 $M) (* 9.0 $M) (/ $On>Zivot $On>ZivotMax) (/ $UkazOn $On>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
-    (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 91.0 $M) (* 460.0 $M) (* 4.0 $M) (/ $On>Vydrz 100.0) (/ $On>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
+    (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr $On>Titul " ") $On>Jmeno) (/ Sx 2.0) (* 28.0 $M) 0.4 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
+    (!Pruh (- (/ Sx 2.0) (* 230.0 $M)) (* 74.0 $M) (* 460.0 $M) (* 9.0 $M) (/ $On>Zivot $On>ZivotMax) (/ $UkazOn $On>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
+    (!Pruh (- (/ Sx 2.0) (* 230.0 $M)) (* 91.0 $M) (* 460.0 $M) (* 4.0 $M) (/ $On>Vydrz 100.0) (/ $On>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
     ; směrová růžice na soupeřově hrudi
     (if (and (< $Ja>Stav 10) (< $On>Stav 10) (not $Ja>Volne))
       (bind _zb (!> $On Zbyva))
@@ -726,13 +881,30 @@ OBRAZ = r"""
       (!Klin 3 $RuzeX (+ $RuzeY (* 48.0 $M)) -15.0 -13.0 15.0 -13.0 _leti _ted)))
   ; nápověda, když jsou bojovníci u sebe
   (if (and (ok $On) (not $Ja>Volne) (< $Ja>Stav 10))
-    (if (and (< $On>Stav 10) (< (Actor.GetHorizontalDistanceTo _hrac $On) 155.0))
-      (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` _hrac) :true "Y odstrčit rukou     LT + Y mečem" :false "F odstrčit rukou     G mečem" :!type "String") (/ _sx 2.0) (* _sy 0.86) 0.34 (struct :R 0.82 :G 0.74 :B 0.58 :A 0.9) false)))
+    (if (and (< $On>Stav 10) (< (Actor.GetHorizontalDistanceTo $Ja $On) 155.0))
+      (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` $Ja) :true "Y odstrčit rukou     LT + Y mečem" :false "F odstrčit rukou     G mečem" :!type "String") (/ Sx 2.0) (* Sy 0.86) 0.34 (struct :R 0.82 :G 0.74 :B 0.58 :A 0.9) false)))
+  (if (ok $On)
+    (if (< (- NOW $On>KoloOd) 4.5)
+      (!Napis $On>Jmeno (/ Sx 2.0) (* Sy 0.2) 0.95 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
+      (!Napis $On>Titul (/ Sx 2.0) (* Sy 0.31) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
+      (!Napis $On>Tip (/ Sx 2.0) (* Sy 0.36) 0.36 (struct :R 0.82 :G 0.79 :B 0.7 :A 1.0) false))))
+
+(event self.ReceiveDrawHUD (params (SizeX) (SizeY))
+  (bind _hrac (cast `/Game/Klani/Souboj/BP_Hrac` (HUD.GetOwningPawn)))
+  (= Ja _hrac)
+  (= On #_hrac.Cil)
+  (= M (/ (K.Conv_IntToDouble SizeY) 1080.0))
+  (bind _sx (K.Conv_IntToDouble SizeX))
+  (bind _sy (K.Conv_IntToDouble SizeY))
+  (= UkazZivot (K.FInterpTo $UkazZivot $Ja>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
+  (if (not $Ja>VZaveru) (!Ukazatele _sx _sy))
   (if (< (- NOW $Ja>ZpravaCas) 1.3)
     (!Napis $Ja>Zprava (/ _sx 2.0) (* _sy 0.2) 0.5 (K.SelectColor (struct :R 0.95 :G 0.62 :B 0.2 :A 1.0) (struct :R 0.8 :G 0.12 :B 0.07 :A 1.0) (== $Ja>ZpravaBarva 1)) true))
+  (if (and $Ja>VZaveru (not (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)) (not (`/Game/Klani/Souboj/BP_Hrac.Preskoc` _hrac)))
+    (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` _hrac) :true "A přeskočit" :false "Mezerník přeskočit" :!type "String") (/ _sx 2.0) (* _sy 0.93) 0.32 (struct :R 0.82 :G 0.74 :B 0.58 :A 0.7) false))
   (if (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)
-    (!Napis (select bool (>= $Ja>Stav 10) :true "Padli jste" :false "Vítězství" :!type "String") (/ _sx 2.0) (* _sy 0.3) 1.15 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
-    (!Napis (select bool (>= $Ja>Stav 10) :true "R nebo A: znovu" :false "R nebo A: další soupeř" :!type "String") (/ _sx 2.0) (* _sy 0.44) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)))
+    (!Napis (select bool (== $Ja>Stav 10) :true "Padli jste" :false "Vítězství" :!type "String") (/ _sx 2.0) (* _sy 0.3) 1.15 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
+    (!Napis (select bool (== $Ja>Stav 10) :true "R nebo A: znovu" :false "R nebo A: další soupeř" :!type "String") (/ _sx 2.0) (* _sy 0.44) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)))
 """
 
 # ---------------------------------------------------------------- jiskry a krev
@@ -765,6 +937,122 @@ CASTICE = r"""
    (else (for _i (range $Pocet) (!Posun _i)))))
 """
 
+# ---------------------------------------------------------------- zakončení souboje
+# Poslední rána znovu a zblízka: oba hrají společně nahrané pohyby A_zaver_*, kamera je mimo hráče. Druh = směr rány (0 zprava, 1 zleva, 2 shora na klečícího, 3 bod a kopnutí).
+ZAVER_PROMENNE = """
+Vitez BOJ | Obet BOJ | Druh I 0 | Faze I 0 | T F 0 | Realne F 0 | Minule F 0 | DopadV F -1 | LeziV F -1 | Dopad F 0.7 | KopV F 99 | Lezi F 1.65 | Vzdal F 150
+Kopnuto B 0 | Zmrazen B 0 | Jasal B 0 | A0 VEK | A1 VEK | U VEK | Bok F 1 | KU F 1.05 | KR F 310 | KH F 150 | KY F 120 | KP F 0.5 | KF F 61 | Otres F 0
+"""
+ZAVER_FUNKCE = ["Zacni", "Strih", "Prubeh", "Tempo", "Film", "Dojed", "Uklid"]
+ZAVER_ZAKLAD = '(fn Zacni (params (Kdo :type <BOJ>) (Koho :type <BOJ>)) _)\n\n(fn Uklid _)'          # jen hlavičky, aby se na ně dalo odkázat dřív, než je hotový zbytek
+_KLIP = lambda kdo: "(select int $Druh " + " ".join(f':{i} "/Game/Klani/Pohyby/A_zaver_{d}_{kdo}.A_zaver_{d}_{kdo}"' for i, d in enumerate(("sek_R", "sek_L", "shora", "bod"))) + ' :!type "AnimSequence Object Reference")'
+ZAVER = r"""
+(fn Zacni (params (Kdo :type <BOJ>) (Koho :type <BOJ>))
+  (= Vitez Kdo) (= Obet Koho) (= Druh #Kdo.ZaverSmer)
+  (= Minule (GameplayStatics.GetRealTimeSeconds))
+  (GameplayStatics.SetGlobalTimeDilation :TimeDilation 0.25))
+
+(event self.ReceiveTick (params (DeltaSeconds)) (!Prubeh DeltaSeconds))
+
+; střih: oba se postaví proti sobě a začnou společné pohyby
+(fn Strih
+  (= Faze 1) (= T 0.0)
+  (switch int $Druh
+    (:1 (= Lezi 1.65))
+    (:2 (= Dopad 0.98) (= Lezi 1.52) (= Vzdal 146.0))
+    (:3 (= KopV 1.28) (= Lezi 1.92) (= Vzdal 172.0))
+    (:Default (= Lezi 1.63)))
+  (= U (K.Normal (* (- (Actor.K2_GetActorLocation $Obet) (Actor.K2_GetActorLocation $Vitez)) (1 1 0))))
+  (= A0 (Actor.K2_GetActorLocation $Vitez))
+  (= A1 (+ (* (Actor.K2_GetActorLocation $Obet) (1 1 0)) (* $U (* -1.0 $Vzdal)) (* $A0 (0 0 1))))
+  ; kamera z té strany, kde je v aréně víc místa
+  (= Bok (? (< (K.VSize (+ $A1 (K.MakeVector (* -280.0 (.y $U)) (* 280.0 (.x $U)) 0.0))) (K.VSize (+ $A1 (K.MakeVector (* 280.0 (.y $U)) (* -280.0 (.x $U)) 0.0)))) 1.0 -1.0))
+  (!> $Obet Znehybni)
+  (Actor.K2_SetActorRotation $Obet :NewRotation (K.MakeRotator 0.0 0.0 (.yaw (K.MakeRotFromX (* $U -1.0)))) :bTeleportPhysics true)
+  (!> $Obet Prejdi 10)
+  (=> $Obet PustZa (+ $Dopad 0.15))
+  (!> $Vitez Zahraj @VITEZ@ 1.0 0.0 0.1 "DefaultSlot")
+  (!> $Obet Zahraj @OBET@ 1.0 0.0 0.1 "DefaultSlot")
+  (bind _h (cast `/Game/Klani/Souboj/BP_Bojovnik` (GameplayStatics.GetPlayerPawn 0)))
+  (`/Game/Klani/Souboj/BP_Bojovnik.SkryjHlavu` _h false)
+  (!Film 0.0)
+  (PlayerController.SetViewTargetWithBlend (GameplayStatics.GetPlayerController 0) :NewViewTarget self :BlendTime 0.0 :BlendFunc "VTBlend_Linear" :BlendExp 0.0 :bLockOutgoing false))
+
+(fn Prubeh (params (Dt :type <F>)) (locals (Re :type <F>) (G :type <F>))
+  (% Re (K.FClamp (- (GameplayStatics.GetRealTimeSeconds) $Minule) 0.0 0.1))
+  (= Minule (GameplayStatics.GetRealTimeSeconds))
+  (= Realne (+ $Realne %Re))
+  (if (and (ok $Vitez) (ok $Obet))
+    (if (== $Faze 0) (if (>= $Realne 0.3) (!Strih))
+     (else
+      (= T (+ $T Dt))
+      ; vítěz dojde během nápřahu na délku meče k oběti
+      (if (< $DopadV 0.0)
+        (% G (K.FClamp (/ $T (- $Dopad 0.15)) 0.0 1.0))
+        (Actor.K2_SetActorLocationAndRotation $Vitez :NewLocation (K.VLerp $A0 $A1 (* %G %G (- 3.0 (* 2.0 %G)))) :NewRotation (K.MakeRotator 0.0 0.0 (.yaw (K.MakeRotFromX $U))) :bSweep false :bTeleport true)
+        (if (>= $T $Dopad)
+          (= DopadV $Realne) (= Otres 1.0)
+          (!> $Obet Hraj $Obet>ZvTelo 1.0 0.95) (!> $Obet Hraj $Obet>ZvZbroj 1.0 0.9) (!> $Obet Hraj $Obet>ZvHlas 1.0 0.85) (!> $Vitez Hraj $Vitez>ZvTezky 0.7 1.0)
+          (!> $Obet Castice $Vitez true (? (== $Druh 2) 10.0 (? (== $Druh 3) 35.0 58.0)))
+          (!> $Obet Castice $Vitez true (? (== $Druh 2) 5.0 (? (== $Druh 3) 30.0 50.0)))))
+      (if (and (not $Kopnuto) (>= $T $KopV))
+        (= Kopnuto true) (= Otres 0.7)
+        (!> $Obet Hraj $Obet>ZvKop 1.0 0.95) (!> $Obet Castice $Vitez true 25.0))
+      (if (and (== $Faze 1) (>= $T $Lezi))
+        (= Faze 2) (= LeziV $Realne) (= Otres 0.4)
+        (!> $Obet Hraj $Obet>ZvPad 1.0 0.9) (!> $Obet Hraj $Obet>ZvJasot 1.0 1.0))
+      (if (and (not $Zmrazen) (>= $T (+ $Lezi 0.22))) (= Zmrazen true) (!> $Obet Zmraz))
+      ; vítěz zvedne meč a souboj končí
+      (if (and (== $Faze 2) (not $Jasal) (> (- $Realne $LeziV) 0.45))
+        (= Jasal true)
+        (!> $Vitez Zahraj "/Game/Klani/Pohyby/A_vitez.A_vitez" 1.0 0.0 0.35 "DefaultSlot")
+        (set `/Game/Klani/Souboj/BP_Hrac.KonecCas` (cast `/Game/Klani/Souboj/BP_Hrac` (GameplayStatics.GetPlayerPawn 0) :!pure true) NOW)
+        (set `/Game/Klani/Souboj/BP_Hrac.Konec` (cast `/Game/Klani/Souboj/BP_Hrac` (GameplayStatics.GetPlayerPawn 0) :!pure true) true))
+      (!Tempo)
+      (!Film %Re)))))
+
+; čas: před dopadem zpomalí, při dopadu se skoro zastaví a pak se plynule rozběhne; přeskočení ho naopak zrychlí
+(fn Tempo (locals (Kr :type <F>) (Q :type <F>))
+  (% Kr 1.0)
+  (if (== $Faze 1)
+    (if (and (`/Game/Klani/Souboj/BP_Hrac.Preskoc` (cast `/Game/Klani/Souboj/BP_Hrac` (GameplayStatics.GetPlayerPawn 0) :!pure true)) (> $Realne 0.7)) (% Kr 3.5)
+     (elif (>= $DopadV 0.0)
+      (% Q (- $Realne $DopadV))
+      (% Kr (? (< %Q 0.09) 0.04 (? (< %Q 0.55) 0.22 (+ 0.22 (* 0.78 (K.FClamp (/ (- %Q 0.55) 0.7) 0.0 1.0))))))
+      (if (== $Druh 3) (% Kr (K.FMin %Kr 0.8))))
+     (elif (> $T (- $Dopad 0.23)) (% Kr 0.55))))
+  (GameplayStatics.SetGlobalTimeDilation :TimeDilation %Kr))
+
+; plynulý přejezd všech hodnot kamery: úhel, vzdálenost, výška, výška cíle, poměr mezi oběma, zorné pole
+(fn Dojed (params (Re :type <F>) (V :type <F>) (Nu :type <F>) (Nr :type <F>) (Nh :type <F>) (Ny :type <F>) (Np :type <F>) (Nf :type <F>))
+  (= KU (K.FInterpTo $KU Nu Re V)) (= KR (K.FInterpTo $KR Nr Re V)) (= KH (K.FInterpTo $KH Nh Re V))
+  (= KY (K.FInterpTo $KY Ny Re V)) (= KP (K.FInterpTo $KP Np Re V)) (= KF (K.FInterpTo $KF Nf Re V)))
+
+; kamera: nejdřív ze strany, po ráně zblízka, nakonec od země na vítěze
+(fn Film (params (Re :type <F>)) (locals (Mezera :type <F>) (L :type "Vector Structure") (Z :type "Vector Structure") (C :type "Vector Structure") (S :type <F>))
+  (% L (* (SceneComponent.GetSocketLocation $Obet>Mesh "pelvis") (1 1 0)))
+  (% Mezera (K.VSize (- %L (* (Actor.K2_GetActorLocation $Vitez) (1 1 0)))))
+  (if (== $Faze 2) (!Dojed Re 1.5 (+ 2.12 (* 0.05 (K.FMin 3.0 (- $Realne $LeziV)))) (K.FMax 320.0 (+ 170.0 (* 0.85 %Mezera))) 62.0 98.0 0.5 67.0)
+   (elif (>= $DopadV 0.0) (!Dojed Re 2.1 (? (== $Druh 2) 1.7 1.52) (K.FMax 270.0 (+ 125.0 %Mezera)) 120.0 (? (or (== $Druh 2) (> $T (+ $Dopad 0.55))) 82.0 112.0) 0.54 60.0)
+     )
+   (else (!Dojed Re 2.1 1.3 295.0 142.0 (? (== $Druh 2) 102.0 120.0) 0.55 60.0)))
+  (= Otres (K.FInterpTo $Otres 0.0 Re 5.0))
+  (% Z (K.VLerp (* (Actor.K2_GetActorLocation $Vitez) (1 1 0)) %L $KP))
+  (% S (* $Bok (K.Sin $KU)))
+  (% C (+ %Z (* (- (* $U (* -1.0 (K.Cos $KU))) (K.MakeVector (* (.y $U) %S) (* -1.0 (.x $U) %S) 0.0)) $KR)))
+  ; nesmí za plot
+  (% C (* %C (K.FMin 1.0 (/ 1040.0 (K.FMax 1.0 (K.VSize %C))))))
+  (% C (+ %C (K.MakeVector 0.0 0.0 $KH)))
+  (% Z (+ %Z (K.MakeVector (* 1.2 (K.Sin (* 1.7 $Realne))) (* 1.2 (K.Sin (* 2.3 $Realne))) (+ $KY (* $Otres (K.RandomFloatInRange -3.0 3.0))))))
+  (self.K2_SetActorLocationAndRotation :NewLocation %C :NewRotation (K.FindLookAtRotation %C %Z) :bSweep false :bTeleport true)
+  (CameraComponent.SetFieldOfView $Kamera $KF))
+
+(fn Uklid
+  (GameplayStatics.SetGlobalTimeDilation :TimeDilation 1.0)
+  (PlayerController.SetViewTargetWithBlend (GameplayStatics.GetPlayerController 0) :NewViewTarget (GameplayStatics.GetPlayerPawn 0) :BlendTime 0.0 :BlendFunc "VTBlend_Linear" :BlendExp 0.0 :bLockOutgoing false)
+  (self.K2_DestroyActor))
+""".replace("@VITEZ@", _KLIP("vitez")).replace("@OBET@", _KLIP("obet"))
+
 # ---------------------------------------------------------------- pohyb postavy
 ANIMACE_PROMENNE = "Chuze F 0 | Stranou F 0 | Vzad F 0 | DoPrava F 0 | Takt F 1 | KrytVaha F 0 | KrytSmer I 0 | Mrtvy B 0 | PadVpred B 0 | RychX F 0 | RychY F 0"
 ANIMACE = r"""
@@ -779,7 +1067,7 @@ ANIMACE = r"""
   (= DoPrava (K.FInterpTo $DoPrava (? (> $RychY 0.0) 1.0 0.0) DeltaTimeX 10.0))
   (= Takt (K.FClamp (/ (K.Sqrt (+ (* $RychX $RychX) (* $RychY $RychY))) 160.0) 0.6 2.0))
   (= KrytVaha (K.FInterpTo $KrytVaha (? (and #_b.Kryje (== #_b.Stav 0)) 1.0 0.0) DeltaTimeX 16.0))
-  (= Mrtvy (== #_b.Stav 10))
+  (= Mrtvy (and (== #_b.Stav 10) (not #_b.VZaveru)))
   (= PadVpred #_b.PadVpred)
   ; kryt míří tam, odkud letí rána; jinak podle střehu
   (= KrytSmer (select int #_b.Smer :0 0 :1 1 :2 2 :3 0))
@@ -818,4 +1106,6 @@ ANIMACE_GRAF = "(animgraph `AnimGraph`\n" + "\n".join([
 def hotovo(text):
     for a, b in TYPY.items():
         text = text.replace(a, b)
-    return text.replace("@SOUPERI@", _nastav_soupere())
+    text = text.replace("@MEC@", MEC).replace("@KOLIK@", str(len(SOUPERI))).replace("@SOUPERI@", _nastav_soupere())
+    text = text.replace("@DILY@", "\n".join(f'  (!Dil $D_{d} " {d} ")' for d in DILY))
+    return text.replace("@HLAVA@", "\n".join(f"  (PrimitiveComponent.SetOwnerNoSee $D_{d} :bNewOwnerNoSee Ano)" for d in DILY_HLAVY))

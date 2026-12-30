@@ -88,7 +88,7 @@ def pohyb(jm, L, fps, smycka):
         pel[i] = P['pelvis']
         for j, b in enumerate(STOPA):
             q = quat(R[RODIC[b]].T @ R[b]); loc[i, j] = q if i == 0 or q @ loc[i-1, j] >= 0 else -q
-    if jm.startswith('odstrc'): # levá ruka přehmatává: skok na přechodu mezi úchopy se rozloží do několika snímků
+    if jm.startswith(('odstrc', 'zaver')): # levá ruka přehmatává: skok na přechodu mezi úchopy se rozloží do několika snímků
         d = [f[6] for f in F]; zm = [i for i in range(1, n) if d[i] != d[i-1]]; ruka = [j for j, b in enumerate(STOPA) if b.endswith('_l') and not b.startswith(('thigh', 'calf', 'foot', 'ball'))]
         v = np.array([max([0.] + [1 - max(0, abs(i - z + .5) - 4) / 5 for z in zm]) for i in range(n)]).clip(0, 1); x = loc[:, ruka]; sou = np.pad(x, ((5, 5), (0, 0), (0, 0)), 'edge'); hl = sum(w * sou[5+k:5+k+n] for k, w in zip(range(-5, 6), np.hanning(13)[1:-1])); hl /= np.linalg.norm(hl, axis=-1, keepdims=True)
         x = x * (1 - v[:, None, None]) + hl * v[:, None, None]; loc[:, ruka] = x / np.linalg.norm(x, axis=-1, keepdims=True)
@@ -114,8 +114,12 @@ if __name__ == '__main__':
             x = np.concatenate([np.array([f[1]['foot_r'] for f in o['F']]), np.array([f[1]['foot_l'] for f in o['F']])], 1); best = min(range(30, 80), key=lambda T: np.abs(x[20+T:20+T+40] - x[20:60]).mean()); chyba = np.abs(x[20+best:20+best+40] - x[20:60]).mean(); a = 20; T = best; rych = np.linalg.norm(kor[a+T] - kor[a]) / (T / 60); loc, pel = smyc(loc, a, T, 8), smyc(pel, a, T, 8); kor = np.zeros((T + 1, 3)); info = f'perioda {T/60:.2f}s chyba {chyba:.2f}cm rychlost {rych:.0f}'; 
         elif jm == 'klid': loc, pel = smyc(loc, 45, 240, 40), smyc(pel, 45, 240, 40); kor = np.zeros((241, 3))
         elif jm.startswith('kryt'): loc, pel = smyc(loc, 48, 30, 12), smyc(pel, 48, 30, 12); kor = np.zeros((31, 3))
-        n = max(1, round((len(loc) - 1) / 2)); t = np.arange(n + 1) * ((len(loc) - 1) / n if jm.startswith('chuze') else 2.); t = t[t <= len(loc) - 1]; loc, pel, kor = vzorky(loc, t), vzorky(pel, t), vzorky(kor, t); fps = 30 # Unreal převádí vše na 30 snímků za vteřinu a na necelém snímku spadne
+        natoc = None
+        if jm.startswith('odstrcen') or jm.endswith('_vitez'): kor = np.zeros_like(kor)                     # posun dělá hra
+        if 'yaw' in v: # otočení poraženého kolem svislé osy, přepočtené do os Unrealu
+            c = np.cos(v['yaw']); s = np.sin(v['yaw']); natoc = np.unwrap([(lambda R: np.arctan2(R[1, 0], R[0, 0]))(M @ np.array([[a, 0, b], [0, 1, 0], [-b, 0, a]]) @ M.T) for a, b in zip(c, s)])[:, None]
+        n = max(1, round((len(loc) - 1) / 2)); t = np.arange(n + 1) * ((len(loc) - 1) / n if jm.startswith('chuze') else 2.); t = t[t <= len(loc) - 1]; loc, pel, kor = vzorky(loc, t), vzorky(pel, t), vzorky(kor, t); natoc = None if natoc is None else vzorky(natoc, t); fps = 30 # Unreal převádí vše na 30 snímků za vteřinu a na necelém snímku spadne
         pohybl = [j for j in range(len(STOPA)) if np.abs(loc[:, j] - loc[0, j]).max() > 2e-4]
-        OUT['pohyby'][jm] = dict(fps=fps, n=len(loc), hybe=pohybl, stoji={j: [round(float(q), 5) for q in loc[0, j]] for j in range(len(STOPA)) if j not in pohybl}, q=b64(loc[:, pohybl] * 32767), panev=b64(pel * 100), koren=b64(kor * 100), **({'rychlost': round(float(rych), 1)} if jm.startswith('chuze') else {}))
+        OUT['pohyby'][jm] = dict(fps=fps, n=len(loc), hybe=pohybl, stoji={j: [round(float(q), 5) for q in loc[0, j]] for j in range(len(STOPA)) if j not in pohybl}, q=b64(loc[:, pohybl] * 32767), panev=b64(pel * 100), koren=b64(kor * 100), **({'rychlost': round(float(rych), 1)} if jm.startswith('chuze') else {}), **({'natoc': [round(float(np.degrees(a)), 2) for a in natoc[:, 0]]} if natoc is not None else {}), **({'udalosti': v['udalosti']} if 'udalosti' in v else {}))
         print(f'{jm:13} {len(loc):4} snímků, levá od jílce max {lruka.max():5.2f} cm, obě ruce {obe:.2f}, špička nejníž {noha:5.2f}, meč z {mec[:,2].min():.0f}-{mec[:,2].max():.0f} {info}')
     json.dump(OUT, open(CIL, 'w'), separators=(',', ':')); print(os.path.getsize(CIL) // 1024, 'kB')

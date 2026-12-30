@@ -10,7 +10,7 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 4. Po stažení European Beech a Knight 2 z Fabu spustit i `Content/Python/okoli.py` (buky kolem arény, tři rytíři, tlumené barvy).
 5. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
 
-6. Dál v tomto pořadí: `textury.py` (textury rytířů ze 4K na 2K), `mec.py` (meč), `pohyby.py` (33 pohybů), `souboj.py` (souboj, viz níž).
+6. Dál v tomto pořadí: `textury.py` (textury rytířů ze 4K na 2K), `mec.py` (meč), `pohyby.py` (41 pohybů), `souboj.py` (souboj, viz níž).
 
 Skripty jde spouštět opakovaně: znovu nastaví světlo, mlhu, obraz a materiály podle hodnot v souborech, postavené věci nechají být.
 
@@ -27,7 +27,7 @@ Hláška „Video memory has been exhausted“ se po prvním spuštění objevil
 Po zmenšení textur a se spuštěným soubojem (30. 12. 2026, 3828 × 1833): 16 ms na snímek, nejhorší naměřený 19,3 ms, grafika 14,3 ms. Měřeno v editoru, který vedle hry kreslí i vlastní okno.
 
 ## Souboj
-Hotový a hratelný: otevřít mapu `Arena` a stisknout Play. Tři soupeři po sobě (Vávra z Podlesí, Jindra Sokol, Bořek z Havraní), v každém dalším kole mají o 20 % víc životů.
+Hotový a hratelný: otevřít mapu `Arena` a stisknout Play. Deset soupeřů po sobě od Vávry z Podlesí po Černého hraběte, po celém turnaji mají o 20 % víc životů. Po prohře se opakuje stejný soupeř.
 
 | Akce | Klávesnice a myš | Xbox (jako v KCD2) |
 |---|---|---|
@@ -59,15 +59,44 @@ Celá logika je v textu, Blueprinty se z něj staví:
 
 Pohyby: `nastroje/nahraj.js` nahraje pohyby z webové hry, `nastroje/prevod.py` je převede na kostru rytíře a sevře prsty kolem jílce. `node nahraj.js odstrc` nahraje jen odstrčení, `NAHLED=9 KAM=slozka` k tomu uloží obrázky.
 
-Pravidla se dají vyzkoušet i bez Unrealu: `python3 nastroje/zkouska_souboje.py` odehraje odstrčení a 24 zápasů. Po každé změně v `souboj_logika.py` je dobré ji spustit.
+Pravidla se dají vyzkoušet i bez Unrealu: `python3 nastroje/zkouska_souboje.py` odehraje odstrčení, všechna zakončení a 40 zápasů proti všem soupeřům. Po každé změně v `souboj_logika.py` je dobré ji spustit.
 
 `py nastroje/nasad.py` všechno připravené nasadí do otevřeného editoru, odehraje zkušební souboje, vyfotí je a změří výkon (výsledky v `Saved/Claude/nasad.log`).
 
-Připravené, v Unrealu ještě nevyzkoušené (30. 12. 2026): odstrčení, nová kamera z očí, `kolbiste.py` a nové limity v `textury.py`.
+Připravené, v Unrealu ještě nevyzkoušené (30. 12. 2026): odstrčení, nová kamera z očí, deset soupeřů, výstroj z dílů, zakončení, `kolbiste.py` a nové limity v `textury.py`.
 
 `kolbiste.py` postaví kolem arény plot, domy, porost a hory z balíku Medieval Village (`nastroje/vesnice.py` je z něj vybere).
 
 Zbývá: hostina, diváci, nabídka.
+
+### Soupeři
+Tabulka `SOUPERI` v `souboj_logika.py`: hodnoty a styly z webové hry, výstroj z dílů a barva látky (`odstin`, `syt`, `jas`). Styly:
+
+| Soupeř | Čím se liší |
+|---|---|
+| Vávra z Podlesí | po zásahu couvne |
+| Ota Kovář | tlačí se na tělo |
+| Jindra Sokol | bodá a odskakuje |
+| Matouš Drvoštěp | pod 42 % života zuří, obyčejná rána ho v nápřahu nezastaví |
+| Hynek Věžník | drží si odstup, zblízka odstrkuje |
+| Bořek z Havraní | klame a často mění střeh |
+| Mikeš Železný | blíží se schovaný v krytu |
+| Jošt z Kamene | trestá minutou ránu |
+| Vilém z Růžového vrchu | učí se opakovaný směr |
+| Černý hrabě | učí se, trestá a pod 35 % života zuří |
+
+Všichni zatím bojují dlouhým mečem, vlastní zbraně z webové hry čekají na pohyby.
+
+### Výstroj
+Bojovník je poskládaný z dílů `Knight2/Mesh/Parts` (seznam `DILY`), kalhoty nese hlavní Mesh a ostatní díly přebírají jeho pohyb. Tři hotové vzhledy z balíku jsou z těchto dílů (ověřeno počtem trojúhelníků a bodů):
+- 1: Head_2, Hend, cloak, pants, boots, shield_down, strap_2, belt_1, belt_3
+- 2: Head_2, Hend, hauberk, helmet, pants, boots, shield_down, strap_2, belt_3
+- 3: Head_2, gloves, hauberk_short, cloak, helmet, hood, mask, pants, boots, shield_down, shield_top, strap_1, strap_2, belt_1 až belt_3, bag
+
+Hráč má vzhled 3 bez masky (`HRAC_VYSTROJ`), aby byl vidět obličej.
+
+### Zakončení
+Smrtící rána spustí scénu `BP_Zaver`: střih na kameru ze strany, společně nahrané pohyby obou (`A_zaver_*`), zpomalení při dopadu, pád, vítěz zvedne meč. Čtyři podoby podle směru rány: sek zprava a zleva, shora na klečícího, bod a odkopnutí. Mezerník nebo A ji přeskočí. Stejná scéna platí i pro prohru. Smrt vykrvácením nebo kopem scénu nemá.
 
 ## Kroky podle poměru efekt/práce
 

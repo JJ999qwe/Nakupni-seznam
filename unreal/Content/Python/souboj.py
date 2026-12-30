@@ -18,7 +18,7 @@ EAL = unreal.EditorAssetLibrary
 BEL = unreal.BlueprintEditorLibrary
 AT = unreal.AssetToolsHelpers.get_asset_tools()
 TYPY = {"F": "Float (double-precision)", "I": "Integer", "B": "Boolean", "S": "String", "BOJ": S + "/BP_Bojovnik Object Reference", "HRA": S + "/BP_Hrac Object Reference",
-        "MON": "AnimMontage Object Reference", "ZV": "Array of SoundBase Object Reference", "ROT": "Rotator Structure", "VEK": "Vector Structure"}
+        "MON": "AnimMontage Object Reference", "ZV": "Array of SoundBase Object Reference", "MID": "MaterialInstanceDynamic Object Reference", "ZAV": S + "/BP_Zaver Object Reference", "ROT": "Rotator Structure", "VEK": "Vector Structure"}
 SADY = {"ZvSvih": "svih", "ZvTezky": "svih_tezky", "ZvCink": "cink", "ZvDokonaly": "dokonaly", "ZvZbroj": "platy krouzky", "ZvTelo": "telo", "ZvHlas": "hlas", "ZvKrok": "krok",
         "ZvCinkani": "cinkani", "ZvPad": "pad", "ZvKop": "kop", "ZvDech": "dech", "ZvJasot": "jasot"}
 
@@ -150,7 +150,7 @@ def promenne(bp, popis):
                 raise RuntimeError(f"proměnná {c[0]} ({c[1]}) nejde přidat")
         BEL.set_blueprint_variable_instance_editable(bp, c[0], True)
         if len(c) > 2:
-            vychozi[c[0]] = {"F": float, "I": int, "B": lambda x: x == "1"}[c[1]](c[2])
+            vychozi[c[0]] = {"F": float, "I": int, "B": lambda x: x == "1", "S": str}[c[1]](c[2])
     return vychozi
 
 
@@ -181,9 +181,10 @@ def zaloz():
     tb = BEL.generated_class(b["BP_Bojovnik"])
     b["BP_Souper"], b["BP_Hrac"] = blueprint("BP_Souper", tb), blueprint("BP_Hrac", tb)
     b["BP_Rezim"], b["BP_Obraz"], b["BP_Castice"] = blueprint("BP_Rezim", unreal.GameModeBase), blueprint("BP_Obraz", unreal.HUD), blueprint("BP_Castice", unreal.Actor)
+    b["BP_Zaver"] = blueprint("BP_Zaver", unreal.Actor)
     vychozi = {}
     for jm, popis, funkce, prepsane in (("BP_Bojovnik", L.BOJOVNIK_PROMENNE, L.BOJOVNIK_FUNKCE, []), ("BP_Souper", L.SOUPER_PROMENNE, L.SOUPER_FUNKCE, L.SOUPER_PREPSANE), ("BP_Hrac", L.HRAC_PROMENNE, L.HRAC_FUNKCE, L.HRAC_PREPSANE),
-                                        ("BP_Rezim", L.REZIM_PROMENNE, L.REZIM_FUNKCE, []), ("BP_Obraz", L.OBRAZ_PROMENNE, L.OBRAZ_FUNKCE, []), ("BP_Castice", L.CASTICE_PROMENNE, L.CASTICE_FUNKCE, [])):
+                                        ("BP_Zaver", L.ZAVER_PROMENNE, L.ZAVER_FUNKCE, []), ("BP_Rezim", L.REZIM_PROMENNE, L.REZIM_FUNKCE, []), ("BP_Obraz", L.OBRAZ_PROMENNE, L.OBRAZ_FUNKCE, []), ("BP_Castice", L.CASTICE_PROMENNE, L.CASTICE_FUNKCE, [])):
         vychozi[jm] = promenne(b[jm], popis)
         grafy = {str(x) for x in BEL.list_graph_names(b[jm])}
         for f in funkce:
@@ -195,6 +196,14 @@ def zaloz():
             m.set_editor_property("static_mesh", EAL.load_asset("/Game/Klani/Zbrane/SM_Mec"))
             m.set_editor_property("receives_decals", False)
             m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            for d in L.DILY:                                                    # díly zbroje visí na těle a přebírají jeho pohyb (Oblec)
+                m = soucast(b[jm], "D_" + d, unreal.SkeletalMeshComponent, _koren(b[jm], unreal.SkeletalMeshComponent))
+                m.set_editor_property("skeletal_mesh_asset", EAL.load_asset("/Game/Knight2/Mesh/Parts/SK_" + d))
+                m.set_editor_property("receives_decals", False)
+                m.set_editor_property("cast_hidden_shadow", d in L.DILY_HLAVY)
+                m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        if jm == "BP_Zaver":
+            soucast(b[jm], "Kamera", unreal.CameraComponent, "DefaultSceneRoot")
         if jm == "BP_Castice":
             t = soucast(b[jm], "Telo", unreal.InstancedStaticMeshComponent, "DefaultSceneRoot")
             t.set_editor_property("static_mesh", EAL.load_asset("/Engine/BasicShapes/Sphere"))
@@ -210,27 +219,28 @@ def zaloz():
     return b, vychozi
 
 
-def _koren(bp):
-    """Jméno kapsle zděděné z Character, na kterou se součásti věší."""
+def _koren(bp, trida=unreal.CapsuleComponent):
+    """Jméno součásti zděděné z Character (kapsle, tělo), na kterou se věší další."""
     sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
     F = unreal.SubobjectDataBlueprintFunctionLibrary
     for h in sds.k2_gather_subobject_data_for_blueprint(bp):
         d = F.get_data(h)
-        if isinstance(F.get_object(d), unreal.CapsuleComponent):
+        if isinstance(F.get_object(d), trida) and not str(F.get_variable_name(d)).startswith("D_"):
             return str(F.get_variable_name(d))
-    raise RuntimeError("kapsle nenalezena")
+    raise RuntimeError(f"{trida.__name__} nenalezena")
 
 
 def hodnoty(b, vychozi):
     anim = EAL.load_asset(S + "/ABP_Rytir")
-    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice"):
+    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "BP_Zaver"):
         cdo = nastav(b[jm], vychozi[jm])
         if jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac"):
             m = cdo.get_editor_property("mesh")
-            m.set_editor_property("skeletal_mesh_asset", EAL.load_asset("/Game/Knight2/Mesh/Full/SK_Knight2_skin_3"))
+            m.set_editor_property("skeletal_mesh_asset", EAL.load_asset("/Game/Knight2/Mesh/Parts/SK_pants"))
             m.set_editor_property("relative_location", unreal.Vector(0, 0, -91))
             m.set_editor_property("relative_rotation", unreal.Rotator(roll=0, pitch=0, yaw=-90))
             m.set_editor_property("anim_class", BEL.generated_class(anim))
+            m.set_editor_property("visibility_based_anim_tick_option", unreal.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)   # ostatní díly potřebují kosti, i když kalhoty nejsou v obraze
             m.set_editor_property("receives_decals", False)                     # krev na zemi nesmí barvit boty
             c = cdo.get_editor_property("capsule_component")
             c.set_editor_property("capsule_half_height", 90.0)
@@ -245,7 +255,7 @@ def hodnoty(b, vychozi):
         if jm == "BP_Souper":
             cdo.set_editor_property("auto_possess_ai", unreal.AutoPossessAI.PLACED_IN_WORLD_OR_SPAWNED)
         if jm == "BP_Hrac":
-            nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy"})
+            nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy", "Vystroj": L.HRAC_VYSTROJ})
         if jm == "BP_Rezim":
             nastav(b[jm], {"default_pawn_class": BEL.generated_class(b["BP_Hrac"]), "hud_class": BEL.generated_class(b["BP_Obraz"])})
         BEL.compile_blueprint(b[jm])                                            # bez překladu by se zděděné hodnoty do hry nepropsaly
@@ -290,7 +300,10 @@ async def main(call_tool, jen=None):
         for f in b[jm + "_prepsane"]:
             if not BEL.add_function_override(b[jm], f):
                 r.append(f"!! {jm}.{f} nejde přepsat")
-    texty = {"BP_Castice": L.CASTICE, "BP_Bojovnik": L.BOJOVNIK, "BP_Rezim": L.REZIM, "BP_Hrac": L.HRAC, "BP_Souper": L.SOUPER, "BP_Obraz": L.OBRAZ}
+    if not jen or "BP_Zaver" in jen:
+        r.append(await zapis(call_tool, "BP_Zaver", Z.preloz(L.hotovo(L.ZAVER_ZAKLAD))))
+        BEL.compile_blueprint(b["BP_Zaver"])
+    texty = {"BP_Castice": L.CASTICE, "BP_Bojovnik": L.BOJOVNIK, "BP_Rezim": L.REZIM, "BP_Hrac": L.HRAC, "BP_Souper": L.SOUPER, "BP_Obraz": L.OBRAZ, "BP_Zaver": L.ZAVER}
     for jm, t in texty.items():
         if jen and jm not in jen:
             continue
