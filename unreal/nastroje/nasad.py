@@ -1,0 +1,193 @@
+"""Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
+
+py nasad.py                     všechno po řadě
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby souboj zkouska textury kolbiste foto mereni
+Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
+"""
+import ctypes, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
+
+P = "C:/Klani"
+C = P + "/Saved/Claude"
+LOG = C + "/nasad.log"
+relace, cislo = None, 0
+
+
+def pis(*a):
+    t = time.strftime("%H:%M:%S ") + " ".join(map(str, a))
+    print(t, flush=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(t + "\n")
+
+
+def posli(metoda, parametry=None, oznameni=False, limit=1500):
+    global relace, cislo
+    z = {"jsonrpc": "2.0", "method": metoda}
+    if parametry is not None:
+        z["params"] = parametry
+    if not oznameni:
+        cislo += 1
+        z["id"] = cislo
+    h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+    if relace:
+        h["Mcp-Session-Id"] = relace
+    otevri = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+    with otevri(urllib.request.Request("http://127.0.0.1:8000/mcp", json.dumps(z).encode("utf-8"), h), timeout=limit) as r:
+        relace = r.headers.get("Mcp-Session-Id") or relace
+        if oznameni:
+            return None
+        if "event-stream" in (r.headers.get("Content-Type") or ""):
+            for radek in r:
+                radek = radek.decode("utf-8").strip()
+                if radek.startswith("data:"):
+                    d = json.loads(radek[5:])
+                    if d.get("id") == cislo:
+                        return d
+            return None
+        return json.loads(r.read().decode("utf-8"))
+
+
+def pripoj():
+    global relace
+    relace = None
+    posli("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "klani-nasad", "version": "1"}}, limit=60)
+    posli("notifications/initialized", oznameni=True, limit=60)
+
+
+def spust(kod, pokusu=20):
+    """Vykoná Python v editoru; když editor zrovna něco dělá, počká a zkusí to znovu."""
+    v = ""
+    for _ in range(pokusu):
+        d = posli("tools/call", {"name": "call_tool", "arguments": {"toolset_name": "editor_toolset.toolsets.python_scripting.PythonScriptingTools",
+                  "tool_name": "execute_python", "arguments": {"script": {"language": "Python", "content": kod}}}}) or {}
+        v = "\n".join(c.get("text", "") for c in d.get("result", {}).get("content", [])) or json.dumps(d.get("error", d), ensure_ascii=False)
+        try:
+            v = json.loads(v)["returnValue"]
+        except (ValueError, KeyError, TypeError):
+            pass
+        if "Not run" not in str(v)[:300]:
+            return str(v)
+        time.sleep(15)
+    return v
+
+
+def soubor(jm):
+    with open(f"{C}/{jm}", encoding="utf-8-sig") as f:
+        return f.read()
+
+
+def modul(jm, volani):
+    return f'''import sys, importlib, traceback
+if "{P}/Content/Python" not in sys.path:
+    sys.path.insert(0, "{P}/Content/Python")
+import {jm}
+importlib.reload({jm})
+try:
+    v = {volani}
+except Exception:
+    v = traceback.format_exc()[-3000:]
+v'''
+
+
+def v_poradku(v):
+    return "Traceback" not in v and "!!" not in v and "Error" not in v[:200] and not v.startswith("CHYBA")
+
+
+def pohyby():
+    return spust(modul("pohyby", 'pohyby.main(jen=["odstrc_ruka", "odstrc_mec", "odstrcen"])'))
+
+
+def souboj():
+    v = spust(modul("souboj", "await souboj.main(call_tool)"))
+    s = spust('"\\n".join(f"{n}: {unreal.EditorAssetLibrary.load_asset(\'/Game/Klani/Souboj/\' + n).get_editor_property(\'status\')}" for n in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "ABP_Rytir"))')
+    return v + "\n" + s + ("" if s.count("BS_UP_TO_DATE") == 7 else "\n!! něco není přeložené")
+
+
+KLID = [["h", "Zkouska", True], ["s", "SancKryt", 0.0], ["s", "SancUhyb", 0.0], ["s", "SancKop", 0.0], ["s", "Cd", 99.0], ["s", "Odstup", -80.0], ["s", "StranaCas", 99.0], ["s", "Strana", 0.0]]
+K = [[0.0, "h", "=Vpred", [1.0]], [1.3, "h", "=Vpred", [0.0]]]
+ZKOUSKY = {
+    "strk": dict(cekej=1, delka=9, krok=0.15, nastav=KLID + [["s", "Tesno", 99.0]], foto=[2.9, 3.18, 3.5, 5.7, 5.98, 6.3],
+                 povely=K + [[3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]]]),
+    "oci": dict(cekej=1, delka=16, krok=0.5, nastav=KLID + [["s", "Tesno", 99.0], ["s", "ZivotMax", 900.0], ["s", "Zivot", 900.0]], foto=[0.8, 3.18, 5.98, 7.8, 7.95, 9.3, 9.45, 10.8, 10.95, 12.3, 12.45, 13.6],
+                povely=K + [[0.0, "h", "PrepniOci", []], [3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]], [7.5, "h", "Utok", [0, False, 0.3, False]], [9.0, "h", "Utok", [1, False, 0.3, False]],
+                            [10.5, "h", "Utok", [2, False, 0.3, False]], [12.0, "h", "Utok", [3, False, 0.3, False]], [13.2, "h", "Kryt", [True]]]),
+    "souper": dict(cekej=1, delka=8, krok=0.15, nastav=KLID + [["s", "Tesno", 0.5]], foto=[], povely=K),
+    "prohra": dict(cekej=1, delka=9, krok=0.4, nastav=[["h", "Zkouska", True], ["h", "Zivot", 1.0], ["s", "Cd", 0.1]], foto=[4.5, 7.5], povely=K + [[6.0, "g", "DalsiKolo", []]]),
+}
+
+
+def zkouska():
+    ven = []
+    for jm, z in ZKOUSKY.items():
+        with open(C + "/hra.json", "w", encoding="utf-8") as f:
+            json.dump(z, f)
+        v = spust(soubor("hra.py"))
+        for f in sorted(glob.glob(C + "/hra_*.png")):
+            shutil.move(f, f.replace("hra_", f"zk_{jm}_"))
+        ven.append(f"--- {jm}\n{v}")
+        time.sleep(2)
+    return "\n".join(ven)
+
+
+def textury():
+    v = ""
+    for _ in range(40):
+        v = spust(soubor("../../Content/Python/textury.py"))
+        pis("  textury:", v[-300:])
+        if not v_poradku(v) or re.search(r"zbýv\w* 0\b|\b0 zbýv|hotovo", v):
+            break
+    return v
+
+
+def kolbiste():
+    shutil.copy2(P + "/Content/Klani/Arena.umap", C + "/Arena_zaloha.umap")     # kdyby se něco nepovedlo
+    return spust(modul("kolbiste", "kolbiste.main()"))
+
+
+POHLEDY = {"cekej": 5, "pohledy": [{"z": [-1700, -900, 1100], "cil": [600, 200, 100]}, {"z": [-330, 0, 175], "cil": [1200, 0, 160]}, {"z": [330, 0, 175], "cil": [-1200, 300, 160]},
+           {"z": [0, 0, 190], "cil": [900, 1500, 260]}, {"z": [0, 0, 190], "cil": [300, -1800, 260]}, {"z": [900, 200, 190], "cil": [3200, 0, 200]}, {"z": [0, 400, 230], "cil": [60, 0, 20]}, [0, 0, 9000, -89, 0]]}
+
+
+def foto():
+    with open(C + "/foto.json", "w", encoding="utf-8") as f:
+        json.dump(POHLEDY, f)
+    return spust(soubor("foto.py"))
+
+
+def mereni():
+    v = spust(soubor("mereni.py"))
+    g = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
+    return v[:2500] + "\nVRAM " + g
+
+
+KROKY = [pohyby, souboj, zkouska, textury, kolbiste, foto, mereni]
+
+
+def main():
+    chci = sys.argv[1:] or [k.__name__ for k in KROKY]
+    open(LOG, "w").close()
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)      # počítač neusne, dokud skript běží
+    pripoj()
+    pis("editor:", spust(soubor("neulozene.py")))
+    zle = set()
+    for k in KROKY:
+        if k.__name__ not in chci or k is zkouska and zle & {"pohyby", "souboj"}:
+            continue
+        t = time.time()
+        try:
+            v = k()
+        except Exception as e:
+            v = f"CHYBA {type(e).__name__}: {e}"
+        if not v_poradku(v):
+            zle.add(k.__name__)
+        pis(f"=== {k.__name__} {'CHYBA' if k.__name__ in zle else 'v pořádku'} za {time.time() - t:.0f} s\n{v}")
+        try:
+            pripoj()
+        except Exception as e:
+            pis("editor neodpovídá:", e)
+            break
+    pis("KONEC", "s chybami: " + ", ".join(sorted(zle)) if zle else "bez chyb")
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    main()

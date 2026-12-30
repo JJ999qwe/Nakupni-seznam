@@ -61,6 +61,8 @@ Pohyby: `nastroje/nahraj.js` nahraje pohyby z webové hry, `nastroje/prevod.py` 
 
 Pravidla se dají vyzkoušet i bez Unrealu: `python3 nastroje/zkouska_souboje.py` odehraje odstrčení a 24 zápasů. Po každé změně v `souboj_logika.py` je dobré ji spustit.
 
+`py nastroje/nasad.py` všechno připravené nasadí do otevřeného editoru, odehraje zkušební souboje, vyfotí je a změří výkon (výsledky v `Saved/Claude/nasad.log`).
+
 Připravené, v Unrealu ještě nevyzkoušené (30. 12. 2026): odstrčení, nová kamera z očí, `kolbiste.py` a nové limity v `textury.py`.
 
 `kolbiste.py` postaví kolem arény plot, domy, porost a hory z balíku Medieval Village (`nastroje/vesnice.py` je z něj vybere).
