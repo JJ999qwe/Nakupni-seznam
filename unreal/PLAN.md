@@ -63,7 +63,7 @@ Pravidla se dají vyzkoušet i bez Unrealu: `python3 nastroje/zkouska_souboje.py
 
 `py nastroje/nasad.py` všechno připravené nasadí do otevřeného editoru, odehraje zkušební souboje, vyfotí je a změří výkon (výsledky v `Saved/Claude/nasad.log`).
 
-Připravené, v Unrealu ještě nevyzkoušené (30. 12. 2026): odstrčení, nová kamera z očí, deset soupeřů, výstroj z dílů, zakončení, `kolbiste.py` a nové limity v `textury.py`.
+Připravené, v Unrealu ještě nevyzkoušené (30. 12. 2026): odstrčení, nová kamera z očí, deset soupeřů, výstroj z dílů, obličeje, zakončení, `kolbiste.py` a nové limity v `textury.py`.
 
 `kolbiste.py` postaví kolem arény plot, domy, porost a hory z balíku Medieval Village (`nastroje/vesnice.py` je z něj vybere).
 
@@ -94,6 +94,15 @@ Bojovník je poskládaný z dílů `Knight2/Mesh/Parts` (seznam `DILY`), kalhoty
 - 3: Head_2, gloves, hauberk_short, cloak, helmet, hood, mask, pants, boots, shield_down, shield_top, strap_1, strap_2, belt_1 až belt_3, bag
 
 Hráč má vzhled 3 bez masky (`HRAC_VYSTROJ`), aby byl vidět obličej.
+
+### Obličej
+Hráč je ostřílený chlap s krátkými tmavými vousy a jizvou přes obočí (`HRAC_TVAR`), tváře soupeřů jsou v tabulce `SOUPERI`.
+- **Pleť:** barva z balíku je moc oranžová, `PletSyt` ji ubírá a `PletJas` ztmavuje. Platí i pro ruce.
+- **Vrstva na kůži** (`oblicej.py`, materiál `M_Tvar`, Overlay Material na hlavě): strniště, krátké vlasy, jizva (1 obočí, 2 tvář, 3 nos), špína, pot podle únavy a krev podle ztraceného života.
+- **Vousy** (`SM_Vousy_*`): 9 500 chloupků vyrostlých z povrchu hlavy. Druhá verze počítá s kapucí a nikde jí neprolézá. Hýbou se s kostí hlavy a s čelistí.
+- **Výrazy** (`Vyraz`, `TVARE`): mrkání, pohled na soupeřův meč, soustředění, zaťaté zuby při ráně, bolest, únava. Používají 52 tvarů hlavy z balíku; jména se před zápisem srovnají se skutečnými.
+
+Značky na tváři (oči, nos, ústa, brada) si `oblicej.py` najde sám z modelu vyvezeného do `Saved/Claude`. `nastroje/zkouska_obliceje.py` ho zkouší na volné hlavě z webové hry. Kdyby to nestačilo, další možnost je MetaHuman.
 
 ### Zakončení
 Smrtící rána spustí scénu `BP_Zaver`: střih na kameru ze strany, společně nahrané pohyby obou (`A_zaver_*`), zpomalení při dopadu, pád, vítěz zvedne meč. Čtyři podoby podle směru rány: sek zprava a zleva, shora na klečícího, bod a odkopnutí. Mezerník nebo A ji přeskočí. Stejná scéna platí i pro prohru. Smrt vykrvácením nebo kopem scénu nemá.

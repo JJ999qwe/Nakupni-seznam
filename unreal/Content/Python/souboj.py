@@ -196,6 +196,9 @@ def zaloz():
             m.set_editor_property("static_mesh", EAL.load_asset("/Game/Klani/Zbrane/SM_Mec"))
             m.set_editor_property("receives_decals", False)
             m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            m = soucast(b[jm], "PlnyVous", unreal.StaticMeshComponent, _koren(b[jm]))
+            m.set_editor_property("receives_decals", False)
+            m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
             for d in L.DILY:                                                    # díly zbroje visí na těle a přebírají jeho pohyb (Oblec)
                 m = soucast(b[jm], "D_" + d, unreal.SkeletalMeshComponent, _koren(b[jm], unreal.SkeletalMeshComponent))
                 m.set_editor_property("skeletal_mesh_asset", EAL.load_asset("/Game/Knight2/Mesh/Parts/SK_" + d))
@@ -255,7 +258,7 @@ def hodnoty(b, vychozi):
         if jm == "BP_Souper":
             cdo.set_editor_property("auto_possess_ai", unreal.AutoPossessAI.PLACED_IN_WORLD_OR_SPAWNED)
         if jm == "BP_Hrac":
-            nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy", "Vystroj": L.HRAC_VYSTROJ})
+            nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy", "Vystroj": L.HRAC_VYSTROJ, **L.HRAC_TVAR})
         if jm == "BP_Rezim":
             nastav(b[jm], {"default_pawn_class": BEL.generated_class(b["BP_Hrac"]), "hud_class": BEL.generated_class(b["BP_Obraz"])})
         BEL.compile_blueprint(b[jm])                                            # bez překladu by se zděděné hodnoty do hry nepropsaly
@@ -293,6 +296,12 @@ async def main(call_tool, jen=None):
     importlib.reload(L)
     importlib.reload(Z)
     r = [f"zvuků vloženo: {zvuky()}"]
+    if not all(EAL.does_asset_exist(f"/Game/Klani/Rytir/{n}") for h in L.oblicej.HLAVY for n in (f"MI_Tvar_{h}", f"MI_Vousy_{h}", f"SM_Vousy_{h}", f"SM_Vousy_{h}_kapuce")):
+        r.append("obličej: " + L.oblicej.main())
+    tvary = [str(x) for x in EAL.load_asset("/Game/Knight2/Mesh/Parts/SK_Head_2").get_all_morph_target_names()]
+    L.TVARE_JMENA = L.srovnej_tvary(tvary)
+    chybi = [t for t, j in L.TVARE_JMENA.items() if not j]
+    r.append(f"výrazy obličeje: {len(L.TVARE_JMENA) - len(chybi)} z {len(L.TVARE_JMENA)}" + (f", chybí {chybi}, v modelu jsou {tvary}" if chybi else ""))
     pisma()
     materialy()
     b, vychozi = zaloz()

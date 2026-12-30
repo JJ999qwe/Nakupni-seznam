@@ -1,7 +1,7 @@
 """Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
 
 py nasad.py                     všechno po řadě
-py nasad.py souboj zkouska      jen vybrané kroky: pohyby souboj zkouska textury kolbiste foto mereni
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej souboj zkouska textury kolbiste foto mereni
 Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
 """
 import ctypes, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
@@ -96,6 +96,10 @@ def pohyby():
     return spust(modul("pohyby", 'pohyby.main(jen=["odstrc_ruka", "odstrc_mec", "odstrcen"] + [f"zaver_{d}_{k}" for d in ("sek_R", "sek_L", "shora", "bod") for k in ("vitez", "obet")])'))
 
 
+def oblicej():
+    return spust(modul("oblicej", "oblicej.main()"))
+
+
 def souboj():
     v = spust(modul("souboj", "await souboj.main(call_tool)"))
     s = spust('"\\n".join(f"{n}: {unreal.EditorAssetLibrary.load_asset(\'/Game/Klani/Souboj/\' + n).get_editor_property(\'status\')}" for n in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "BP_Zaver", "ABP_Rytir"))')
@@ -114,6 +118,11 @@ ZKOUSKY = {
     **{f"zaver{smer}": dict(cekej=1, delka=9, krok=0.4, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Zivot", 1.0]], foto=[2.75, 3.3, 3.7, 4.3, 5.2, 7.5], povely=K + [[2.2, "h", "Utok", [smer, False, 0.3, False]]]) for smer in (0, 2, 3)},
     # všech deset soupeřů po sobě, každý se představí a přijde blíž
     "souperi": dict(cekej=1, delka=31, krok=1.0, nastav=[["h", "Zkouska", True], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]], foto=[2.6 + 3 * i for i in range(10)], povely=[[3.0 * i, "g", "DalsiKolo", []] for i in range(1, 10)]),
+    # obličeje zblízka: hráč zepředu, z boku, při těžké ráně a po ztrátě krve, pak všichni soupeři
+    "tvar": dict(cekej=1, delka=25, krok=1.0, nastav=KLID + [["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]],
+                 foto=[1.6, 2.6, 3.62, 4.6] + [6.7 + 1.8 * i for i in range(10)],
+                 povely=[[1.0, "g", "Portret", [0, 12.0]], [2.0, "g", "Portret", [0, -55.0]], [3.0, "g", "Portret", [0, 12.0]], [3.2, "h", "Utok", [0, True, 0.3, False]], [4.0, "h", "=Zivot", [3500.0]], [6.2, "g", "Portret", [1, 15.0]]]
+                 + [p for i in range(1, 10) for p in ([6.0 + 1.8 * i, "g", "DalsiKolo", []], [6.25 + 1.8 * i, "g", "Portret", [1, 15.0 - 30.0 * (i % 2)]])]),
     "prohra": dict(cekej=1, delka=9, krok=0.4, nastav=[["h", "Zkouska", True], ["h", "Zivot", 1.0], ["s", "Cd", 0.1]], foto=[4.5, 7.5], povely=K + [[6.0, "g", "DalsiKolo", []]]),
 }
 
@@ -162,7 +171,7 @@ def mereni():
     return v[:2500] + "\nVRAM " + g
 
 
-KROKY = [pohyby, souboj, zkouska, textury, kolbiste, foto, mereni]
+KROKY = [pohyby, oblicej, souboj, zkouska, textury, kolbiste, foto, mereni]
 
 
 def main():
@@ -173,7 +182,7 @@ def main():
     pis("editor:", spust(soubor("neulozene.py")))
     zle = set()
     for k in KROKY:
-        if k.__name__ not in chci or k is zkouska and zle & {"pohyby", "souboj"}:
+        if k.__name__ not in chci or k is zkouska and zle & {"souboj"}:
             continue
         t = time.time()
         try:

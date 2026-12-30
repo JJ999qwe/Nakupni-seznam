@@ -3,6 +3,9 @@
 Směry: 0 zprava, 1 zleva, 2 shora, 3 bod. Stavy: 0 střeh, 1 nápřah, 2 rána, 3 dotažení, 4 návrat, 5 odraz, 6 zásah,
 7 omráčení, 8 úskok, 9 kop nebo odstrčení (Uder: 0 kop, 1 rukou, 2 mečem), 10 smrt, 11 výhra.
 """
+import re
+
+import oblicej
 
 TYPY = {"<F>": '"Float (double-precision)"', "<I>": '"Integer"', "<B>": '"Boolean"', "<S>": '"String"', "<N>": '"Name"',
         "<BOJ>": '"/Game/Klani/Souboj/BP_Bojovnik Object Reference"', "<ANI>": '"AnimSequenceBase Object Reference"',
@@ -11,7 +14,31 @@ TYPY = {"<F>": '"Float (double-precision)"', "<I>": '"Integer"', "<B>": '"Boolea
 # díly zbroje z balíku Knight 2 (/Game/Knight2/Mesh/Parts/SK_*); kalhoty nese hlavní Mesh, ostatní díly se pohybují s ním
 DILY = "Head Head_2 helmet hood mask Hend Hend_short gloves cloak hauberk hauberk_short boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag".split()
 DILY_HLAVY = DILY[:5]                                                            # v pohledu z očí je hráč nevidí, stín ale vrhají
+HRAC_TVAR = dict(Vousy=True, Strniste=.8, Jizva=1, Spina=.5, Vlasy=.85, PletJas=.86, PletSyt=.22)       # ostřílený chlap: krátké tmavé vousy a jizva přes obočí
 HRAC_VYSTROJ = " Head_2 helmet hood gloves hauberk_short cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag "     # vzhled 3 z balíku bez masky, ať je vidět obličej
+
+# Výrazy obličeje: tvar hlavy z balíku -> jak moc (0 až 1); * = levá i pravá strana. Jména odpovídají obvyklé sadě 52 tvarů (ARKit),
+# souboj.py si je před zápisem srovná se skutečnými jmény v modelu a co chybí, vynechá.
+TVARE = {
+    "eyeBlink*": "$TvMrk", "eyeSquint*": "(+ (* 0.35 $TvMrac) (* 0.5 $TvBol))", "browDown*": "$TvMrac", "browInnerUp": "(* 0.8 $TvBol)",
+    "noseSneer*": "(+ (* 0.55 $TvZuby) (* 0.35 $TvBol))", "cheekSquint*": "(* 0.4 (+ $TvZuby $TvBol))", "jawOpen": "$TvCelist", "mouthStretch*": "(* 0.5 (+ $TvZuby $TvBol))",
+    "mouthUpperUp*": "(+ (* 0.5 $TvZuby) (* 0.25 $TvBol))", "mouthLowerDown*": "(+ (* 0.7 $TvZuby) (* 0.3 $TvBol))", "mouthFrown*": "(+ (* 0.25 $TvMrac) (* 0.5 $TvBol))",
+    "eyeLookOutLeft": "(K.FMax 0.0 $PohX)", "eyeLookInRight": "(K.FMax 0.0 $PohX)", "eyeLookInLeft": "(K.FMax 0.0 (* -1.0 $PohX))", "eyeLookOutRight": "(K.FMax 0.0 (* -1.0 $PohX))",
+    "eyeLookUp*": "(K.FMax 0.0 $PohY)", "eyeLookDown*": "(K.FMax 0.0 (* -1.0 $PohY))",
+}
+TVARE_JMENA = None                                                                # {jméno podle ARKit: jméno v modelu}, None = zkouška bez editoru
+
+
+def tvary():
+    return {j: v for k, v in TVARE.items() for j in ([k[:-1] + "Left", k[:-1] + "Right"] if k.endswith("*") else [k])}
+
+
+def srovnej_tvary(jmena):
+    """Najde k tvarům z TVARE skutečná jména v modelu: snese jinou velikost písmen, předponu i zkratky _L a _R."""
+    klic = lambda s: re.sub(r"[^a-z]", "", re.sub(r"[_. ]l$", "left", re.sub(r"[_. ]r$", "right", s.lower())))
+    mam = {klic(j): j for j in jmena}
+    return {t: next((mam[k] for k in sorted(mam, key=len) if k.endswith(klic(t))), None) for t in tvary()}
+
 
 BOJOVNIK_PROMENNE = """
 Zivot F 100 | ZivotMax F 100 | Vydrz F 100 | Krvaceni F 0 | Stav I 0 | Cas F 0 | Smer I 0 | UtokSmer I 0
@@ -22,11 +49,13 @@ Vpred F 0 | Vpravo F 0 | Beh B 0 | Volne B 0 | KopHotov B 0 | KrokDraha F 0 | Pa
 Uder I 0 | Vravora F 0.4 | StrcV F 0 | StrcSmer VEK
 Zuri B 0 | Pohyblivost F 1 | Tip S  | KoloOd F -99 | VZaveru B 0 | ZaverSmer I 0 | PustZa F 0.35 | MecPusten B 0 | MecCas F 0 | MecOd VEK | MecRot ROT
 Vystroj S  | LatkaOdstin F 0 | LatkaSyt F 0.45 | LatkaJas F 0.55 | KovJas F 0.55 | SpodJas F 0.5 | MatLatka MID | MatVrch MID | MatSpod MID
+Vousy B 0 | VousyBarva I 0 | Strniste F 0.5 | Jizva I 0 | Spina F 0.35 | Vlasy F 0.8 | PletJas F 0.88 | PletSyt F 0.22 | MatPlet MID | MatTelo MID | MatTvar MID | MatVousy MID
+TvMrk F 0 | TvMrac F 0 | TvZuby F 0 | TvBol F 0 | TvCelist F 0 | TvKrev F 0 | TvPot F 0 | MrkZa F 2 | PohZa F 1 | PohX F 0 | PohY F 0 | CilX F 0 | CilY F 0
 Cil BOJ | Montaz MON | Zprava S  | ZpravaCas F -9 | ZpravaBarva I 0
 ZvSvih ZV | ZvTezky ZV | ZvCink ZV | ZvDokonaly ZV | ZvZbroj ZV | ZvTelo ZV | ZvHlas ZV | ZvKrok ZV | ZvCinkani ZV | ZvPad ZV | ZvKop ZV | ZvDech ZV | ZvJasot ZV
 """
 
-BOJOVNIK_FUNKCE = "Oblec Barvi Dil SkryjHlavu Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Dokonci Znehybni Zmraz PadMece Pohyb Natoc Krok".split()
+BOJOVNIK_FUNKCE = "Oblec Barvi Dil Tvar Krvavy Tvare Vyraz SkryjHlavu Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Dokonci Znehybni Zmraz PadMece Pohyb Natoc Krok".split()
 
 # meč do pravé ruky
 MEC = """(SceneComponent.K2_AttachToComponent $Mec :Parent $Mesh :SocketName "hand_r" :LocationRule "KeepRelative" :RotationRule "KeepRelative" :ScaleRule "KeepRelative" :bWeldSimulatedBodies false)
@@ -64,11 +93,89 @@ BOJOVNIK = r"""
   (MaterialInstanceDynamic.SetScalarParameterValue $MatVrch :ParameterName "Base_color_multiply" :Value $KovJas)
   (MaterialInstanceDynamic.SetScalarParameterValue $MatSpod :ParameterName "Base_color_multiply" :Value $SpodJas)
   (!Barvi $Mesh false)
+  (!Tvar)
 @DILY@)
+
+; pleť bez oranžové, vrstva se strništěm, jizvou, špínou a krví (oblicej.py) a vousy zavěšené na kosti hlavy
+(fn Tvar (locals (Druha :type <B>) (Kapuce :type <B>) (Vlas :type "LinearColor Structure"))
+  (% Druha (KismetStringLibrary.Contains $Vystroj " Head_2 " true false))
+  (% Kapuce (KismetStringLibrary.Contains $Vystroj " hood " true false))
+  (% Vlas (select int $VousyBarva @BARVY@ :!type "LinearColor Structure"))
+  (if (not (ok $MatPlet))
+    (= MatPlet (KismetMaterialLibrary.CreateDynamicMaterialInstance :Parent "/Game/Knight2/Materials/MI_Knight2_face.MI_Knight2_face"))
+    (= MatTelo (KismetMaterialLibrary.CreateDynamicMaterialInstance :Parent "/Game/Knight2/Materials/MI_Knight2_body.MI_Knight2_body"))
+    (= MatVousy (KismetMaterialLibrary.CreateDynamicMaterialInstance :Parent (select bool %Druha :true "/Game/Klani/Rytir/MI_Vousy_Head_2.MI_Vousy_Head_2" :false "/Game/Klani/Rytir/MI_Vousy_Head.MI_Vousy_Head" :!type "MaterialInterface Object Reference")))
+    (= MatTvar (KismetMaterialLibrary.CreateDynamicMaterialInstance :Parent (select bool %Druha :true "/Game/Klani/Rytir/MI_Tvar_Head_2.MI_Tvar_Head_2" :false "/Game/Klani/Rytir/MI_Tvar_Head.MI_Tvar_Head" :!type "MaterialInterface Object Reference"))))
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatPlet :ParameterName "Desaturation" :Value $PletSyt)
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatPlet :ParameterName "Base_color_multiply" :Value $PletJas)
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatTelo :ParameterName "Desaturation" :Value $PletSyt)
+  (MaterialInstanceDynamic.SetScalarParameterValue $MatTelo :ParameterName "Base_color_multiply" :Value $PletJas)
+  (MaterialInstanceDynamic.SetVectorParameterValue $MatTvar :ParameterName "Vlas" :Value %Vlas)
+  (MaterialInstanceDynamic.SetVectorParameterValue $MatVousy :ParameterName "Vlas" :Value %Vlas)
+  (= TvKrev -1.0)
+  (!Krvavy 0.0 0.0)
+  (MeshComponent.SetOverlayMaterial $D_Head :NewOverlayMaterial $MatTvar)
+  (MeshComponent.SetOverlayMaterial $D_Head_2 :NewOverlayMaterial $MatTvar)
+  (StaticMeshComponent.SetStaticMesh $PlnyVous :NewMesh (select bool %Druha
+    :true (select bool %Kapuce :true "/Game/Klani/Rytir/SM_Vousy_Head_2_kapuce.SM_Vousy_Head_2_kapuce" :false "/Game/Klani/Rytir/SM_Vousy_Head_2.SM_Vousy_Head_2" :!type "StaticMesh Object Reference")
+    :false (select bool %Kapuce :true "/Game/Klani/Rytir/SM_Vousy_Head_kapuce.SM_Vousy_Head_kapuce" :false "/Game/Klani/Rytir/SM_Vousy_Head.SM_Vousy_Head" :!type "StaticMesh Object Reference") :!type "StaticMesh Object Reference"))
+  (PrimitiveComponent.SetMaterial $PlnyVous :ElementIndex 0 :Material $MatVousy)
+  (SceneComponent.K2_AttachToComponent $PlnyVous :Parent $Mesh :SocketName "head" :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepRelative" :bWeldSimulatedBodies false)
+  (SceneComponent.SetVisibility $PlnyVous :bNewVisibility (and $Vousy (not (KismetStringLibrary.Contains $Vystroj " mask " true false))) :bPropagateToChildren false))
+
+; krev přibývá se ztraceným životem, pot s únavou; do materiálu se zapíše jen viditelná změna
+(fn Krvavy (params (Kr :type <F>) (Po :type <F>))
+  (if (or (> (K.Abs (- Kr $TvKrev)) 0.02) (> (K.Abs (- Po $TvPot)) 0.05))
+    (= TvKrev Kr) (= TvPot Po)
+    (MaterialInstanceDynamic.SetVectorParameterValue $MatTvar :ParameterName "Miry" :Value (K.MakeColor $Strniste $Spina Kr $Vlasy))
+    (MaterialInstanceDynamic.SetVectorParameterValue $MatTvar :ParameterName "Miry2" :Value (K.MakeColor (K.Conv_IntToDouble $Jizva) Po 0.0 0.0))))
+
+; tvary obličeje na hlavě, kterou má bojovník na sobě
+(fn Tvare (params (D :type <SKM>))
+@TVARE@)
+
+; výraz podle toho, co se děje: soustředění, zaťaté zuby při ráně, bolest, únava, mrkání a oči na soupeřově meči
+(fn Vyraz (params (Dt :type <F>)) (locals (Mrac :type <F>) (Zuby :type <F>) (Bol :type <F>) (Celist :type <F>) (Vicka :type <F>) (V :type <F>))
+  (% Mrac 0.35) (% Zuby 0.0) (% Bol 0.0) (% Celist 0.02) (% Vicka 0.0) (% V 9.0)
+  (switch int $Stav
+    (:1 (% Mrac 0.75) (% Zuby (? $Silny 0.6 0.3)))
+    (:2 (% Mrac 1.0) (% Zuby (? $Silny 1.0 0.75)) (% Celist (? $Silny 0.3 0.12)) (% V 22.0))
+    (:3 (% Mrac 0.9) (% Zuby 0.5))
+    (:5 (% Bol 0.5) (% Zuby 0.5) (% V 20.0))
+    (:6 (% Bol 1.0) (% Celist (? (< $Cas 0.35) 0.4 0.15)) (% Vicka (? (< $Cas 0.2) 0.8 0.15)) (% V 26.0))
+    (:7 (% Bol 0.8) (% Celist 0.3) (% Vicka 0.45) (% V 14.0))
+    (:9 (% Mrac 0.9) (% Zuby 0.7) (% V 18.0))
+    (:10 (% Mrac 0.0) (% Bol 0.15) (% Celist 0.32) (% Vicka 0.6) (% V 3.0))
+    (:11 (% Mrac 0.6) (% Zuby 0.4) (% Celist 0.45) (% V 6.0))
+    (:Default (if $Kryje (% Mrac 0.85) (% Zuby 0.35) (% V 16.0))))
+  (if (< $Stav 10)
+    (if (< $Vydrz 35.0) (% Celist (K.FMax %Celist (+ 0.14 (* 0.08 (K.Sin (* 5.5 NOW)))))) (% Bol (K.FMax %Bol 0.25)))
+    (if (< $Zivot (* 0.3 $ZivotMax)) (% Bol (K.FMax %Bol 0.35)))
+    (if $Zuri (% Mrac 1.0) (% Zuby (K.FMax %Zuby 0.7)))
+    ; mrknutí za 2 až 5 vteřin
+    (= MrkZa (- $MrkZa Dt))
+    (if (< $MrkZa 0.0) (% Vicka (K.FMax %Vicka (K.Sin (* 3.1416 (K.FMin 1.0 (/ $MrkZa -0.15)))))))
+    (if (< $MrkZa -0.15) (= MrkZa (K.RandomFloatInRange 1.8 5.0)))
+    ; oči těkají po soupeři a při nápřahu jdou za jeho mečem
+    (= PohZa (- $PohZa Dt))
+    (if (< $PohZa 0.0) (= PohZa (K.RandomFloatInRange 0.4 1.6)) (= CilX (K.RandomFloatInRange -0.12 0.12)) (= CilY (K.RandomFloatInRange -0.1 0.08)))
+    (if (ok $Cil)
+      (if (and (== $Cil>Stav 1) (> $Cil>Cas 0.12))
+        (= PohZa 0.3)
+        (= CilX (select int $Cil>UtokSmer :0 0.32 :1 -0.32 :2 0.0 :3 0.0))
+        (= CilY (select int $Cil>UtokSmer :0 0.05 :1 0.05 :2 0.38 :3 -0.25)))))
+  (= PohX (K.FInterpTo $PohX $CilX Dt 24.0)) (= PohY (K.FInterpTo $PohY $CilY Dt 24.0))
+  (= TvMrac (K.FInterpTo $TvMrac %Mrac Dt %V)) (= TvZuby (K.FInterpTo $TvZuby %Zuby Dt %V)) (= TvBol (K.FInterpTo $TvBol %Bol Dt %V))
+  (= TvCelist (K.FInterpTo $TvCelist %Celist Dt %V)) (= TvMrk (K.FInterpTo $TvMrk %Vicka Dt 40.0))
+  (!Krvavy (K.FClamp (- (* 1.15 (- 1.0 (/ (K.FMax 0.0 $Zivot) $ZivotMax))) 0.12) 0.0 1.0) (K.FClamp (- 1.0 (/ $Vydrz 85.0)) 0.0 1.0))
+  (if $Vousy (MaterialInstanceDynamic.SetScalarParameterValue $MatVousy :ParameterName "Celist" :Value $TvCelist))
+  (if (KismetStringLibrary.Contains $Vystroj " Head_2 " true false) (!Tvare $D_Head_2) (else (!Tvare $D_Head))))
 
 (fn Barvi (params (D :type <SKM>) (Latka :type <B>))
   (for _i (range (PrimitiveComponent.GetNumMaterials D))
     (bind _jm (KismetSystemLibrary.GetObjectName (PrimitiveComponent.GetMaterial D _i)))
+    (if (== _jm "MI_Knight2_face") (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatPlet))
+    (if (== _jm "MI_Knight2_body") (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatTelo))
     (if (== _jm "MI_Knight2_things_top")
       (if Latka (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatLatka) (else (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatVrch)))
      (elif (== _jm "MI_Knight2_thihgs_down_shield") (PrimitiveComponent.SetMaterial D :ElementIndex _i :Material $MatSpod)))))
@@ -84,7 +191,8 @@ BOJOVNIK = r"""
 @HLAVA@)
 
 (event self.ReceiveTick (params (DeltaSeconds))
-  (!Krok DeltaSeconds))
+  (!Krok DeltaSeconds)
+  (!Vyraz DeltaSeconds))
 
 (fn Sila (params (Kolik :type <F>))
   (= Vydrz (K.FMax 0.0 (- $Vydrz Kolik)))
@@ -729,30 +837,30 @@ HRAC = r"""
 
 # ---------------------------------------------------------------- pravidla kola
 REZIM_PROMENNE = "Kolo I 0 | Vyher I 0 | Hrac BOJ | Souper BOJ | Zaver ZAV"
-REZIM_FUNKCE = ["DalsiKolo", "Postav"]
+REZIM_FUNKCE = ["DalsiKolo", "Postav", "Portret"]
 ZBROJE = {"latka": (.1, .06, .22), "krouzky": (.38, .2, .16), "platy": (.47, .33, .18)}     # ochrana proti seku, bodu a tupé ráně
 # Hodnoty i styly odpovídají webové hře (hra/js/data.js); neuvedené zůstává podle SOUPER_PROMENNE.
 # odstin = posun barvy látky (0 až 1), syt = kolik barvy ubrat, jas = světlost; dily viz DILY
 SOUPERI = [
-    dict(jmeno="Vávra z Podlesí", titul="Zbrojnoš", tip="Po zásahu couvne, nenechte ho vydechnout.", zivot=70, zbroj="latka", dily="Head_2 Hend cloak boots belt_1 belt_3", odstin=0, syt=.45, jas=.55,
+    dict(jmeno="Vávra z Podlesí", VousyBarva=2, Strniste=.12, Spina=.25, Vlasy=.9, PletJas=.95, titul="Zbrojnoš", tip="Po zásahu couvne, nenechte ho vydechnout.", zivot=70, zbroj="latka", dily="Head_2 Hend cloak boots belt_1 belt_3", odstin=0, syt=.45, jas=.55,
          NaprahAI=.82, Cd=(1., 1.9), Kryt=.22, Dokonaly=.02, Uhyb=.04, Klam=0., Silny=.1, Kop=.05, RetezMax=1, Smery="UUURL", Odstup=(30, 90), Krouzeni=.4, SancTela=.04, Couva=True),
-    dict(jmeno="Ota Kovář", titul="Měšťan", tip="Tlačí se na tělo. Odstrčte ho, nebo ustupte stranou.", zivot=95, zbroj="latka", dily="Head Hend_short gloves cloak boots belt_2 bag", odstin=.55, syt=.7, jas=.3,
+    dict(jmeno="Ota Kovář", Vousy=True, VousyBarva=3, Strniste=.6, Spina=.9, Vlasy=.35, PletJas=.8, titul="Měšťan", tip="Tlačí se na tělo. Odstrčte ho, nebo ustupte stranou.", zivot=95, zbroj="latka", dily="Head Hend_short gloves cloak boots belt_2 bag", odstin=.55, syt=.7, jas=.3,
          NaprahAI=.8, Cd=(.8, 1.7), Kryt=.3, Dokonaly=.04, Uhyb=.02, Klam=0., Silny=.35, Kop=.15, RetezMax=2, Smery="UURL", Odstup=(0, 12), Krouzeni=.2, SancTela=.4, Tlaci=True, Meritko=1.03),
-    dict(jmeno="Jindra Sokol", titul="Zeman", tip="Bodne a odskočí. Zaútočte, když odskok skončí.", zivot=85, zbroj="krouzky", dily="Head_2 Hend helmet hauberk boots shield_down strap_2 belt_3",
+    dict(jmeno="Jindra Sokol", Strniste=.35, Spina=.25, titul="Zeman", tip="Bodne a odskočí. Zaútočte, když odskok skončí.", zivot=85, zbroj="krouzky", dily="Head_2 Hend helmet hauberk boots shield_down strap_2 belt_3",
          NaprahAI=.66, Cd=(.6, 1.4), Kryt=.36, Dokonaly=.08, Uhyb=.22, Klam=.08, Silny=.1, Kop=.05, RetezMax=2, Smery="DDLR", Odstup=(55, 100), Krouzeni=1., SancTela=.03, Odskok=.75, Pohyblivost=1.12, Meritko=.97),
-    dict(jmeno="Matouš Drvoštěp", titul="Lesák", tip="Když krvácí, zuří a obyčejná rána ho nezastaví. Kryjte se.", zivot=110, zbroj="latka", dily="Head Hend hood cloak boots belt_2 belt_3", odstin=.86, syt=.5, jas=.42,
+    dict(jmeno="Matouš Drvoštěp", Vousy=True, VousyBarva=2, Strniste=.7, Jizva=2, Spina=.7, PletJas=.84, titul="Lesák", tip="Když krvácí, zuří a obyčejná rána ho nezastaví. Kryjte se.", zivot=110, zbroj="latka", dily="Head Hend hood cloak boots belt_2 belt_3", odstin=.86, syt=.5, jas=.42,
          NaprahAI=.72, Cd=(.5, 1.1), Kryt=.16, Dokonaly=.03, Uhyb=.03, Klam=0., Silny=.3, Kop=.15, RetezMax=2, Smery="UULR", Odstup=(0, 25), Krouzeni=.3, SancTela=.25, Tlaci=True, Zurivost=.42, Meritko=1.06),
-    dict(jmeno="Hynek Věžník", titul="Purkrabí", tip="Drží si vás od těla. Projděte přes bodnutí k němu.", zivot=110, zbroj="krouzky", dily="Head Hend_short gloves helmet hood hauberk boots shield_down strap_2 belt_1 belt_2 belt_3", syt=.5, jas=.5,
+    dict(jmeno="Hynek Věžník", VousyBarva=3, Strniste=.75, Spina=.35, titul="Purkrabí", tip="Drží si vás od těla. Projděte přes bodnutí k němu.", zivot=110, zbroj="krouzky", dily="Head Hend_short gloves helmet hood hauberk boots shield_down strap_2 belt_1 belt_2 belt_3", syt=.5, jas=.5,
          NaprahAI=.74, Cd=(.55, 1.3), Kryt=.4, Dokonaly=.1, Uhyb=.05, Klam=.1, Silny=.25, Kop=.3, RetezMax=2, Smery="DDDUR", Odstup=(35, 60), Krouzeni=.35, SancTela=0., DrziOdstup=True),
-    dict(jmeno="Bořek z Havraní", titul="Rytíř", tip="Rád klame. Počkejte, jestli rána opravdu letí.", zivot=110, zbroj="krouzky", dily="Head_2 gloves hauberk_short helmet hood cloak boots shield_down strap_2 belt_1 belt_3", odstin=.5, syt=.25, jas=.3,
+    dict(jmeno="Bořek z Havraní", Vousy=True, VousyBarva=1, Strniste=.85, Spina=.2, PletSyt=.3, titul="Rytíř", tip="Rád klame. Počkejte, jestli rána opravdu letí.", zivot=110, zbroj="krouzky", dily="Head_2 gloves hauberk_short helmet hood cloak boots shield_down strap_2 belt_1 belt_3", odstin=.5, syt=.25, jas=.3,
          NaprahAI=.6, Cd=(.4, 1.1), Kryt=.42, Dokonaly=.15, Mistr=.03, Uhyb=.12, Klam=.34, Silny=.12, Kop=.15, RetezMax=3, Smery="ULRD", Odstup=(10, 60), Krouzeni=.6, SancTela=.1, Streh=(.45, 1.08)),
-    dict(jmeno="Mikeš Železný", titul="Kapitán žoldnéřů", tip="Jde na vás schovaný v krytu. Kopněte ho, nebo odstrčte mečem.", zivot=125, zbroj="platy", dily="Head gloves Hend_short helmet hood mask hauberk boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3", kov=.75,
+    dict(jmeno="Mikeš Železný", Strniste=.7, Jizva=3, Spina=.6, PletJas=.8, titul="Kapitán žoldnéřů", tip="Jde na vás schovaný v krytu. Kopněte ho, nebo odstrčte mečem.", zivot=125, zbroj="platy", dily="Head gloves Hend_short helmet hood mask hauberk boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3", kov=.75,
          NaprahAI=.64, Cd=(.4, 1.), Kryt=.36, Dokonaly=.12, Mistr=.04, Uhyb=.04, Klam=.14, Silny=.35, Kop=.3, RetezMax=3, Smery="UULR", Odstup=(0, 20), Krouzeni=.15, SancTela=.2, Zed=True, Meritko=1.04),
-    dict(jmeno="Jošt z Kamene", titul="Johanita", tip="Neútočte naprázdno. Minutou ránu potrestá hned.", zivot=125, zbroj="platy", dily="Head_2 gloves hauberk_short helmet hood cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_3", syt=1., jas=.14, kov=.6,
+    dict(jmeno="Jošt z Kamene", Vousy=True, VousyBarva=3, Strniste=.7, Spina=.3, PletSyt=.32, titul="Johanita", tip="Neútočte naprázdno. Minutou ránu potrestá hned.", zivot=125, zbroj="platy", dily="Head_2 gloves hauberk_short helmet hood cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_3", syt=1., jas=.14, kov=.6,
          NaprahAI=.6, Cd=(.7, 1.4), Kryt=.4, Dokonaly=.2, Mistr=.06, Uhyb=.08, Klam=.12, Silny=.25, Kop=.15, RetezMax=2, Smery="ULRD", Odstup=(35, 60), Krouzeni=.55, SancTela=.05, Tresta=1.),
-    dict(jmeno="Vilém z Růžového vrchu", titul="Mistr šermu", tip="Pamatuje si, odkud útočíte. Střídejte směry.", zivot=120, zbroj="platy", dily="Head gloves hauberk_short cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3", syt=.9, jas=1.1, kov=.8,
+    dict(jmeno="Vilém z Růžového vrchu", VousyBarva=1, Strniste=.25, Spina=.08, Vlasy=.95, PletJas=.95, titul="Mistr šermu", tip="Pamatuje si, odkud útočíte. Střídejte směry.", zivot=120, zbroj="platy", dily="Head gloves hauberk_short cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3", syt=.9, jas=1.1, kov=.8,
          NaprahAI=.55, Cd=(.35, .95), Kryt=.48, Dokonaly=.24, Mistr=.1, Uhyb=.14, Klam=.26, Silny=.15, Kop=.12, RetezMax=3, Smery="ULRD", Odstup=(20, 60), Krouzeni=.5, SancTela=.08, Uci=True, Tresta=.45),
-    dict(jmeno="Černý hrabě", titul="Šampion arény", tip="Když krvácí, začne zabíjet. Šetřete si výdrž.", zivot=150, zbroj="platy", dily="Head gloves hauberk_short helmet hood mask cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag", odstin=.5, syt=.55, jas=.1, kov=.16, spod=.14,
+    dict(jmeno="Černý hrabě", Vousy=True, VousyBarva=1, Strniste=.8, Jizva=3, Spina=.1, PletJas=.8, PletSyt=.5, titul="Šampion arény", tip="Když krvácí, začne zabíjet. Šetřete si výdrž.", zivot=150, zbroj="platy", dily="Head gloves hauberk_short helmet hood mask cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag", odstin=.5, syt=.55, jas=.1, kov=.16, spod=.14,
          NaprahAI=.5, Cd=(.3, .85), Kryt=.5, Dokonaly=.28, Mistr=.13, Uhyb=.12, Klam=.3, Silny=.25, Kop=.22, RetezMax=4, Smery="ULRD", Odstup=(20, 50), Krouzeni=.5, SancTela=.1, Uci=True, Tresta=.5, Zurivost=.35, Meritko=1.05),
 ]
 
@@ -819,6 +927,16 @@ REZIM = r"""
       (= Zaver _z)
       (if (== $Hrac>Stav 10) (`/Game/Klani/Souboj/BP_Zaver.Zacni` _z $Souper $Hrac)
        (else (`/Game/Klani/Souboj/BP_Zaver.Zacni` _z $Hrac $Souper))))))
+
+; pro fotky při ladění: kamera zblízka na obličej hráče (Koho 0) nebo soupeře (1), Uhel ve stupních od pohledu zepředu
+(fn Portret (params (Koho :type <I>) (Uhel :type <F>)) (locals (Kdo :type <BOJ>) (Hlava :type "Vector Structure") (Odkud :type "Vector Structure"))
+  (% Kdo (select int Koho :0 $Hrac :1 $Souper :!type "/Game/Klani/Souboj/BP_Bojovnik Object Reference"))
+  (if (ok %Kdo)
+    (% Hlava (+ (SceneComponent.GetSocketLocation (`/Game/Klani/Souboj/BP_Bojovnik.Mesh` %Kdo) "head") (K.MakeVector 0.0 0.0 4.0)))
+    (% Odkud (+ %Hlava (K.RotateAngleAxis (* (Actor.GetActorForwardVector %Kdo) 80.0) Uhel (0.0 0.0 1.0))))
+    (bind _p (|SpawnActorFromClass :Class "/Game/Klani/Souboj/BP_Zaver.BP_Zaver_C" :SpawnTransform (K.MakeTransform %Odkud (K.FindLookAtRotation %Odkud %Hlava) (1 1 1)) :CollisionHandlingOverride "AlwaysSpawn"))
+    (CameraComponent.SetFieldOfView (`/Game/Klani/Souboj/BP_Zaver.Kamera` _p) 32.0)
+    (PlayerController.SetViewTargetWithBlend (GameplayStatics.GetPlayerController 0) :NewViewTarget _p :BlendTime 0.0 :BlendFunc "VTBlend_Linear" :BlendExp 0.0 :bLockOutgoing false)))
 
 ; po výhře další soupeř, po prohře stejný znovu; aréna se nenačítá znovu, takže zůstane i zvolený pohled
 (fn DalsiKolo
@@ -1108,4 +1226,7 @@ def hotovo(text):
         text = text.replace(a, b)
     text = text.replace("@MEC@", MEC).replace("@KOLIK@", str(len(SOUPERI))).replace("@SOUPERI@", _nastav_soupere())
     text = text.replace("@DILY@", "\n".join(f'  (!Dil $D_{d} " {d} ")' for d in DILY))
-    return text.replace("@HLAVA@", "\n".join(f"  (PrimitiveComponent.SetOwnerNoSee $D_{d} :bNewOwnerNoSee Ano)" for d in DILY_HLAVY))
+    text = text.replace("@BARVY@", " ".join(f":{i} (K.MakeColor {r} {g} {b} 1.0)" for i, (r, g, b) in enumerate(oblicej.BARVY)))
+    jmena = TVARE_JMENA or {t: t for t in tvary()}
+    text = text.replace("@TVARE@", "\n".join(f'  (SkeletalMeshComponent.SetMorphTarget D :MorphTargetName "{jmena[t]}" :Value {v} :bRemoveZeroWeight true)' for t, v in tvary().items() if jmena.get(t)) or "  _")
+    return text.replace("@HLAVA@", "\n".join(f"  (PrimitiveComponent.SetOwnerNoSee ${d} :bNewOwnerNoSee Ano)" for d in [f"D_{d}" for d in DILY_HLAVY] + ["PlnyVous"]))
