@@ -68,6 +68,7 @@ def promenne(bp, popis):
             typ = typ[0] if isinstance(typ, tuple) else typ
             if not BEL.add_member_variable(bp, c[0], typ):
                 raise RuntimeError(f"proměnná {c[0]} ({c[1]}) nejde přidat")
+        BEL.set_blueprint_variable_instance_editable(bp, c[0], True)
         if len(c) > 2:
             vychozi[c[0]] = {"F": float, "I": int, "B": lambda x: x == "1"}[c[1]](c[2])
     return vychozi
@@ -154,6 +155,8 @@ def hodnoty(b, vychozi):
                 cdo.set_editor_property(k, False)
             for sada, jmena in SADY.items():
                 cdo.set_editor_property(sada, [EAL.load_asset(f"{ZV}/{n}") for n in sorted(x.split("/")[-1].split(".")[0] for x in EAL.list_assets(ZV)) if n[2:].rsplit("_", 1)[0] in jmena.split()])
+        if jm == "BP_Souper":
+            cdo.set_editor_property("auto_possess_ai", unreal.AutoPossessAI.PLACED_IN_WORLD_OR_SPAWNED)
         if jm == "BP_Hrac":
             nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy"})
         if jm == "BP_Rezim":

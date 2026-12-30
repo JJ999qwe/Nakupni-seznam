@@ -398,7 +398,7 @@ SOUPER = r"""
 
 # ---------------------------------------------------------------- hráč
 HRAC_PROMENNE = """
-MysX F 0 | MysY F 0 | PohledX F 0 | PohledY F 0 | Otres F 0 | StojDo F -9 | ZOci B 0 | Ovladac B 0 | Rozhlednuti ROT | Konec B 0 | KonecCas F 0
+MysX F 0 | MysY F 0 | PohledX F 0 | PohledY F 0 | Otres F 0 | StojDo F -9 | ZOci B 0 | Ovladac B 0 | Zkouska B 0 | Konec B 0 | KonecCas F 0
 """
 HRAC_FUNKCE = ["Ovladani", "Kamerovani", "Zastav", "Ohlas", "PrepniOci"]
 HRAC_PREPSANE = ["Udalost"]
@@ -431,7 +431,7 @@ HRAC = r"""
 
 (event self.ReceiveTick (params (DeltaSeconds))
   (if (and (> $StojDo 0.0) (> (GameplayStatics.GetRealTimeSeconds) $StojDo)) (= StojDo -9.0) (GameplayStatics.SetGlobalTimeDilation :TimeDilation 1.0))
-  (!Ovladani DeltaSeconds)
+  (if (not $Zkouska) (!Ovladani DeltaSeconds))
   (parent.ReceiveTick DeltaSeconds)
   (!Kamerovani DeltaSeconds))
 
@@ -439,8 +439,8 @@ HRAC = r"""
   (% X (- (? (PlayerController.IsInputKeyDown @PC@ "D") 1.0 0.0) (? (PlayerController.IsInputKeyDown @PC@ "A") 1.0 0.0)))
   (% Y (- (? (PlayerController.IsInputKeyDown @PC@ "W") 1.0 0.0) (? (PlayerController.IsInputKeyDown @PC@ "S") 1.0 0.0)))
   (= Beh (or (PlayerController.IsInputKeyDown @PC@ "LeftShift") (and $Beh $Ovladac)))
-  (bind (_lx _ly) (PlayerController.GetInputAnalogStickState @PC@ "CLS_LeftStick"))
-  (bind (_rx _ry) (PlayerController.GetInputAnalogStickState @PC@ "CLS_RightStick"))
+  (bind _lx (PlayerController.GetInputAnalogKeyState @PC@ "Gamepad_LeftX")) (bind _ly (PlayerController.GetInputAnalogKeyState @PC@ "Gamepad_LeftY"))
+  (bind _rx (PlayerController.GetInputAnalogKeyState @PC@ "Gamepad_RightX")) (bind _ry (PlayerController.GetInputAnalogKeyState @PC@ "Gamepad_RightY"))
   (if (> (+ (K.Abs _lx) (K.Abs _ly)) 0.25) (% X _lx) (% Y _ly) (= Ovladac true))
   (if (and $Ovladac (< (K.Abs %Y) 0.3)) (= Beh false))
   (= Vpravo %X)
@@ -670,9 +670,11 @@ ANIMACE_GRAF = "(animgraph `AnimGraph`\n" + "\n".join([
     "(bind Nohy (`TwoWayBlend` :`A` Klid :`B` Kroky :`Alpha` (`self.Chuze`) :`bAlwaysUpdateChildren` true))",
     _seq("KrytR", "kryt_R", ":`bLoopAnimation` true"), _seq("KrytL", "kryt_L", ":`bLoopAnimation` true"), _seq("KrytU", "kryt_U", ":`bLoopAnimation` true"),
     "(bind Kryty (`BlendListByInt` :`BlendPose_0` KrytR :`BlendPose_1` KrytL :`BlendPose_2` KrytU :`ActiveChildIndex` (`self.KrytSmer`) :`BlendTime` [0.1 0.1 0.1]))",
-    "(bind Zvedni (`TwoWayBlend` :`A` Nohy :`B` Kryty :`Alpha` (`self.KrytVaha`)))",
+    "(bind Uloz (`SaveCachedPose` :`Pose` Nohy :`CacheName` \"Nohy\"))",
+    "(bind Nohy1 (`UseCachedPose` :`Cache` \"Nohy\"))", "(bind Nohy2 (`UseCachedPose` :`Cache` \"Nohy\"))",
+    "(bind Zvedni (`TwoWayBlend` :`A` Nohy1 :`B` Kryty :`Alpha` (`self.KrytVaha`)))",
     "(bind Horni (`Slot` :`Source` Zvedni :`SlotName` \"Horni\"))",
-    "(bind Telo (`LayeredBoneBlend` :`BasePose` Nohy :`BlendPoses_0` Horni :`LayerSetup` [(struct :`BranchFilters` [(struct :`BoneName` \"spine_01\" :`BlendDepth` 2)])] :`BlendWeights` [1.0] :`bMeshSpaceRotationBlend` true))",
+    "(bind Telo (`LayeredBoneBlend` :`BasePose` Nohy2 :`BlendPoses_0` Horni :`LayerSetup` [(struct :`BranchFilters` [(struct :`BoneName` \"spine_01\" :`BlendDepth` 2)])] :`BlendWeights` [1.0] :`bMeshSpaceRotationBlend` true))",
     "(bind Cele (`Slot` :`Source` Telo :`SlotName` \"DefaultSlot\"))",
     _seq("PadZ", "pad_vzad", ":`bLoopAnimation` false"), _seq("PadP", "pad_vpred", ":`bLoopAnimation` false"),
     "(bind Pady (`BlendListByBool` :`BlendPose_0` PadP :`BlendPose_1` PadZ :`bActiveValue` (`self.PadVpred`) :`BlendTime` [0.0 0.0]))",

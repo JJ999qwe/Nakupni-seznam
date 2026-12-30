@@ -63,7 +63,7 @@ def hlava(t):
         t = "KismetMathLibrary." + t[2:]
     if t[0] == "!" and len(t) > 1 and t != "!=":
         t = "self." + t[1:]
-    if t[0] not in "`:" and ("." in t[1:] or t[0] == "|" or t.startswith("/Game")) and not t.startswith((".x", ".y", ".z", ".p", ".r")):
+    if t[0] not in "`:-0123456789" and ("." in t[1:] or t[0] == "|" or t.startswith("/Game")) and not t.startswith((".x", ".y", ".z", ".p", ".r")):
         return f"`{t}`"
     return atom(t)
 
@@ -96,7 +96,15 @@ def pis(n):
             return "(select int " + pis(a[1]) + "".join(f' :`{i}` "{POHYBY}{a[0]}_{s}.A_{a[0]}_{s}"' for i, s in enumerate(smery)) + ' :!type "AnimSequence Object Reference")'
         if h == "event" or h == "fn":
             return "(" + h + " `" + a[0].strip("`") + "` " + "\n  ".join(pis(x) for x in a[1:]) + ")"
-        return "(" + " ".join([hlava(h)] + [pis(x) for x in a]) + ")"
+        if h in ("if", "elif"):                                                  # další větve patří dovnitř té předchozí
+            i = next((i for i, x in enumerate(a) if isinstance(x, list) and x[1:2] == ["elif"]), None)
+            if i is not None and a[i+1:]:
+                a = a[:i] + [a[i] + a[i+1:]]
+        v = [pis(x) for x in a]
+        m = re.match(r"`?((?:/Game/)?\w[\w/]*)\.\w+`?$", h)                     # volání s pojmenovanými vstupy: i cíl se píše jménem
+        if m and v and not v[0].startswith((":", "(:")) and any(x.startswith(":`") for x in v[1:]) and not m.group(1).startswith(("K", "GameplayStatics", "self", "parent", "local")):
+            v.insert(0, ":`self`")
+        return "(" + " ".join([hlava(h)] + v) + ")"
     return "(" + " ".join(pis(x) for x in telo) + ")"
 
 
