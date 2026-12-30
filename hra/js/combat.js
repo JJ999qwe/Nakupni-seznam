@@ -14,7 +14,7 @@ class Fighter {
   get dead() { return this.state === 'dead'; }
   maxSt() { return 45 + 55 * Math.max(0, this.hp) / this.maxHp; }
   use(n) { if (this.spec.inf) return; this.st = Math.max(0, this.st - n); this.lastUse = NOW; }
-  go(s) { if (s === 'wind') { this.bounce = 0; this.vary.setFromEuler(new T3.Euler(rand(-.13, .13), rand(-.1, .1), rand(-.13, .13))); } this.state = s; this.t = 0; this.from.p.copy(this.cur.p); this.from.q.copy(this.cur.q); }
+  go(s) { if (s === 'wind') { this.bounce = 0; this.vary.setFromEuler(new T3.Euler(rand(-.13, .13), rand(-.1, .1), rand(-.13, .13))); } this.state = s; this.t = 0; if (s !== 'dead') this.landed = false; this.from.p.copy(this.cur.p); this.from.q.copy(this.cur.q); }
   dist(o) { return Math.hypot(o.pos.x - this.pos.x, o.pos.z - this.pos.z); }
   angTo(o) { return Math.atan2(-(o.pos.x - this.pos.x), -(o.pos.z - this.pos.z)); }
   angErr(o) { const d = this.angTo(o) - this.yaw; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); }
@@ -103,7 +103,7 @@ class Fighter {
     if (vary > 0) { _q.identity().slerp(this.vary, vary); to.q.premultiply(_q); }
     Spr.vec(cur.p, this.cv, to.p, w, z1, dt); Spr.quat(cur.q, this.cw, to.q, w, z1, dt); const ws = S === 'dead' ? 7 : this.blocking ? 24 : 11; Spr.vec(this.scur.p, this.sv, sh.p, ws, .75, dt); Spr.quat(this.scur.q, this.sw, sh.q, ws, .75, dt); this.kickK = kick;
     const v = this.view; if (this.isPlayer) v.set(cur, this.scur, { kick, br: Math.sin(uTime.value * (1.7 + (1 - this.st / 100) * 2.4)) * (.002 + (1 - this.st / 100) * .007) }); else { v.root.position.set(this.pos.x, v.root.position.y, this.pos.z); v.root.rotation.y = this.yaw; v.root.rotation.order = 'YXZ'; v.set(cur, this.scur, { vx: this.vel.x, vz: this.vel.z, hip: hip ?? tw * .5, twist: tw, lean: ln, roll: rl, crouch: cr, shift, kick, step: step ? (z === 'D' ? 1.25 : 1) : 0, lead: this.lead, rush, w: bw, stun: S === 'stun', tired: 1 - this.st / 100, dead: this.deadT, back: this.fallBack, free: fr, limp: this.limp }, dt); }
-    if (this.dead) for (const [t, e] of [[.36, 'knees'], [1.02, 'land']]) if (this.deadT >= t && this.deadT - dt < t) this.game.on(e, this);
+    if (this.dead) { if (!this.fallBack && this.deadT >= .36 && this.deadT - dt < .36) this.game.on('knees', this); if (!this.landed && (v.fall ? v.fall.down || this.deadT > 1.4 : this.isPlayer && this.deadT >= 1.02)) { this.landed = true; this.game.on('land', this); } }
   }
 
   // ---- vyhodnocení zásahu ----

@@ -18,7 +18,7 @@ const STEPS = [
 ];
 
 const SCENES = [['louka', 'day'], ['hrad', 'grey'], ['louka', 'rain'], ['hrad', 'dusk'], ['louka', 'dusk'], ['hrad', 'night']]; // přežití střídá místa po dvou vlnách
-const free = o => o.traverse(m => m.geometry && m.geometry.dispose()); // uvolní geometrii z grafické paměti
+const free = o => o.traverse(m => { const g = m.geometry; if (!g) return; if (m.isSkinnedMesh) m.skeleton.dispose(); if (g.userData.shared) { if (!g.userData.own) return; for (const k in g.attributes) if (k !== 'dmg') g.deleteAttribute(k); g.index = null; } g.dispose(); }); // uvolní geometrii z grafické paměti; společná síť zbroje zůstává
 const Game = {
   phase: 'menu', diff: DIFFS.rytirska, foes: [], ais: [], me: null, zone: 'R', keys: {}, joy: null, ax: 0, ay: 0, trauma: 0, slowK: 1, slowT: 0, stop: 0, camYaw: 0, camPitch: 0, roll: 0, cv: [0, 0], ck: [0, 0], lag: [0, 0, 0], lookX: 0, lookY: 0, holding: false, sprint: false,
 

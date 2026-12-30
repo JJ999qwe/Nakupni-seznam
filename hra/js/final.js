@@ -61,12 +61,12 @@ const Final = {
     if (F.stab) { if (F.t - F.hitT < .38) A.t = Math.min(A.t, .15); else { F.stab = false; A.atk = null; A.kicked = false; A.go('kick'); } }
     if (F.spin && V.state === 'dead') { const q = F.spin * (1 - Math.exp(-dt * 4.2)); V.yaw += q; F.spin -= q; }
     A.update(dt); if (V.state === 'dead' && F.hold) V.deadT = Math.min(V.deadT, .4 - dt); V.update(dt); for (const f of G.foes) if (f !== A && f !== V) { f.want.set(0, 0, 0); f.update(dt); }
-    if (F.landS === undefined) { if (V.state === 'dead' && V.deadT > 1.02) this.landed(); } else if (!F.cheer && F.s - F.landS > .45) { F.cheer = true; A.atk = null; A.go('win'); }
+    if (F.landS === undefined) { if (V.state === 'dead' && (V.landed || V.deadT > 1.6)) this.landed(); } else if (!F.cheer && F.s - F.landS > .45) { F.cheer = true; A.atk = null; A.go('win'); }
     if ((F.br = (F.br ?? 1.1) - dt) < 0) { F.br = 1.05; const d = new V3(-Math.sin(A.yaw), -.15, -Math.cos(A.yaw)); World.emit(new V3(A.pos.x, 1.56, A.pos.z).addScaledVector(d, .24), d, 5, 'breath'); }
     this.camera(G, real); World.scene.updateMatrixWorld();
   },
   camera(G, real) { // nejdřív zezadu ze strany, po ráně zblízka, nakonec od země na vítěze
-    const F = this.on, c = G.cam, C = F.cam, { A, V, u } = F, st = F.landS !== undefined ? 2 : F.hitS !== undefined ? 1 : 0, w = { sek: 1.55, shora: 1.7, bod: 1.5, sam: 1.75 }[F.kind], fl = sm(.42, 1.02, V.deadT) * .8 * (V.fallBack ? 1 : -1), L = _fl.set(V.pos.x + Math.sin(V.yaw) * fl, 0, V.pos.z + Math.cos(V.yaw) * fl), gap = Math.hypot(L.x - A.pos.x, L.z - A.pos.z);
+    const F = this.on, c = G.cam, C = F.cam, { A, V, u } = F, st = F.landS !== undefined ? 2 : F.hitS !== undefined ? 1 : 0, w = { sek: 1.55, shora: 1.7, bod: 1.5, sam: 1.75 }[F.kind], fl = sm(V.fallBack ? .2 : .42, V.fallBack ? .85 : 1.02, V.deadT) * .8 * (V.fallBack ? 1 : -1), L = _fl.set(V.pos.x + Math.sin(V.yaw) * fl, 0, V.pos.z + Math.cos(V.yaw) * fl), gap = Math.hypot(L.x - A.pos.x, L.z - A.pos.z);
     const to = st === 2 ? { a: 2.12 + (REDUCED ? 0 : Math.min(3, F.s - F.landS) * .05), r: Math.max(3.2, 1.7 + gap * .85), h: .62, y: .98, f: .5, fov: 41 } : st ? { a: w, r: Math.max(2.7, 1.25 + gap), h: 1.2, y: F.kind === 'shora' || V.deadT > .3 ? .82 : 1.12, f: .54, fov: 36 } : { a: 1.3, r: 2.95, h: 1.42, y: F.hold ? 1.02 : 1.2, f: .55, fov: 36 };
     const q = 1 - Math.exp(-real * (st === 2 ? 1.5 : 2.1) * (F.fast ? 3 : 1)); if (REDUCED) { if (F.st !== st) Object.assign(C, to); } else for (const k in to) C[k] += (to[k] - C[k]) * q; F.st = st;
     const s = Math.sin(C.a) * F.side, o = -Math.cos(C.a), px = u.x * o - u.z * s, pz = u.z * o + u.x * s, T = new V3().lerpVectors(A.pos, L, C.f); this.trauma = 0; G.trauma = Math.max(0, G.trauma - real * 1.9); const n = G.trauma ** 2, t = F.s, hx = REDUCED ? 0 : Math.sin(t * 1.7) * .012 + Math.sin(t * 41) * n * .05, hy = REDUCED ? 0 : Math.sin(t * 2.3 + 1) * .01 + Math.sin(t * 53) * n * .05;

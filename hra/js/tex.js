@@ -5,7 +5,7 @@ const Scan = {
   on: false, t: {}, done: 0, all: 1,
   load(say) {
     if (location.protocol === 'file:') return Promise.resolve();
-    const L = Object.entries(POVRCHY).flatMap(([k, o]) => ['c', 'n'].filter(q => o[q]).map(q => [k + '_' + q, q])).concat(HLAVY.faces.map(k => ['tvar_' + k, 'c'])); this.all = L.length;
+    const L = Object.entries(POVRCHY).flatMap(([k, o]) => ['c', 'n'].filter(q => o[q]).map(q => [k + '_' + q, q])).concat([0, 1, 2].map(i => [`rytir${i}_n`, 'n']), HLAVY.faces.map(k => ['tvar_' + k, 'c'])); this.all = L.length;
     const img = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; }), file = (n, q) => `tex/${n}.${q === 'c' ? 'webp' : 'jpg'}`;
     // uzavřený rám může obrázky brát jako cizí a texturu z nich zakázat; pak se soubory stáhnou jako data
     const probe = img(file(...L[L.length - 1])).then(i => { const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0, 1, 1); try { c.getImageData(0, 0, 1, 1); return false; } catch { return true; } });

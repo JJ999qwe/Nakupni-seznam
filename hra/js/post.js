@@ -26,20 +26,23 @@ function worn(m, o = {}) {
   o = Object.assign({ rust: 0, mud: .5, dent: .0012, scale: 1, grime: .5, metal: m.metalness > .5, s: '', r: 0, k: 1 }, o); const f = x => Number(x).toFixed(5); if (o.metal) METALS.add(m);
   const S0 = { ocel: 5, latka: 4.2, kuze: 5.5, nasada: 3.2, drevo: .8, omitka: .45, skala: .9, hlina: 1, krouzky: 0 }, rep = o.r || S0[o.s] || 1;
   m.onBeforeCompile = s => {
-    const sc = Scan.on && o.s, mail = o.s === 'krouzky', uv = mail || o.uv, st = sc && o.metal, so = sc && !o.metal; // st = plech a kroužky, so = látka, kůže, dřevo
-    s.uniforms.uWet = uWet; // dmg = poškození v souboji: x krev, y promáčknutí, z bláto (doplňuje knight.js); bh = výška na stojícím těle, aby ležící nebyl celý od bláta
-    s.vertexShader = 'attribute vec3 dmg;attribute float bh;varying float vBH;varying vec3 vOP,vWP,vDm,vON,vAX,vAY;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vDm=dmg;vON=objectNormal;vOP=transformed*${f(o.scale)};${o.metal ? 'transformed-=normal*dmg.y*.011;' : ''}vec4 wq=vec4(transformed,1.);mat3 ax=mat3(modelViewMatrix);
+    const sc = Scan.on && o.s, bk = sc && o.bk, mail = o.s === 'krouzky', uv = mail || o.uv, st = sc && o.metal, so = sc && !o.metal; // st = plech a kroužky, so = látka, kůže, dřevo
+    s.uniforms.uWet = uWet; if (bk) s.uniforms.t_rytir = { value: Scan.t['rytir' + m.userData.rt + '_n'] }; // dmg = poškození v souboji: x krev, y promáčknutí, z bláto (doplňuje knight.js); bh = výška na stojícím těle, aby ležící nebyl celý od bláta
+    s.vertexShader = 'attribute vec3 dmg;attribute float bh;varying float vBH;varying vec3 vOP,vWP,vDm,vON,vAX,vAY;' + (bk ? 'varying vec2 vRU;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vDm=dmg;vON=objectNormal;vOP=transformed*${f(o.scale)};${o.metal ? 'transformed-=normal*dmg.y*.011;' : ''}vec4 wq=vec4(transformed,1.);mat3 ax=mat3(modelViewMatrix);float bH=bh;${bk ? 'vRU=uv;' : ''}
+      #ifdef USE_SKINNING
+      vON=normal;bH=10.+position.y;wq=skinMatrix*wq;ax=ax*mat3(skinMatrix);
+      #endif
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq;vOP=vOP*length(instanceMatrix[1].xyz)+instanceMatrix[3].xyz*3.;ax=ax*mat3(instanceMatrix);
       #endif
-      vAX=normalize(ax[0]);vAY=normalize(ax[1]);vWP=(modelMatrix*wq).xyz;vBH=bh>5.?bh-10.:vWP.y;`);
-    s.fragmentShader = 'uniform float uWet;varying float vBH;varying vec3 vOP,vWP,vDm,vON,vAX,vAY;' + NOISE + BUMP + (sc ? Scan.bind(s, st ? ['ocel_n', ...(mail ? ['krouzky_n'] : [])] : [o.s + '_n']) + TRI : '') + s.fragmentShader.replace('#include <map_fragment>', sc && mail ? '' : sc && uv && o.pl ? `vec2 wu=vMapUv,wx=dFdx(wu),wy=dFdy(wu);float pk=wu.x*${f(o.pl)},pi=floor(pk),pe=min(fract(pk),1.-fract(pk)),ps=smoothstep(0.,.045,pe);
+      vAX=normalize(ax[0]);vAY=normalize(ax[1]);vWP=(modelMatrix*wq).xyz;vBH=bH>5.?bH-10.:vWP.y;`);
+    s.fragmentShader = 'uniform float uWet;varying float vBH;varying vec3 vOP,vWP,vDm,vON,vAX,vAY;' + (bk ? 'varying vec2 vRU;uniform sampler2D t_rytir;' : '') + NOISE + BUMP + (sc ? Scan.bind(s, st ? ['ocel_n', ...(mail ? ['krouzky_n'] : [])] : [o.s + '_n']) + TRI : '') + s.fragmentShader.replace('#include <map_fragment>', sc && mail ? '' : sc && uv && o.pl ? `vec2 wu=vMapUv,wx=dFdx(wu),wy=dFdy(wu);float pk=wu.x*${f(o.pl)},pi=floor(pk),pe=min(fract(pk),1.-fract(pk)),ps=smoothstep(0.,.045,pe);
       wu+=vec2(h3(vec3(pi,3.,1.))*3.,h3(vec3(pi,8.,2.))*5.);diffuseColor.rgb*=textureGrad(map,wu,wx,wy).rgb*(.68+.64*h3(vec3(pi,1.,5.)))*(.22+.78*ps);` : '#include <map_fragment>').replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-      float wa=fb(vOP*7.+2.),wb=fb(vOP*38.),wm=0.;
+      float wa=fb(vOP*7.+2.),wb=fb(vOP*38.),wm=0.;${bk ? 'vec3 bk=texture2D(t_rytir,vRU).rgb;float kt=smoothstep(.95,.35,bk.b);' : ''}
       ${sc ? `vec3 tw=triW(vON),gg=vec3(0.);` : ''}
       ${st ? `vec3 q1=${o.pol ? `triC(t_ocel_n,vOP.yxz*vec3(${f(rep * .5)},${f(rep * 1.6)},${f(rep * 1.6)}),tw.yxz)` : `triC(t_ocel_n,vOP*${f(rep)},tw)`},q2=triC(t_ocel_n,vOP.zxy*${f(rep * 2.3)}+.37,tw.zxy);
-      vec3 nx=dFdx(vON),ny=dFdy(vON),px=dFdx(vOP),py=dFdy(vOP);float cv=clamp((dot(nx,px)+dot(ny,py))/max(dot(px,px)+dot(py,py),1e-9)*.006,-1.,1.);
+      vec3 nx=dFdx(vON),ny=dFdy(vON),px=dFdx(vOP),py=dFdy(vOP);float cv=clamp((dot(nx,px)+dot(ny,py))/max(dot(px,px)+dot(py,py),1e-9)*.006,-1.,1.);${bk ? 'cv=clamp(cv-kt*.26,-1.,1.);' : ''}
       float brs=q1.r*.55+q2.r*.45,blo=q2.g*.5+q1.g*.5;
       roughnessFactor=clamp(roughnessFactor-(brs-.5)*${o.pol ? '.34' : '.42'}-(blo-.5)*${o.pol ? '.16' : '.36'}+(wa-.5)*.3,.13,1.);
       diffuseColor.rgb*=${o.pol ? '(.88+.2*wa)*(.94+.12*blo)*(.88+.24*brs)' : '(.72+.48*wa)*(.84+.32*blo)*(.92+.16*brs)'};diffuseColor.rgb*=mix(vec3(1.),vec3(.94,.97,1.03),smoothstep(.45,.62,wa));
@@ -52,15 +55,18 @@ function worn(m, o = {}) {
       float wr=smoothstep(${f(1 - o.rust)},${f(1.12 - o.rust * .7)},wa*.62+wb*.55);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.05,.022,.012),vec3(.2,.085,.035),wb),wr);metalnessFactor*=1.-wr*.9;roughnessFactor=mix(roughnessFactor,.92,wr);`
       : `${so ? `${uv ? `vec3 km=${o.pl ? `textureGrad(t_${o.s}_n,wu,wx,wy)` : `texture2D(t_${o.s}_n,vMapUv)`}.rgb;gL=km.b;` : `tri(t_${o.s}_n,vOP*${f(rep)},tw);gg=gN;`}diffuseColor.rgb*=mix(1.,gL*2.,${{ latka: '.62', kuze: '.8', nasada: '.85', drevo: '.7', omitka: '.7', skala: '.75', hlina: '.7' }[o.s] || '.6'});${o.s === 'kuze' ? 'roughnessFactor=clamp(roughnessFactor-(gL-.45)*.9,.3,1.);' : o.s === 'nasada' ? 'roughnessFactor=clamp(roughnessFactor-(gL-.5)*.3-.12,.3,1.);' : ''}` : ''}
       diffuseColor.rgb*=mix(1.,.42+wa*.95,${f(o.grime)});diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.52,.4),smoothstep(.52,.75,wb)*${f(o.grime * .7)});`}
+      ${bk ? 'diffuseColor.rgb*=1.-.36*kt;' : ''}
       ${o.mud ? `wm=smoothstep(-.12,.3,(${f(o.mud)}-vBH)/${f(o.mud)}*.75+(wa-.62)*1.5+(wb-.5)*.7);float wet=smoothstep(.42,.6,n3(vWP*5.));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.105,.074,.047),vec3(.045,.03,.02),wet),wm);metalnessFactor*=1.-wm;roughnessFactor=mix(roughnessFactor,mix(.95,.42,wet),wm);` : ''}
       ${o.metal ? 'roughnessFactor*=1.-uWet*.25*wa;' : `diffuseColor.rgb*=1.-uWet*.38;roughnessFactor*=1.-uWet*(.25+.4*wa);`}
       if(vDm.x+vDm.y+vDm.z>.004){float dk=n3(vOP*vec3(95.,420.,95.));
       ${o.metal ? 'diffuseColor.rgb=mix(diffuseColor.rgb*(1.-vDm.y*.45),vec3(.62,.62,.6),smoothstep(.58,.8,dk)*smoothstep(.12,.7,vDm.y));roughnessFactor=mix(roughnessFactor,.34,smoothstep(.5,.8,dk)*vDm.y);' : 'diffuseColor.rgb=mix(diffuseColor.rgb*(1.-vDm.y*.55),vec3(.34,.26,.17),smoothstep(.62,.8,dk)*smoothstep(.2,.8,vDm.y));'}
       float dm=smoothstep(.3,.55,vDm.z*(.45+wa));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.053,.034)*(.7+wb*.6),dm);metalnessFactor*=1.-dm;roughnessFactor=mix(roughnessFactor,.7,dm);
       float bn=n3(vOP*vec3(74.,11.,74.)+3.)*.62+n3(vOP*vec3(31.,26.,31.)+8.)*.38,bl=smoothstep(.36,.47,vDm.x*(.1+1.3*bn));diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.115,.007,.005),vec3(.04,.004,.003),wb),bl*.95);metalnessFactor*=1.-bl*.9;roughnessFactor=mix(roughnessFactor,.46,bl);}`)
+      .replace('#include <aomap_fragment>', bk ? 'reflectedLight.indirectDiffuse*=mix(.25,1.,bk.b);reflectedLight.indirectSpecular*=mix(.3,1.,bk.b);reflectedLight.directSpecular*=mix(1.,smoothstep(0.,.6,bk.b),.7);' : '#include <aomap_fragment>')
       .replace('#include <normal_fragment_maps>', `${sc && m.bumpMap ? '' : '#include <normal_fragment_maps>'}
       ${so || st ? `vec3 vAZ=cross(vAX,vAY);${so && !uv ? `normal=tilt(normal,vAX*gg.x+vAY*gg.y+vAZ*gg.z,${f(o.k)}*(1.-wm*.7));` : ''}` : ''}
       ${sc && uv ? `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec2 ux=dFdx(vMapUv),uy=dFdy(vMapUv);vec3 T=normalize(dx*uy.y-dy*ux.y),B=normalize(dy*ux.x-dx*uy.x);float sg=sign(ux.x*uy.y-uy.x*ux.y);vec2 kn=(km.xy*2.-1.)*(1.-wm*.6)*${f(o.k)};if(abs(ux.x*uy.y-uy.x*ux.y)>1e-14)normal=normalize(normal*sqrt(max(.08,1.-dot(kn,kn)))+(T*kn.x+B*kn.y)*sg);}` : ''}
+      ${bk ? `{vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);vec2 ux=dFdx(vRU),uy=dFdy(vRU);float dt=ux.x*uy.y-uy.x*ux.y;vec2 kn=(bk.xy*2.-1.)*(1.-wm*.4);if(abs(dt)>1e-16){vec3 T=normalize(dx*uy.y-dy*ux.y),B=normalize(dy*ux.x-dx*uy.x);normal=normalize(normal*sqrt(max(.05,1.-dot(kn,kn)))+(T*kn.x+B*kn.y)*sign(dt));}}` : ''}
       normal=bumpN(normal,-vViewPosition,wa*${f(o.dent * 4)}+wb*${f(o.dent)}+wm*wb*.006-vDm.y*(.006+.008*wa)${st && !mail ? `+(q1.b-.5)*${o.pol ? '.00004' : '.00016'}-wr*(1.-q2.b)*.0012` : ''});`);
   };
   m.customProgramCacheKey = () => 'worn' + Scan.on + JSON.stringify(o); return m;
