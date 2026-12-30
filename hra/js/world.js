@@ -108,7 +108,7 @@ function waveMat(m, amp = .12) { // vlající látka: ohyb roste od žerdi
 const World = {
   init(low) {
     const scene = this.scene = new T3.Scene(); this.low = low;
-    if (low) scene.fog = new T3.Fog('#c7d3d2', 8, 120);
+    if (low) scene.fog = Krajina.on ? new T3.Fog('#c7d3d2', 14, 380) : new T3.Fog('#c7d3d2', 8, 120);
     const sky = this.sky = new T3.Mesh(new T3.SphereGeometry(500, 32, 20), skyMat); sky.frustumCulled = false; scene.add(sky);
     this.sun = new T3.DirectionalLight('#fff', 3); const sh = this.sun.shadow; this.sun.castShadow = true; sh.mapSize.set(low ? 1024 : 4096, low ? 1024 : 4096);
     Object.assign(sh.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 70 }); sh.bias = -.0006; sh.normalBias = .03; sh.radius = 26;
@@ -129,6 +129,7 @@ const World = {
     u.top.value.set(s.top); u.hor.value.set(s.hor); u.sun.value.set(s.sun); u.dir.value.set(s.dir[0], this.stone ? Math.max(.82, s.dir[1]) : s.dir[1], s.dir[2]).normalize(); u.cl.value = s.cloud;
     this.sun.color.set(s.sun); this.sun.intensity = s.int; this.sun.position.copy(u.dir.value).multiplyScalar(34);
     this.hemi.intensity = this.low ? s.amb + .5 : s.amb; if (!this.low) { const p = Post.u, c = new T3.Color(s.sun).multiplyScalar(s.int * .32); p.fc.value.set(s.fog); p.sc.value.copy(c); p.sd.value.copy(u.dir.value); p.fd.value = s.fd * (this.stone ? .42 : 1); p.fh.value = s.fh * (this.stone ? .5 : 1); p.ex.value = s.ex; p.sat.value = s.sat; p.tint.value.setRGB(...s.tint); } this.hemi.color.set(s.top).lerp(new T3.Color(s.hor), .6); this.scene.fog && this.scene.fog.color.set(s.fog);
+    Krajina.sky(s, this.sun.color, u.dir.value);
     const pm = new T3.PMREMGenerator(renderer), old = this.env, dull = x => { const l = x.r * .21 + x.g * .72 + x.b * .07; x.lerp(new T3.Color(l, l, l), .62); }; // odrazy a stíny míň modré než obloha
     dull(u.top.value); dull(u.hor.value); dull(this.hemi.color); this.env = pm.fromScene(this.envScene, .02, .1, 1000); this.scene.environment = this.env.texture; if (Scan.on) this.mirror(renderer, pm); u.top.value.set(s.top); u.hor.value.set(s.hor); this.scene.environment = this.env.texture; old && old.dispose(); pm.dispose();
   },
@@ -152,11 +153,11 @@ const World = {
         ${sc ? `Soil so=soil(${yard ? 't_sterk_c,t_sterk_n' : 't_hlina_c,t_hlina_n'},vWP.xz,${yard ? '.55' : '.62'},smoothstep(.36,.62,mid));so.c/=${yard ? mean('sterk') : mean('hlina')};
         ${yard ? '' : `Soil s2=soil(t_sterk_c,t_sterk_n,vWP.xz+3.7,.8,.0);s2.c/=${mean('sterk')};float gk=smoothstep(.47,.6,mid*.6+big*.5+(s2.h-.5)*.3);so.c=mix(so.c,s2.c,gk);so.g=mix(so.g,s2.g,gk);so.h=mix(so.h,s2.h,gk);`}
         so.c=mix(vec3(dot(so.c,vec3(.3,.6,.1))),so.c,.75);hgt+=(so.h-.5)*.045;fin=mix(fin,.5+(so.h-.5)*.5,.6);gr=.56;` : ''}
-        float grass=${yard ? '0.' : 'smoothstep(10.6,13.,R+(mid-.5)*2.)'};float wy=uWet*.045;
+        float grass=${yard ? '0.' : 'smoothstep(10.6,13.,R+(mid-.5)*2.)*(1.-smoothstep(2.6,1.3,abs(vWP.x-sin(vWP.z*.045)*7.*smoothstep(14.,70.,vWP.z))+(mid-.5)*1.6)*step(8.,vWP.z))'};float wy=uWet*.045;
         float pud=smoothstep(.412,.372,hgt+(trod-.5)*.04-wy)*(1.-grass);float wetz=max(smoothstep(.52,.4,hgt),uWet*.8);
         vec3 dry=mix(vec3(.105,.08,.056),vec3(.185,.148,.106),fin*.7+mid*.45),wet=vec3(.052,.037,.025);
         vec3 col=mix(dry,wet,clamp(wetz*.95+(trod-.55)*.5,0.,1.))*(.72+.5*gr);${sc ? 'col*=so.c;' : ''}
-        vec3 gc=mix(vec3(.06,.07,.03),vec3(.15,.145,.07),fin)*(.6+.8*gr);${sc && !yard ? `vec3 tg=texture2D(t_trava_c,vWP.xz*.42).rgb*.55+texture2D(t_trava_c,vWP.zx*.17+.4).rgb*.45;gc=mix(gc*tg/${mean('trava')},tg*vec3(.42,.5,.36),.5)*1.15;` : ''}col=mix(col,gc,grass);col=mix(col,vec3(.028,.021,.015),pud);
+        vec3 gc=mix(vec3(.06,.07,.03),vec3(.15,.145,.07),fin)*(.6+.8*gr);${sc && !yard ? `vec3 tg=texture2D(t_trava_c,vWP.xz*.42).rgb*.55+texture2D(t_trava_c,vWP.zx*.17+.4).rgb*.45;gc=mix(gc*tg/${mean('trava')},tg*vec3(.42,.5,.36),.5)*1.15;` : ''}float dal=smoothstep(38.,80.,R);gc=mix(gc,gc*mix(vec3(.62,.8,.42),vec3(.95,.86,.5),smoothstep(.4,.62,n3(vec3(q.x*.035,2.,q.z*.035)))),dal);col=mix(col,gc,grass);pud*=1.-dal;col=mix(col,vec3(.028,.021,.015),pud);
         float hc=0.;
         ${yard ? `vec3 cb=cob(vWP.xz*4.3+(vec2(mid,fin)-.5)*.5);float gap=smoothstep(.05,.24,cb.x),dirt=smoothstep(.5,.72,big*.6+mid*.5+(trod-.5)*.15${sc ? '+(so.h-.5)*.12' : ''});${sc ? 'vec2 cu=vWP.xz*1.15;vec3 ck=textureGrad(t_kamen_n,cu+vec2(cb.y*7.3,fract(cb.y*13.)*5.),dFdx(cu),dFdy(cu)).rgb;fin=.5+(ck.b-.5)*.9;gr=.5;' : ''}
         vec3 sc=mix(vec3(.2,.185,.165),vec3(.36,.335,.3),cb.y)*(.62+.6*fin)*(.8+.4*gr);sc*=mix(vec3(1.05,1.,.92),vec3(.94,.99,1.04),fract(cb.y*7.));sc=mix(vec3(.07,.055,.04)*(.6+.8*gr)${sc ? '*so.c*1.3' : ''},sc,gap);sc*=1.-uWet*.4;
@@ -171,7 +172,7 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${
     const S = this.field = new T3.Group(), low = this.low; this.scene.add(S); const wood = worn(new T3.MeshStandardMaterial({ map: TEX.wood, bumpMap: TEX.wood, bumpScale: 6, roughness: .93 }), { mud: .55, dent: .001, grime: .7, s: 'drevo', uv: 1 }), dark = worn(new T3.MeshStandardMaterial({ map: TEX.wood, color: '#8f8579', roughness: .95 }), { mud: .4, grime: .8, s: 'drevo', uv: 1 }), iron = worn(std('#5c5a58', 1, .6), { rust: .5, mud: 0, s: 'ocel', r: 3 });
     const pw = m => { const q = m.clone(); return worn(q, { mud: .5, grime: .7, dent: .001, s: 'drevo', uv: 1, pl: 8 }); }, planks = Scan.on ? pw(wood) : wood, planksD = Scan.on ? pw(dark) : dark;
     const inst = this.inst(S);
-    const gr = new T3.Mesh(new T3.CircleGeometry(420, 96), this.ground()); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; S.add(gr);
+    if (Krajina.on) S.add(Krajina.terrain(this.ground())); else { const gr = new T3.Mesh(new T3.CircleGeometry(420, 96), this.ground()); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; S.add(gr); }
     // sláma, kamínky a hroudy
     const ring = r0 => { const a = rand(0, 6.283), r = Math.sqrt(Math.random()) * r0; return [Math.sin(a) * r, Math.cos(a) * r]; };
     inst(new T3.BoxGeometry(.2, .006, .008), worn(std('#8f7a4c', 0, .95), { mud: 0, grime: .8 }), low ? 300 : 1500, o => { const [x, z] = ring(11), c = Math.random() < .5; o.position.set(c ? x : x * .25 + pick([-7, 6, 3]), .008, c ? z : z * .25 + pick([-6, 5, -8])); if (Math.hypot(o.position.x, o.position.z) > 10.6) return false; o.rotation.set(0, rand(0, 6.3), rand(-.12, .12)); o.scale.x = rand(.4, 1.3); }, false);
@@ -203,12 +204,13 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${
     const rope = []; for (let i = 0; i < NF * 8; i++) rope.push(at(i / 8, new V3())); S.add(new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(rope, true), NF * 16, .009, 4, true), dark));
     // korouhve na palisádě
     const hg = new T3.PlaneGeometry(.78, 1.12, 10, 6); { const p = hg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), v = .5 - y / 1.12; p.setZ(i, Math.sin(x * 13) * .025 * v); if (v > .99) p.setY(i, y + (1 - Math.abs(x) / .39) * .2); } hg.computeVertexNormals(); }
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, m = new T3.Mesh(hg, worn(new T3.MeshStandardMaterial({ map: FT[(i * 3 + 1) % FT.length], side: T3.DoubleSide, roughness: .9 }), { mud: .3, grime: .3, s: 'latka', r: 2.4 })); m.position.set(Math.sin(a) * 10.55, .98, Math.cos(a) * 10.55); m.rotation.y = a + Math.PI; m.castShadow = true; S.add(m); }
+    for (let i = 1; i < 12; i++) { const a = i / 12 * 6.2832, m = new T3.Mesh(hg, worn(new T3.MeshStandardMaterial({ map: FT[(i * 3 + 1) % FT.length], side: T3.DoubleSide, roughness: .9 }), { mud: .3, grime: .3, s: 'latka', r: 2.4 })); m.position.set(Math.sin(a) * 10.55, .98, Math.cos(a) * 10.55); m.rotation.y = a + Math.PI; m.castShadow = true; S.add(m); }
     // štíty na palisádě
     const sh = shieldGeo(.56, .72); for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * 6.2832 + rand(-.05, .05), m = new T3.Mesh(sh, worn(new T3.MeshStandardMaterial({ map: armsTex(pick(FOES).arms), roughness: .75, side: T3.DoubleSide }), { mud: .5, grime: .8, s: 'drevo', r: 1.6 })); m.position.set(Math.sin(a) * 10.6, .88, Math.cos(a) * 10.6); m.rotation.set(0, a, rand(-.1, .1)); m.castShadow = true; S.add(m); }
     // stany
     for (const [x, z, c, s] of [[-24, -14, '#cfc3a8', 1.2], [-29, -4, '#97302e', 1.5], [25, -11, '#3f6590', 1.4], [30, 2, '#cbbf9f', 1.2], [-26, 10, '#56754a', 1.1], [22, 16, '#c29a45', 1.2]]) { const t = new T3.Mesh(loft([[0, 2.7, 2.7], [2.5, 2.3, 2.3], [2.6, 2.5, 2.5], [2.75, 2.35, 2.35], [4, 1.1, 1.1], [5.5, .05, .05]], { seg: 40, sub: 3, f: (a, v) => 1 + Math.sin(a * 12) * .025 }), cloth(c, { mud: 1.2 })); t.scale.setScalar(s * 1.2); t.position.set(x, 0, z); S.add(t); }
-    // hrad
+    if (Krajina.on) Krajina.build(S, low); else {
+    // záloha bez obrázků (hra otevřená z disku): jednoduchý hrad a kužely stromů
     const st = new T3.MeshStandardMaterial({ map: TEX.stone, color: '#8f877b', roughness: 1 }), rf = new T3.MeshStandardMaterial({ color: '#4a342c', roughness: 1 }), C = new T3.Group(); C.position.set(26, 7, -118); C.rotation.y = -.2; S.add(C);
     const tw = (x, z, r, h, cone) => { const a = new T3.Mesh(new T3.CylinderGeometry(r, r * 1.08, h, 14), st); a.position.set(x, h / 2, z); C.add(a); const b = new T3.Mesh(new T3.CylinderGeometry(r * 1.18, r * 1.1, 2.4, 14), st); b.position.set(x, h, z); C.add(b); if (cone) { const c = new T3.Mesh(new T3.ConeGeometry(r * 1.35, r * 2.4, 14), rf); c.position.set(x, h + 1.2 + r * 1.2, z); C.add(c); } };
     const wl = (x, z, w, h, d) => { const a = new T3.Mesh(new T3.BoxGeometry(w, h, d), st); a.position.set(x, h / 2, z); C.add(a); for (let i = 0; i < w / 2.4; i++) { const m = new T3.Mesh(new T3.BoxGeometry(1.3, 1.3, d), st); m.position.set(x - w / 2 + 1 + i * 2.4, h + .6, z); C.add(m); } };
@@ -218,7 +220,7 @@ float k=(1.-pud)*(1.-pud);float fade=smoothstep(26.,5.,length(vViewPosition));${
     hill(26, -118, 72, 9, '#3f4530'); hill(-90, -150, 100, 30, '#3a4230'); hill(130, -170, 110, 38, '#374033'); hill(-160, 20, 90, 28, '#3d4531'); hill(150, 40, 90, 26, '#3d4531'); hill(0, 190, 130, 26, '#3a4230'); hill(-20, -260, 200, 46, '#36403a');
     const spr = merge([0, 1, 2, 3, 4, 5].map(i => loft([[1.1 + i * 1.05, 1.75 - i * .27, 1.75 - i * .27], [1.75 + i * 1.05, .85 - i * .12, .85 - i * .12], [2.6 + i * 1.05, .06, .06]], { seg: 13, sub: 1, f: (a, v) => 1 + (Math.sin(a * 6 + i * 2) * .22 + Math.sin(a * 11 + i) * .12) * (1 - v) }).rotateY(i)).concat(new T3.CylinderGeometry(.12, .2, 1.6, 6).translate(0, .8, 0)));
     const tr = []; for (let i = 0; i < (low ? 120 : 420); i++) { const a = rand(0, 6.283), r = 34 + Math.random() ** .8 * 70; if (Math.abs(Math.atan2(Math.sin(a - 2.93), Math.cos(a - 2.93))) < .4 && r > 44) continue; tr.push([Math.sin(a) * r, Math.cos(a) * r, rand(.9, 2)]); }
-    inst(spr, new T3.MeshStandardMaterial({ color: '#28301f', roughness: 1, side: T3.DoubleSide }), tr.length, (o, i) => { o.position.set(tr[i][0], 0, tr[i][1]); o.scale.set(tr[i][2], tr[i][2] * rand(.9, 1.35), tr[i][2]); o.rotation.y = i; }, false);
+    inst(spr, new T3.MeshStandardMaterial({ color: '#28301f', roughness: 1, side: T3.DoubleSide }), tr.length, (o, i) => { o.position.set(tr[i][0], 0, tr[i][1]); o.scale.set(tr[i][2], tr[i][2] * rand(.9, 1.35), tr[i][2]); o.rotation.y = i; }, false); }
     // sudy a balíky slámy u palisády
     const hay = worn(new T3.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w) => { g.fillStyle = '#7d6a3f'; g.fillRect(0, 0, w, w); for (let i = 0; i < 5200; i++) { g.strokeStyle = pick(['rgba(190,165,105,.5)', 'rgba(60,46,24,.5)', 'rgba(140,118,70,.6)']); const x = rand(0, w), y = rand(0, w), a = rand(-.5, .5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.stroke(); } }), roughness: 1 }), { mud: .3, grime: .6, s: 'hlina', r: 1.4, k: 1.6 }); hay.bumpMap = hay.map; hay.bumpScale = 8;
     inst(new T3.BoxGeometry(1, .5, .56, 6, 4, 4), hay, 6, (o, i) => { const g = i / 3 | 0, k = i % 3, a = 1.3 + g * 3.1; o.position.set(Math.sin(a) * 10.05 + (k === 2 ? 0 : (k - .5) * 1.06 * Math.cos(a)), k === 2 ? .75 : .25, Math.cos(a) * 10.05 - (k === 2 ? 0 : (k - .5) * 1.06 * Math.sin(a))); o.rotation.y = a + rand(-.12, .12); });

@@ -35,7 +35,7 @@ const Final = {
   },
   skip() { const F = this.on; if (F && F.s > .4) F.fast = true; },
   stop(G) {
-    const F = this.on; if (!F) return; this.on = null; const me = G.me; document.body.classList.remove('film'); this.body.view.root.visible = false; delete F.A.resolve; delete F.A.resolveKick; if (F.P) F.A.P = F.P; if (!G.low) { Post.u.dof.value = .5; Post.u.foc.value.set(9, 34); }
+    const F = this.on; if (!F) return; this.on = null; const me = G.me; document.body.classList.remove('film'); this.body.view.root.visible = false; delete F.A.resolve; delete F.A.resolveKick; if (F.P) F.A.P = F.P; if (!G.low) { Post.u.dof.value = .3; Post.u.foc.value.set(9, 34); }
     if (me) { if (!F.lose) { me.pos.copy(this.body.pos); me.yaw = this.body.yaw; me.atk = null; me.go('idle'); } me.view.root.visible = true; me.trail.m.visible = true; G.caster.visible = true; } G.cam.fov = G.fov; G.cam.updateProjectionMatrix();
   },
 

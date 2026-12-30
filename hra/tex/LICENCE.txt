@@ -29,6 +29,8 @@ Data Collection AB, Joel Palmius, Jonas Hauquier
 
 Vlastní
   krouzky_n            kroužková zbroj, spočítaná skriptem hra/nastroje/povrchy.py
+  les*, hrad*          stromy, skála a hrad v pozadí, vymodelované skripty hra/nastroje/les.py
+                       a hra/nastroje/hrad.py, bez cizích předloh
 
 Skeny byly převzaty z balíčků npm com.mavrodiev.asset-library, aframe-enviropacks,
 fitout-assets a ara3d-data, které je dál šíří pod stejnou licencí. Zmenšení, úpravy

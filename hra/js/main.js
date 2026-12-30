@@ -236,4 +236,4 @@ const UI = {
   tip(on) { $('tip').hidden = !on; $('combos').classList.toggle('tr', on); },
   tipText(s, i, n) { $('tip').innerHTML = `<b>${s.t}</b><p>${Pad.on && s.p || s.d}</p><span>${[...Array(s.n)].map((_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</span><small>Lekce ${i + 1} ze ${STEPS.length}</small>`; }
 };
-Promise.all([Crowd.load(), TOUCH || innerWidth < 700 ? 0 : Scan.load(k => { $('load').textContent = `Připravuji arénu… ${Math.round(k * 100)} %`; })]).then(() => { if (Scan.on) { TEX.mail.repeat.set(1, 1); TEX.wood = Scan.t.drevo_c; } Game.init(); });
+Promise.all([Crowd.load(), Krajina.load(TOUCH || innerWidth < 700), TOUCH || innerWidth < 700 ? 0 : Scan.load(k => { $('load').textContent = `Připravuji arénu… ${Math.round(k * 100)} %`; })]).then(() => { if (Scan.on) { TEX.mail.repeat.set(1, 1); TEX.wood = Scan.t.drevo_c; } Game.init(); });
