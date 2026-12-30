@@ -21,12 +21,34 @@ def slerpm(A, B, k):
 M0 = {b: mat(Q0[b]) for b in KOSTI}; T0 = {b: M0[RODIC[b]].T @ (P0[b] - P0[RODIC[b]]) for b in KOSTI if b != 'root'}
 W0 = {k: M @ np.array(v) * 100 for k, v in Z['klid'].items()}; IW = {k: i for i, k in enumerate(Z['kosti'])}
 KR = 1.10                                                             # paže rytíře jsou o desetinu delší
-SEV = float(os.environ.get('SEV', 2.9)); VP = float(os.environ.get('VP', -.6))
+SEV = float(os.environ.get('SEV', 2.9)); VP = float(os.environ.get('VP', -1.4))
 RUKA = {}
 for s, w in (('r', 'R'), ('l', 'L')):
     u = nrm(P0['index_01_' + s] - P0['pinky_01_' + s]); v = nrm(P0['middle_01_' + s] - P0['hand_' + s]); kr = P0['middle_02_' + s] - P0['middle_01_' + s]; dl = nrm(kr - v * (kr @ v) - u * (kr @ u))
     g = (P0['middle_01_' + s] + P0['ring_01_' + s]) / 2 + dl * SEV + v * VP; h = P0['hand_' + s] - g; J = Z['jilec'][w]; ax = nrm(M @ np.array(J['osa'])); gw = M @ np.array(J['g']) * 100; wp = W0['ruka' + w] - gw; wp = wp - ax * (wp @ ax)
     RUKA[s] = dict(w=w, u=u, v=v, dl=dl, g=g, F0=ram(u, h), gw=gw, ax=ax, wp=wp, stah=np.sign(np.cross(u, v) @ dl))
+# prsty kolem jílce: najde ohyb každého článku tak, aby ležel na povrchu rukojeti (poloměr 1,5 cm + půl tloušťky prstu)
+def sevri(s):
+    H = RUKA[s]; g, u, st = H['g'], H['u'], H['stah']; od = lambda x: np.linalg.norm((x - g) - u * ((x - g) @ u)); ven = {}; nah = np.random.default_rng(3)
+    for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
+        A = [P0[f'{f}_0{k}_{s}'] for k in (1, 2, 3)]; A.append(A[2] + (A[2] - A[1]) * (.95 if f != 'thumb' else 1.1)); palec = f == 'thumb'
+        def poloz(x):
+            if palec: r1 = osa(x[:3], np.linalg.norm(x[:3])) if np.linalg.norm(x[:3]) > 1e-6 else np.eye(3); fl = nrm(np.cross(A[2] - A[1], A[1] - A[0]) + u * .001); Rk = [r1, r1 @ osa(fl, x[3]), r1 @ osa(fl, x[3] + x[4])]
+            else: Rk = [osa(u, st * x[0]), osa(u, st * (x[0] + x[1])), osa(u, st * (x[0] + x[1] + x[2]))]
+            B = [A[0]]; [B.append(B[k] + Rk[k] @ (A[k+1] - A[k])) for k in range(3)]; return Rk, B
+        def cena(x):
+            _, B = poloz(x); c = sum((w * max(0, abs(od(q) - R_) - .15)) ** 2 for q, R_, w in zip(B[1:], (2.75, 2.5, 2.4), (1, 1.3, 1.3)))
+            if palec: c += sum(1.5 * max(0, 2.3 - od(B[k] + (B[k+1] - B[k]) * .5)) ** 2 for k in (1, 2)) + .12 * ((B[3] - g) @ u - 4.2) ** 2 + .5 * float(np.sum(np.square(x)))
+            else: c += .06 * (x[1] - x[0]) ** 2 + .05 * (x[2] - .55) ** 2
+            return c
+        n = 5 if palec else 3; lo, hi = (-np.ones(5) * 1.0, np.ones(5) * 1.0) if palec else (np.zeros(3), np.array([1.35, 1.75, 1.2])); x = np.array([0.] * 5 if palec else [.8, 1., .6]); c = cena(x); k = .5
+        for i in range(4000):
+            y = np.clip(x + nah.normal(size=n) * k, lo, hi); d = cena(y)
+            if d < c: x, c = y, d
+            if i % 400 == 399: k *= .6
+        ven[f] = (poloz(x)[0], x, c, [round(float(od(q)), 1) for q in poloz(x)[1]])
+    return ven
+for s in 'rl': RUKA[s]['prsty'] = sevri(s)
 def snimek(r):
     r = np.array(r); B = r[3:].reshape(-1, 7); pw = {k: M @ B[i, :3] * 100 for k, i in IW.items()}; dw = {k: M @ mat(nrm(B[i, 3:])) @ M.T for k, i in IW.items()}
     R, P = {'root': np.eye(3)}, {'root': np.zeros(3)}
@@ -47,10 +69,7 @@ def snimek(r):
         if s == 'r': mecG = P['hand_r'] + rh @ (H['g'] - P0['hand_r']); mecY = Y['r']
         volna = s == 'l' and not obe
         for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
-            U = (.42, .5, .3) if f != 'thumb' else (.05, .35, .4); a = 0.; 
-            if volna: U = (.05, .1, .05) if f != 'thumb' else (0, 0, 0)
-            for k in (1, 2, 3):
-                a += U[k-1]; b = f'{f}_0{k}_{s}'; os_ = H['u'] if f != 'thumb' else nrm(np.cross(P0[f'thumb_02_{s}'] - P0[f'thumb_01_{s}'], H['dl'])) * H['stah']; dej(b, rh @ osa(os_, a * H['stah']) @ M0[b])
+            for k in (1, 2, 3): b = f'{f}_0{k}_{s}'; dej(b, rh @ (osa(H['u'], H['stah'] * .12 * k) if volna and f != 'thumb' else np.eye(3) if volna else H['prsty'][f][0][k-1]) @ M0[b])
     for s, w in (('r', 'R'), ('l', 'L')):
         S = P['thigh_' + s] = P['pelvis'] + R['pelvis'] @ T0['thigh_' + s]; an = pw['noha' + w] - W0['noha' + w]; W = np.array([pw['noha' + w][0], pw['noha' + w][1], P0['foot_' + s][2] + an[2]]); W, E = ik(S, W, pw['lyt' + w] - (pw['steh' + w] + pw['noha' + w]) / 2, P0['thigh_' + s], P0['calf_' + s], P0['foot_' + s])
         n0 = np.array([0, 1., 0]); n = E - (S + W) / 2; n = n if np.linalg.norm(n) > .6 else R['pelvis'] @ M0['pelvis'].T @ n0

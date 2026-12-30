@@ -125,6 +125,13 @@ def vloz():
         for k, m in druhy.items():
             if k.lower() in str(s.material_slot_name).lower():
                 mesh.set_material(i, m)
+    ns = mesh.get_editor_property("nanite_settings")          # malý model, bez Nanite drží přesný tvar
+    ns.set_editor_property("enabled", False)
+    mesh.set_editor_property("nanite_settings", ns)
+    sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    bs = sm.get_lod_build_settings(mesh, 0)
+    bs.set_editor_property("recompute_normals", False)
+    sm.set_lod_build_settings(mesh, 0, bs)
     EAL.save_loaded_asset(mesh)
     b = mesh.get_bounding_box()
     return f"SM_Mec {b.min.to_tuple()} {b.max.to_tuple()} sloty {[str(s.material_slot_name) for s in mesh.static_materials]}"
