@@ -1,0 +1,216 @@
+"""Postaví hratelný souboj: bojovníka, hráče, soupeře, pravidla kola, obrazovku, animace a zvuky.
+
+Spouští se v editoru přes propojení s Claude (potřebuje nástroj call_tool):
+    import souboj; await souboj.main(call_tool)
+Dá se pouštět opakovaně: co už existuje, jen přepíše podle souboj_logika.py.
+"""
+import importlib
+import os
+
+import unreal
+
+import souboj_logika as L
+import souboj_zapis as Z
+
+S = "/Game/Klani/Souboj"
+ZV = "/Game/Klani/Zvuky"
+EAL = unreal.EditorAssetLibrary
+BEL = unreal.BlueprintEditorLibrary
+AT = unreal.AssetToolsHelpers.get_asset_tools()
+TYPY = {"F": "Float (double-precision)", "I": "Integer", "B": "Boolean", "S": "String", "BOJ": S + "/BP_Bojovnik Object Reference", "HRA": S + "/BP_Hrac Object Reference",
+        "MON": "AnimMontage Object Reference", "ZV": "Array of SoundBase Object Reference", "ROT": "Rotator Structure"}
+SADY = {"ZvSvih": "svih", "ZvTezky": "svih_tezky", "ZvCink": "cink", "ZvDokonaly": "dokonaly", "ZvZbroj": "platy krouzky", "ZvTelo": "telo", "ZvHlas": "hlas", "ZvKrok": "krok",
+        "ZvCinkani": "cinkani", "ZvPad": "pad", "ZvKop": "kop", "ZvDech": "dech", "ZvJasot": "jasot"}
+
+
+def zvuky():
+    slozka = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "zvuky")
+    ulohy = []
+    for f in sorted(os.listdir(slozka)):
+        if f.endswith(".ogg") and not EAL.does_asset_exist(f"{ZV}/{f[:-4]}"):
+            t = unreal.AssetImportTask()
+            for k, v in dict(filename=os.path.join(slozka, f), destination_path=ZV, automated=True, save=True, replace_existing=True).items():
+                t.set_editor_property(k, v)
+            ulohy.append(t)
+    if ulohy:
+        AT.import_asset_tasks(ulohy)
+    for n in ("S_dav_1", "S_vitr_1"):
+        w = EAL.load_asset(f"{ZV}/{n}")
+        w.set_editor_property("looping", True)
+        EAL.save_loaded_asset(w)
+    if not EAL.does_asset_exist(ZV + "/SA_Arena"):
+        a = AT.create_asset("SA_Arena", ZV, unreal.SoundAttenuation, unreal.SoundAttenuationFactory())
+        n = a.get_editor_property("attenuation")
+        n.set_editor_property("falloff_distance", 3500.0)
+        n.set_editor_property("attenuation_shape_extents", unreal.Vector(350, 0, 0))
+        a.set_editor_property("attenuation", n)
+        EAL.save_loaded_asset(a)
+    return len(ulohy)
+
+
+def blueprint(jmeno, rodic):
+    cesta = f"{S}/{jmeno}"
+    if EAL.does_asset_exist(cesta):
+        return EAL.load_asset(cesta)
+    f = unreal.BlueprintFactory()
+    f.set_editor_property("parent_class", rodic)
+    return AT.create_asset(jmeno, S, unreal.Blueprint, f)
+
+
+def promenne(bp, popis):
+    mam, vychozi = {str(x) for x in BEL.list_member_variable_names(bp)}, {}
+    for polozka in popis.replace("\n", "|").split("|"):
+        c = polozka.split()
+        if not c:
+            continue
+        if c[0] not in mam:
+            typ = BEL.pin_type_from_text(TYPY[c[1]])
+            typ = typ[0] if isinstance(typ, tuple) else typ
+            if not BEL.add_member_variable(bp, c[0], typ):
+                raise RuntimeError(f"proměnná {c[0]} ({c[1]}) nejde přidat")
+        if len(c) > 2:
+            vychozi[c[0]] = {"F": float, "I": int, "B": lambda x: x == "1"}[c[1]](c[2])
+    return vychozi
+
+
+def soucast(bp, jmeno, trida, rodic):
+    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    F = unreal.SubobjectDataBlueprintFunctionLibrary
+    vse = {str(F.get_variable_name(F.get_data(h))): h for h in sds.k2_gather_subobject_data_for_blueprint(bp)}
+    if jmeno not in vse:
+        h, chyba = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=vse[rodic], new_class=trida, blueprint_context=bp))
+        if str(chyba):
+            raise RuntimeError(str(chyba))
+        sds.rename_subobject(h, jmeno)
+        vse[jmeno] = h
+    return F.get_object(F.get_data(vse[jmeno]))
+
+
+def nastav(bp, hodnoty):
+    cdo = unreal.get_default_object(BEL.generated_class(bp))
+    for k, v in hodnoty.items():
+        cdo.set_editor_property(k, v)
+    return cdo
+
+
+def zaloz():
+    """Prázdné Blueprinty se všemi proměnnými, funkcemi a součástmi; logika se zapíše až pak, protože se na sebe odkazují."""
+    b = {"BP_Bojovnik": blueprint("BP_Bojovnik", unreal.Character)}
+    BEL.compile_blueprint(b["BP_Bojovnik"])
+    tb = BEL.generated_class(b["BP_Bojovnik"])
+    b["BP_Souper"], b["BP_Hrac"] = blueprint("BP_Souper", tb), blueprint("BP_Hrac", tb)
+    b["BP_Rezim"], b["BP_Obraz"] = blueprint("BP_Rezim", unreal.GameModeBase), blueprint("BP_Obraz", unreal.HUD)
+    vychozi = {}
+    for jm, popis, funkce, prepsane in (("BP_Bojovnik", L.BOJOVNIK_PROMENNE, L.BOJOVNIK_FUNKCE, []), ("BP_Souper", L.SOUPER_PROMENNE, L.SOUPER_FUNKCE, L.SOUPER_PREPSANE), ("BP_Hrac", L.HRAC_PROMENNE, L.HRAC_FUNKCE, L.HRAC_PREPSANE),
+                                        ("BP_Rezim", L.REZIM_PROMENNE, L.REZIM_FUNKCE, []), ("BP_Obraz", L.OBRAZ_PROMENNE, L.OBRAZ_FUNKCE, [])):
+        vychozi[jm] = promenne(b[jm], popis)
+        grafy = {str(x) for x in BEL.list_graph_names(b[jm])}
+        for f in funkce:
+            if f not in grafy:
+                BEL.add_function_graph(b[jm], f)
+        b[jm + "_prepsane"] = [f for f in prepsane if f not in grafy]
+        if jm == "BP_Bojovnik":
+            m = soucast(b[jm], "Mec", unreal.StaticMeshComponent, _koren(b[jm]))
+            m.set_editor_property("static_mesh", EAL.load_asset("/Game/Klani/Zbrane/SM_Mec"))
+            m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        if jm == "BP_Hrac":
+            r = soucast(b[jm], "Rameno", unreal.SpringArmComponent, _koren(b[jm]))
+            for k, v in dict(target_arm_length=235.0, socket_offset=unreal.Vector(0, 62, 12), relative_location=unreal.Vector(0, 0, 66), use_pawn_control_rotation=True, enable_camera_lag=True, camera_lag_speed=14.0, probe_size=10.0).items():
+                r.set_editor_property(k, v)
+            k = soucast(b[jm], "Kamera", unreal.CameraComponent, "Rameno")
+            k.set_editor_property("field_of_view", 78.0)
+        BEL.compile_blueprint(b[jm])
+    return b, vychozi
+
+
+def _koren(bp):
+    """Jméno kapsle zděděné z Character, na kterou se součásti věší."""
+    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    F = unreal.SubobjectDataBlueprintFunctionLibrary
+    for h in sds.k2_gather_subobject_data_for_blueprint(bp):
+        d = F.get_data(h)
+        if isinstance(F.get_object(d), unreal.CapsuleComponent):
+            return str(F.get_variable_name(d))
+    raise RuntimeError("kapsle nenalezena")
+
+
+def hodnoty(b, vychozi):
+    anim = EAL.load_asset(S + "/ABP_Rytir")
+    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz"):
+        cdo = nastav(b[jm], vychozi[jm])
+        if jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac"):
+            m = cdo.get_editor_property("mesh")
+            m.set_editor_property("skeletal_mesh_asset", EAL.load_asset("/Game/Knight2/Mesh/Full/SK_Knight2_skin_3"))
+            m.set_editor_property("relative_location", unreal.Vector(0, 0, -91))
+            m.set_editor_property("relative_rotation", unreal.Rotator(roll=0, pitch=0, yaw=-90))
+            m.set_editor_property("anim_class", BEL.generated_class(anim))
+            c = cdo.get_editor_property("capsule_component")
+            c.set_editor_property("capsule_half_height", 90.0)
+            c.set_editor_property("capsule_radius", 34.0)
+            p = cdo.get_editor_property("character_movement")
+            for k, v in dict(max_acceleration=1100.0, braking_deceleration_walking=700.0, ground_friction=6.0, max_walk_speed=210.0, use_controller_desired_rotation=False, orient_rotation_to_movement=False).items():
+                p.set_editor_property(k, v)
+            for k in ("use_controller_rotation_yaw", "use_controller_rotation_pitch", "use_controller_rotation_roll"):
+                cdo.set_editor_property(k, False)
+            for sada, jmena in SADY.items():
+                cdo.set_editor_property(sada, [EAL.load_asset(f"{ZV}/{n}") for n in sorted(x.split("/")[-1].split(".")[0] for x in EAL.list_assets(ZV)) if n[2:].rsplit("_", 1)[0] in jmena.split()])
+        if jm == "BP_Hrac":
+            nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy"})
+        if jm == "BP_Rezim":
+            nastav(b[jm], {"default_pawn_class": BEL.generated_class(b["BP_Hrac"]), "hud_class": BEL.generated_class(b["BP_Obraz"])})
+        EAL.save_loaded_asset(b[jm])
+
+
+async def zapis(call_tool, jmeno, text, nastroj="BlueprintToolsets.BlueprintDslToolset"):
+    try:
+        v = str(await call_tool(nastroj + ".Write", assetPath=f"{S}/{jmeno}", dsl=text))
+    except Exception as e:                                                      # celý výpis chyb, ať je vidět, co opravit
+        return f"!! {jmeno}: " + str(e)[:3500]
+    return f"{jmeno}: zapsáno"
+
+
+def arena():
+    """Nastaví arénu: pravidla kola, místo hráče a značku u rytířů na ukázku (při hře zmizí)."""
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Klani/Arena")
+    akteri = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    svet = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    svet.get_world_settings().set_editor_property("default_game_mode", BEL.generated_class(EAL.load_asset(S + "/BP_Rezim")))
+    start = [a for a in akteri.get_all_level_actors() if isinstance(a, unreal.PlayerStart)]
+    s = start[0] if start else akteri.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 0))
+    s.set_actor_location_and_rotation(unreal.Vector(-330, 0, 95), unreal.Rotator(roll=0, pitch=0, yaw=0), False, True)
+    s.set_actor_label("Start_hrace")
+    for a in akteri.get_all_level_actors():
+        if a.get_actor_label().startswith("Rytir_"):
+            a.set_editor_property("tags", ["Ukazka"])
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+    return f"start hráčů: {len(start)}"
+
+
+async def main(call_tool, jen=None):
+    importlib.reload(L)
+    importlib.reload(Z)
+    r = [f"zvuků vloženo: {zvuky()}"]
+    b, vychozi = zaloz()
+    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac"):
+        for f in b[jm + "_prepsane"]:
+            if not BEL.add_function_override(b[jm], f):
+                r.append(f"!! {jm}.{f} nejde přepsat")
+    texty = {"BP_Bojovnik": L.BOJOVNIK, "BP_Rezim": L.REZIM, "BP_Hrac": L.HRAC, "BP_Souper": L.SOUPER, "BP_Obraz": L.OBRAZ}
+    for jm, t in texty.items():
+        if jen and jm not in jen:
+            continue
+        r.append(await zapis(call_tool, jm, Z.preloz(L.hotovo(t))))
+        if r[-1].startswith("!!"):
+            return "\n".join(r)
+        BEL.compile_blueprint(b[jm])
+    anim = EAL.load_asset(S + "/ABP_Rytir")
+    if not jen or "ABP_Rytir" in jen:
+        nastav_a = promenne(anim, L.ANIMACE_PROMENNE)
+        BEL.compile_blueprint(anim)
+        r.append(await zapis(call_tool, "ABP_Rytir", Z.preloz(L.hotovo(L.ANIMACE))))
+        r.append(await zapis(call_tool, "ABP_Rytir", L.ANIMACE_GRAF, "AnimBlueprintToolset.AnimBlueprintDslToolset"))
+        BEL.compile_blueprint(anim)
+        nastav(anim, nastav_a)
+        EAL.save_loaded_asset(anim)
+    hodnoty(b, vychozi)
+    return "\n".join(r)
