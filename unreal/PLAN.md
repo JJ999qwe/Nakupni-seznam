@@ -9,12 +9,15 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 3. Tools > Execute Python Script: `Content/Python/vse.py` (spustí `atmosfera.py` i `materialy.py`).
 4. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
 
-Stav: jména tříd a vlastností ve skriptech jsou ověřená proti Python rozhraní UE 5.6. V editoru skripty zatím nikdo nespustil.
+Skripty jde spouštět opakovaně: znovu nastaví světlo, mlhu, obraz a materiály podle hodnot v souborech, postavené věci nechají být.
+
+Stav: první verze proběhla v UE 5.9 na PC s RTX (30. 12. 2026). Založila arénu i materiály, ale scéna byla tmavá a obarvení se neuložilo do mapy. Oprava obojího čeká na vyzkoušení v editoru.
+Hláška „Video memory has been exhausted“ se po prvním spuštění objevila a po restartu editoru zmizela.
 
 ## Kroky podle poměru efekt/práce
 
 ### 1. Světlo, mlha, barvy (hotový skript, minuty)
-Hodnoty jsou nahoře v `atmosfera.py`. Ladit v pořadí: sklon slunce (-10 až -25°), Fog Density (0,02 až 0,05), saturace (0,7 až 0,85), Exposure Bias.
+Hodnoty jsou nahoře v `atmosfera.py`. Ladit v pořadí: sklon slunce (-25 až -45°), Fog Density (0,008 až 0,02), barva mlhy, Exposure Bias, saturace (0,8 až 0,95). Obraz má zůstat světlý. Bez nastavené barvy mlhy vychází obzor černý.
 
 ### 2. Materiál zbroje (hotový skript, hodina ladění)
 `M_Zbroj` a instance. Parametry: Rez 0 až 0,6; Drsnost_lesk/mat; Vyska_blata v cm od chodidel; Odstin.

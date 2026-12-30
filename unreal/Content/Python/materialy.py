@@ -1,6 +1,6 @@
 """Krok 2: společný materiál pro kov, kůži i látku s opotřebením, rzí a blátem od nohou.
 
-Založí /Game/Klani/Materialy/M_Zbroj a pět instancí. Textury (barva, normály, ORM) se vkládají do instancí.
+Založí /Game/Klani/Materialy/M_Zbroj a instance pro zbroj, látky a dočasný povrch arény. Textury (barva, normály, ORM) se vkládají do instancí.
 ORM = R zastínění, G drsnost, B kovovost. Tak je balí i Megascans pro Unreal.
 """
 import os
@@ -121,32 +121,52 @@ def zaloz_material():
 
 
 INSTANCE = {
-    "MI_Platy_osoupane": (dict(Rez=0.22), (0.56, 0.57, 0.58)),
-    "MI_Platy_cerne": (dict(Rez=0.12, Drsnost_lesk=0.35, Drsnost_mat=0.62), (0.05, 0.05, 0.055)),
-    "MI_Krouzky": (dict(Rez=0.38, Drsnost_lesk=0.38, Drsnost_mat=0.65), (0.36, 0.36, 0.37)),
+    "MI_Platy_osoupane": (dict(Rez=0.1, Hustota_rzi=14.0), (0.56, 0.57, 0.58)),
+    "MI_Platy_cerne": (dict(Rez=0.06, Hustota_rzi=14.0, Drsnost_lesk=0.35, Drsnost_mat=0.62), (0.05, 0.05, 0.055)),
+    "MI_Krouzky": (dict(Rez=0.18, Hustota_rzi=20.0, Drsnost_lesk=0.38, Drsnost_mat=0.65), (0.36, 0.36, 0.37)),
     "MI_Kuze": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.5, Drsnost_mat=0.8), (0.085, 0.045, 0.025)),
     "MI_Platno_cervene": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.85, Drsnost_mat=1.0, Vyska_blata=60.0), (0.2, 0.03, 0.03)),
+    # dočasný povrch arény, než ho nahradí Megascans; deska má 120 m, proto velká hustota
+    "MI_Hlina": (dict(Kovovost=0.0, Rez=0.0, Hustota_smouh=300.0, Drsnost_lesk=0.55, Drsnost_mat=0.95, Vyska_blata=-200.0), (0.26, 0.20, 0.14)),
+    "MI_Drevo": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.75, Drsnost_mat=0.95, Vyska_blata=25.0, Stred_nad_zemi=75.0), (0.30, 0.22, 0.15)),
 }
 
 
 def zaloz_instance(mat):
+    """založí chybějící instance; hodnoty z tabulky nastaví pokaždé znovu"""
     for nazev, (cisla, rgb) in INSTANCE.items():
         if EAL.does_asset_exist(f"{SLOZKA}/{nazev}"):
-            continue
-        mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(nazev, SLOZKA, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        MEL.set_material_instance_parent(mi, mat)
+            mi = EAL.load_asset(f"{SLOZKA}/{nazev}")
+        else:
+            mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(nazev, SLOZKA, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            MEL.set_material_instance_parent(mi, mat)
         for k, v in cisla.items():
             MEL.set_material_instance_scalar_parameter_value(mi, k, v)
         MEL.set_material_instance_vector_parameter_value(mi, "Odstin", unreal.LinearColor(*rgb, 1))
         MEL.update_material_instance(mi)
-        EAL.save_loaded_asset(mi)
+        EAL.save_loaded_asset(mi, False)
 
 
 def oblec_zkousku():
-    plan = {"Zkouska_0": "MI_Platy_osoupane", "Zkouska_1": "MI_Platy_cerne", "Mereni_0": "MI_Krouzky", "Mereni_1": "MI_Platno_cervene"}
+    plan = {"Zkouska_0": "MI_Platy_osoupane", "Zkouska_1": "MI_Platy_cerne", "Mereni_0": "MI_Krouzky", "Mereni_1": "MI_Platno_cervene",
+            "Zem": "MI_Hlina"}
+    hotovo = 0
     for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
-        if a.get_actor_label() in plan:
-            a.get_component_by_class(unreal.StaticMeshComponent).set_material(0, EAL.load_asset(f"{SLOZKA}/{plan[a.get_actor_label()]}"))
+        nazev = a.get_actor_label()
+        mi = "MI_Drevo" if nazev.startswith("Palisada_") else plan.get(nazev)
+        if not mi:
+            continue
+        c = a.get_component_by_class(unreal.StaticMeshComponent)
+        c.modify()                                # bez toho by se obarvení neuložilo do mapy
+        c.set_material(0, EAL.load_asset(f"{SLOZKA}/{mi}"))
+        hotovo += 1
+    if not hotovo:
+        unreal.log_warning("V otevřené mapě není co obarvit. Otevřete /Game/Klani/Arena.")
+        return
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+    # kamera před zkušební koule
+    unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(
+        unreal.Vector(-480, 0, 190), unreal.Rotator(pitch=-4, yaw=0, roll=0))
 
 
 zaloz_instance(zaloz_material())
