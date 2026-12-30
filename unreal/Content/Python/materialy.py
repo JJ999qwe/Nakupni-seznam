@@ -63,7 +63,8 @@ class Graf:
     def sum(self, uv, hustota, urovne):
         """šum podle UV, takže na pohybující se postavě neplave"""
         poz = self.uzel(unreal.MaterialExpressionAppendVector, {"A": self.krat(uv, hustota), "B": self.konst(0.0)})
-        return self.uzel(unreal.MaterialExpressionNoise, {"": poz}, scale=1.0, levels=urovne, output_min=0.0, output_max=1.0)
+        # Noise přes output_max přetéká, bez oříznutí se rez a bláto dělají i tam, kde jsou vypnuté
+        return self.orez(self.uzel(unreal.MaterialExpressionNoise, {"": poz}, scale=1.0, levels=urovne, output_min=0.0, output_max=1.0))
 
     def vyska(self, trida):
         return self.uzel(unreal.MaterialExpressionComponentMask, {"": self.uzel(trida)}, r=False, g=False, b=True, a=False)
@@ -76,9 +77,10 @@ class Graf:
 def zaloz_material():
     cesta = f"{SLOZKA}/M_Zbroj"
     if EAL.does_asset_exist(cesta):
-        unreal.log_warning(f"{cesta} už existuje, nechávám ho být.")
-        return EAL.load_asset(cesta)
-    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Zbroj", SLOZKA, unreal.Material, unreal.MaterialFactoryNew())
+        mat = EAL.load_asset(cesta)
+        MEL.delete_all_material_expressions(mat)  # postaví se znovu, instance si hodnoty nechají
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Zbroj", SLOZKA, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("used_with_skeletal_mesh", True)
     mat.set_editor_property("used_with_nanite", True)
     g = Graf(mat)
@@ -116,25 +118,27 @@ def zaloz_material():
         if not MEL.connect_material_property(uzel, vystup, vlastnost):
             chyby.append(str(vlastnost))
     MEL.recompile_material(mat)
-    EAL.save_loaded_asset(mat)
+    EAL.save_loaded_asset(mat, False)
     return mat
 
 
+# název: (čísla, barva povrchu, barva skvrn místo rzi)
 INSTANCE = {
-    "MI_Platy_osoupane": (dict(Rez=0.1, Hustota_rzi=14.0), (0.56, 0.57, 0.58)),
-    "MI_Platy_cerne": (dict(Rez=0.06, Hustota_rzi=14.0, Drsnost_lesk=0.35, Drsnost_mat=0.62), (0.05, 0.05, 0.055)),
-    "MI_Krouzky": (dict(Rez=0.18, Hustota_rzi=20.0, Drsnost_lesk=0.38, Drsnost_mat=0.65), (0.36, 0.36, 0.37)),
-    "MI_Kuze": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.5, Drsnost_mat=0.8), (0.085, 0.045, 0.025)),
-    "MI_Platno_cervene": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.85, Drsnost_mat=1.0, Vyska_blata=60.0), (0.2, 0.03, 0.03)),
-    # dočasný povrch arény, než ho nahradí Megascans; deska má 120 m, proto velká hustota
-    "MI_Hlina": (dict(Kovovost=0.0, Rez=0.0, Hustota_smouh=300.0, Drsnost_lesk=0.55, Drsnost_mat=0.95, Vyska_blata=-200.0), (0.26, 0.20, 0.14)),
-    "MI_Drevo": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.75, Drsnost_mat=0.95, Vyska_blata=25.0, Stred_nad_zemi=75.0), (0.30, 0.22, 0.15)),
+    "MI_Platy_osoupane": (dict(Rez=0.14, Hustota_rzi=14.0), (0.56, 0.57, 0.58), None),
+    "MI_Platy_cerne": (dict(Rez=0.09, Hustota_rzi=14.0, Drsnost_lesk=0.35, Drsnost_mat=0.62), (0.05, 0.05, 0.055), None),
+    "MI_Krouzky": (dict(Rez=0.2, Hustota_rzi=20.0, Drsnost_lesk=0.38, Drsnost_mat=0.65), (0.36, 0.36, 0.37), None),
+    "MI_Kuze": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.5, Drsnost_mat=0.8), (0.085, 0.045, 0.025), None),
+    "MI_Platno_cervene": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.85, Drsnost_mat=1.0, Vyska_blata=60.0), (0.13, 0.016, 0.016), None),
+    # dočasný povrch arény, než ho nahradí Megascans; deska má 120 m, proto velké hustoty
+    "MI_Hlina": (dict(Kovovost=0.0, Rez=0.6, Hustota_rzi=40.0, Hustota_smouh=300.0, Drsnost_lesk=0.6, Drsnost_mat=0.95, Vyska_blata=-200.0),
+                 (0.17, 0.125, 0.08), (0.10, 0.072, 0.045)),
+    "MI_Drevo": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.75, Drsnost_mat=0.95, Vyska_blata=25.0, Stred_nad_zemi=75.0), (0.20, 0.14, 0.09), None),
 }
 
 
 def zaloz_instance(mat):
     """založí chybějící instance; hodnoty z tabulky nastaví pokaždé znovu"""
-    for nazev, (cisla, rgb) in INSTANCE.items():
+    for nazev, (cisla, rgb, skvrny) in INSTANCE.items():
         if EAL.does_asset_exist(f"{SLOZKA}/{nazev}"):
             mi = EAL.load_asset(f"{SLOZKA}/{nazev}")
         else:
@@ -143,6 +147,8 @@ def zaloz_instance(mat):
         for k, v in cisla.items():
             MEL.set_material_instance_scalar_parameter_value(mi, k, v)
         MEL.set_material_instance_vector_parameter_value(mi, "Odstin", unreal.LinearColor(*rgb, 1))
+        if skvrny:
+            MEL.set_material_instance_vector_parameter_value(mi, "Barva_rzi", unreal.LinearColor(*skvrny, 1))
         MEL.update_material_instance(mi)
         EAL.save_loaded_asset(mi, False)
 

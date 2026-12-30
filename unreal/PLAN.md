@@ -11,7 +11,7 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 
 Skripty jde spouštět opakovaně: znovu nastaví světlo, mlhu, obraz a materiály podle hodnot v souborech, postavené věci nechají být.
 
-Stav: první verze proběhla v UE 5.9 na PC s RTX (30. 12. 2026). Založila arénu i materiály, ale scéna byla tmavá a obarvení se neuložilo do mapy. Oprava obojího čeká na vyzkoušení v editoru.
+Stav: první verze proběhla v UE 5.9 na PC s RTX (30. 12. 2026). Založila arénu i materiály, ale scéna byla tmavá a obarvení se neuložilo do mapy. Oprava obojího je v editoru vyzkoušená: obloha je světlá a materiály drží. Rez a bláto se ale dělaly i na dřevě, hlíně a látce, protože uzel Noise přetéká přes 1. Oříznutí šumu čeká na vyzkoušení.
 Hláška „Video memory has been exhausted“ se po prvním spuštění objevila a po restartu editoru zmizela.
 
 ## Kroky podle poměru efekt/práce
