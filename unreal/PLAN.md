@@ -10,6 +10,8 @@ Pravidla souboje se přebírají z webové verze: `../hra/js/combat.js` (stavy, 
 4. Po stažení European Beech a Knight 2 z Fabu spustit i `Content/Python/okoli.py` (buky kolem arény, tři rytíři, tlumené barvy).
 5. Ve výpisu (Output Log) nesmí být „Nenastaveno“ ani „Nepropojené uzly“.
 
+6. Dál v tomto pořadí: `textury.py` (textury rytířů ze 4K na 2K), `mec.py` (meč), `pohyby.py` (30 pohybů z webové hry), `souboj.py` (souboj, viz níž).
+
 Skripty jde spouštět opakovaně: znovu nastaví světlo, mlhu, obraz a materiály podle hodnot v souborech, postavené věci nechají být.
 
 Stav: první verze proběhla v UE 5.9 na PC s RTX (30. 12. 2026). Založila arénu i materiály, ale scéna byla tmavá a obarvení se neuložilo do mapy. Oprava obojího je v editoru vyzkoušená: obloha je světlá a materiály drží. Rez a bláto se ale dělaly i na dřevě, hlíně a látce, protože uzel Noise přetéká přes 1. Oříznutí šumu to v editoru opravilo.
@@ -21,6 +23,37 @@ První načtení modelů z Fabu trvá i přes 10 minut, editor při něm nereagu
 
 Ovládání editoru zvenku: Unreal 5.9 má zapnutý vlastní MCP server na 127.0.0.1:8000. Pomocník `Saved/Claude/ue.py` v projektu na PC mu předá skript (`py ue.py skript.py`) nebo seznam volání (`py ue.py volani.json`).
 Hláška „Video memory has been exhausted“ se po prvním spuštění objevila a po restartu editoru zmizela.
+
+Po zmenšení textur a se spuštěným soubojem (30. 12. 2026, 3828 × 1833): 16 ms na snímek, nejhorší naměřený 19,3 ms, grafika 14,3 ms. Měřeno v editoru, který vedle hry kreslí i vlastní okno.
+
+## Souboj
+Hotový a hratelný: otevřít mapu `Arena` a stisknout Play. Tři soupeři po sobě (Vávra z Podlesí, Jindra Sokol, Bořek z Havraní), v každém dalším kole mají o 20 % víc životů.
+
+| Akce | Klávesnice a myš | Xbox (jako v KCD2) |
+|---|---|---|
+| Pohyb, běh | WASD, Shift | levá páčka, její stisk |
+| Směr rány | pohyb myší | pravá páčka |
+| Útok, silný útok | levé tlačítko, podržet | RT, podržet |
+| Kryt | pravé tlačítko nebo Q | LT |
+| Klam | kryt během nápřahu | kryt během nápřahu |
+| Úskok, kop | mezerník, E | B, X |
+| Rána rovnou do směru | šipky | |
+| Volný pohled | Tab | RB, zpět stisk pravé páčky |
+| Pohled z očí | V | |
+| Další soupeř | R | A |
+
+Kryt těsně před dopadem je dokonalý a soupeře odhodí.
+
+Celá logika je v textu, Blueprinty se z něj staví:
+- `souboj_logika.py`: pravidla, soupeři, ovládání, ukazatele, jiskry a krev. Tady se ladí hodnoty.
+- `souboj_zapis.py`: překlad zkráceného zápisu do jazyka, kterým Unreal zapisuje Blueprinty.
+- `souboj.py`: založí `/Game/Klani/Souboj` (`BP_Bojovnik`, `BP_Hrac`, `BP_Souper`, `BP_Rezim`, `BP_Obraz`, `BP_Castice`, `ABP_Rytir`), vloží zvuky a písma. Funkce `main` potřebuje `call_tool` z MCP serveru editoru, sama z nabídky Execute Python Script nepoběží. `arena()` nastaví mapu.
+
+Úpravy udělané ručně v těchto Blueprintech další spuštění `souboj.py` přepíše.
+
+Pohyby: `nastroje/nahraj.js` nahraje pohyby z webové hry, `nastroje/prevod.py` je převede na kostru rytíře a sevře prsty kolem jílce.
+
+Zbývá: ploty, domy a povrchy z vesnice místo hrubé ohrady, hostina, diváci, nabídka.
 
 ## Kroky podle poměru efekt/práce
 
@@ -75,6 +108,8 @@ Licenci vždy zkontrolovat na stránce konkrétního assetu, autoři ji můžou 
 | Tváře | MetaHuman | součást licence Unrealu |
 | Chůze, běh, kroky | Game Animation Sample (Epic, Fab) | zdarma, podmínky na Fabu |
 | Souboj | Mixamo, balíčky s mečem | zdarma i komerčně, nešířit samotné soubory |
+| Zvuky souboje (`zvuky/`) | nahrávky z webové hry, zdroje v `zvuky/LICENCE.txt` | CC0 |
+| Písma (`pisma/`) | Cinzel, Alegreya SC | SIL OFL, licence přiložené |
 | Zvuky | Sonniss GDC bundle | bez poplatků, nešířit samotné zvuky |
 | Zvuky | Freesound, filtr CC0 | CC0 |
 

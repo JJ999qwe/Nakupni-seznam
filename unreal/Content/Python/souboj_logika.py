@@ -673,9 +673,9 @@ CASTICE = r"""
   (% V (* (K.RandomUnitVectorInConeInRadiansFromStream _proud $Smer (? $Krev 0.75 1.1)) (K.RandomFloatInRangeFromStream _proud (? $Krev 60.0 120.0) (? $Krev 330.0 620.0))))
   (% P (+ KDE (* %V $Vek) (K.MakeVector 0.0 0.0 (* -490.0 $Vek $Vek))))
   (% V (+ %V (K.MakeVector 0.0 0.0 (* -980.0 $Vek))))
-  (% Tl (* (K.RandomFloatInRangeFromStream _proud 0.5 1.0) (- 1.0 (/ $Vek $Doba)) (? $Krev 0.022 0.011)))
+  (% Tl (* (K.RandomFloatInRangeFromStream _proud 0.5 1.0) (- 1.0 (/ $Vek $Doba)) (? $Krev 0.022 0.006)))
   (InstancedStaticMeshComponent.UpdateInstanceTransform $Telo :InstanceIndex I
-    :NewInstanceTransform (K.MakeTransform (K.MakeVector (.x %P) (.y %P) (K.FMax 0.6 (.z %P))) (K.MakeRotFromX %V) (K.MakeVector (* %Tl (? $Krev 1.8 7.0)) %Tl %Tl))
+    :NewInstanceTransform (K.MakeTransform (K.MakeVector (.x %P) (.y %P) (K.FMax 0.6 (.z %P))) (K.MakeRotFromX %V) (K.MakeVector (* %Tl (? $Krev 1.8 13.0)) %Tl %Tl))
     :bWorldSpace true :bMarkRenderStateDirty (== I (- $Pocet 1)) :bTeleport true))
 
 (event self.ReceiveTick (params (DeltaSeconds))
