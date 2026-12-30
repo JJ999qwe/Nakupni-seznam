@@ -6,23 +6,39 @@ const Pad = {
   gp: null, id: -1, was: [], last: 0, mx: 0, my: 0, run: false, stick: '', guard: false, cur: null, scr: null, t0: 0, dir: '', rep: 0, goal: null,
 
   // čísla tlačítek ve standardním rozložení
-  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, MENU: 9, L3: 10, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15,
+  A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15,
 
   init() {
     addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === this.id) this.lost(); });
     const other = () => { this.set(false); if (Snd.ctx?.state === 'suspended') Snd.ctx.resume(); }; addEventListener('keydown', e => e.isTrusted && other(), true); addEventListener('pointerdown', e => e.isTrusted && other(), true);
     addEventListener('mousemove', e => { if (this.on && Math.hypot(e.movementX, e.movementY) > 5 && performance.now() - this.last > 600) other(); }, true);
     const s = (k, t) => `<kbd class="gb ${k}">${t || k}</kbd>`;
-    $('keysPad').innerHTML = [['Pohyb', `${s('st', 'L')} levá páčka, stisknutím běh`], ['Směr útoku', `${s('st', 'R')} pravá páčka`], ['Útok', s('RT')], ['Bod', `${s('RB')} odkudkoli`], ['Silný útok', `${s('RT')} podržet`], ['Kryt', `${s('LT')} nebo ${s('LB')}`], ['Klam', 'kryt během nápřahu'], ['Úskok', `${s('A')} a směr`], ['Kop', s('X')], ['Změna soupeře', s('Y')], ['Pauza', 'tlačítko Menu ☰']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+    const row = (L, c = '') => L.map(([a, b]) => `<div class="${c}"><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+    $('padMap').innerHTML = this.map(); // na úzké obrazovce schéma nahradí seznam
+    $('keysPad').innerHTML = row([['Pohyb', `${s('st', 'L')} levá páčka`], ['Běh', `${s('st', 'L')} stisknout`], ['Směr útoku', `${s('st', 'R')} pravá páčka`], ['Navázat soupeře', `${s('st', 'R')} stisknout`], ['Útok', s('RT')], ['Kryt', s('LT')], ['Odpoutat se', s('RB')], ['Úskok', s('B')], ['Kop', s('X')], ['Pauza', 'tlačítko Menu ☰']], 'low') + row([['Silný útok', `${s('RT')} podržet`], ['Bod', `${s('st', 'R')} dolů a ${s('RT')}`], ['Klam', `${s('LT')} během nápřahu`], ['Úskok do strany', `${s('st', 'L')} a ${s('B')}`], ['Další soupeř', `${s('st', 'R')} stisknout znovu`], ['Volný pohled', `${s('RB')}, pak pravá páčka`]]);
     $('padbar').innerHTML = `<span>${s('A')} Vybrat</span><span class="b">${s('B')} Zpět</span><em>Zvuk zapnete kliknutím myši nebo klávesou</em>`;
+    for (const [id, k, d] of [['look', 'look', .5], ['dzL', 'dzL', .2], ['dzR', 'dzR', .2]]) { const e = $(id), t = $(id + 'V'), f = () => { t.textContent = e.value + ' %'; }; save[k] ??= d; e.value = Math.round(save[k] * 100); f(); e.oninput = () => { save[k] = e.value / 100; f(); persist(); }; }
+    $('inv').checked = !!save.inv; $('inv').onchange = e => { save.inv = e.target.checked; persist(); };
     $('vib').checked = save.vib !== false; $('vib').onchange = e => { save.vib = e.target.checked; persist(); this.rumble(.6, .6, 180); };
     this.state();
+  },
+  map() { // schéma ovladače s popisky, rozložení jako v Kingdom Come: Deliverance II
+    const b = (x, y, t, c = '', w = 26) => `<g class="b ${c}"><rect x="${x - w / 2}" y="${y - 13}" width="${w}" height="26" rx="${w > 26 ? 5 : 13}"/><text x="${x}" y="${y + 5}" text-anchor="middle">${t}</text></g>`, l = d => `<path class="l" d="${d}"/>`, t = (x, y, s, a = 'start', c = '') => `<text class="${c}" x="${x}" y="${y}" text-anchor="${a}">${s}</text>`, o = (x, y, r, c = '') => `<circle class="${c}" cx="${x}" cy="${y}" r="${r}"/>`;
+    const press = (x, y, s) => b(x, y, s, 'st') + `<path class="p" d="M${x} ${y - 25}v7m-3.5-3.5 3.5 3.5 3.5-3.5"/>`; // šipka dolů = stisk páčky
+    return `<svg viewBox="0 0 548 372" role="img" aria-label="Schéma ovladače: LT kryt, RT útok, RB odpoutat se, B úskok, X kop, levá páčka pohyb a stiskem běh, pravá páčka směr útoku a stiskem navázat soupeře, Menu pauza">
+      ${l('M134 42 196 88')}${l('M414 42 352 88')}${l('M414 92 370 104')}${l('M296 44V146')}${l('M112 160H172')}${l('M112 212 180 172')}${l('M414 160H377')}${l('M414 212 340 166')}${l('M313 224 330 300')}${l('M313 224 226 300')}
+      <path class="k" d="M186 100q2-22 22-20l12 8M362 100q-2-22-22-20l-12 8"/><path class="k" d="M178 108q16-14 46-13h100q30-1 46 13 14 10 24 62 12 62-6 84-18 12-36-14l-16-20H212l-16 20q-18 26-36 14-18-22-6-84 10-52 24-62Z"/>
+      ${o(200, 150, 24)}${o(200, 150, 15)}${o(313, 200, 24)}${o(313, 200, 15)}<path class="d" d="M230 182h12v12h12v12h-12v12h-12v-12h-12v-12h12Z"/>${o(253, 146, 6, 'd')}${o(296, 146, 7)}<path class="p" d="M293 143.500h6m-6 2.500h6m-6 2.500h6"/>
+      <g class="f">${o(350, 128, 10, 'd')}${o(330, 148, 10, 'X')}${o(370, 148, 10, 'B')}${o(350, 168, 10, 'd')}<text class="n" x="330" y="152.500">X</text><text class="n" x="370" y="152.500">B</text><text class="m" x="350" y="132.500">Y</text><text class="m" x="350" y="172.500">A</text></g>
+      ${b(117, 34, 'LT', '', 34)}${t(92, 39, 'Kryt', 'end')}${b(431, 34, 'RT', '', 34)}${t(456, 39, 'Útok')}${b(431, 88, 'RB', '', 34)}${t(456, 93, 'Odpoutat se')}${t(296, 32, 'Pauza', 'middle')}
+      ${b(99, 160, 'L', 'st')}${t(78, 165, 'Pohyb', 'end')}${press(99, 214, 'L')}${t(78, 219, 'Běh', 'end')}${b(427, 160, 'B', 'B')}${t(448, 165, 'Úskok')}${b(427, 212, 'X', 'X')}${t(448, 217, 'Kop')}
+      ${press(222, 320, 'R')}${t(204, 317, 'Navázat', 'end')}${t(204, 336, 'soupeře', 'end')}${b(334, 314, 'R', 'st')}${t(355, 312, 'Směr útoku')}${t(355, 331, 'nebo pohled', 'start', 's')}</svg>`;
   },
   state() { const e = $('padState'); if (!e) return; const t = this.blocked ? 'Tahle stránka ovladače nepovoluje. Zkuste hru otevřít v Chromu nebo Edgi.' : this.gp ? 'Ovladač je připojený.' : 'Připojte ovladač k počítači, klikněte jednou do hry a stiskněte na ovladači A.'; if (e.textContent !== t) e.textContent = t; },
 
   set(v) { // přepnutí nápovědy a zvýraznění podle toho, na čem se právě hraje
     if (v === this.on) return; this.on = v; document.body.classList.toggle('xbox', v); this.mx = this.my = 0; this.run = false;
-    if (v) this.scr = null; else { this.mark(null); if (this.guard) { this.guard = false; Game.act.block(false); } }
+    if (v) this.scr = null; else { Game.setLoose(false); this.mark(null); if (this.guard) { this.guard = false; Game.act.block(false); } }
     if (Game.mode === 'cvik' && Game.me && STEPS[Game.step]) UI.tipText(STEPS[Game.step], Game.step, Math.max(0, Game.stepN));
   },
   lost() {
@@ -36,7 +52,7 @@ const Pad = {
     return g;
   },
   active(p) { return p.buttons.some(b => b.pressed || b.value > .5) || p.axes.slice(0, 4).some(a => Math.abs(a) > .6); },
-  axis(i) { const x = this.gp.axes[i], y = this.gp.axes[i + 1], l = Math.hypot(x, y), d = .2; if (l < d) return [0, 0, 0]; const k = Math.min(1, (l - d) / (.95 - d)); return [x / l * k, y / l * k, k]; },
+  axis(i) { const x = this.gp.axes[i], y = this.gp.axes[i + 1], l = Math.hypot(x, y), d = clamp((i ? save.dzR : save.dzL) ?? .2, .05, .6); if (l < d) return [0, 0, 0]; const k = Math.min(1, (l - d) / (.95 - d)); return [x / l * k, y / l * k, k]; },
 
   poll(dt) {
     const g = this.pick(); if (!g) { if (this.gp) this.lost(); return; } const fresh = this.gp === null; this.gp = g; if (g.index !== this.id) { this.id = g.index; this.was = []; } if (fresh) this.state();
@@ -49,14 +65,16 @@ const Pad = {
 
   // ---- souboj ----
   fight(dt, now, down, up) {
-    const G = Game, a = G.act; if (Final.on) { if (G.phase !== 'over' && [this.A, this.B, this.X, this.MENU].some(down)) Final.skip(); this.guard = false; return; }
+    const G = Game, a = G.act; if (Final.on) { if (G.phase !== 'over' && [this.A, this.B, this.X, this.VIEW, this.MENU].some(down)) Final.skip(); this.guard = false; return; }
     if (down(this.MENU)) { G.pause(true); return; } if (G.phase !== 'fight') { this.guard = false; this.mx = this.my = 0; return; }
     const [x, y, l] = this.axis(0); this.mx = x; this.my = y; if (down(this.L3)) this.run = !this.run; if (l < .3) this.run = false;
-    const [rx, ry, r] = this.axis(2); if (r > .42) { const s = this.stick, h = 'LR'.includes(s) && s ? 1.3 : 1, v = 'UD'.includes(s) && s ? 1.3 : 1, z = Math.abs(rx) * h > Math.abs(ry) * v ? rx > 0 ? 'R' : 'L' : ry > 0 ? 'D' : 'U'; if (z !== s) { this.stick = z; a.zone(z); } } else if (r < .25) this.stick = '';
-    G.lookX = clamp(G.lookX - rx * dt * .25, -.14, .14); G.lookY = clamp(G.lookY - ry * dt * .18, -.1, .1);
-    const b = now[this.LT] || now[this.LB]; if (b !== this.guard) { this.guard = b; a.block(b); }
-    if (down(this.RT)) a.atk(G.zone); if (down(this.RB)) a.atk('D'); if (up(this.RT) || up(this.RB)) { a.rel(); if (this.stick) a.zone(this.stick); }
-    if (down(this.A) || down(this.B)) { G.readMove(); a.dodge(); } if (down(this.X)) a.kick(); if (down(this.Y) && G.foes.length > 1) G.swap();
+    const [rx, ry, r] = this.axis(2); if (down(this.RB) && !G.loose) G.setLoose(true); if (down(this.R3)) G.loose ? G.setLoose(false) : G.foes.length > 1 && G.swap();
+    if (G.loose) { this.stick = ''; const k = lerp(1.2, 5.2, save.look ?? .5) * dt; G.me.yaw -= rx * r * k; G.camPitch = clamp(G.camPitch - ry * r * k * .6 * (save.inv ? -1 : 1), -.75, .6); }
+    else if (r > .42) { const s = this.stick, h = 'LR'.includes(s) && s ? 1.3 : 1, v = 'UD'.includes(s) && s ? 1.3 : 1, z = Math.abs(rx) * h > Math.abs(ry) * v ? rx > 0 ? 'R' : 'L' : ry > 0 ? 'D' : 'U'; if (z !== s) { this.stick = z; a.zone(z); } } else if (r < .25) this.stick = '';
+    if (!G.loose) G.lookX = clamp(G.lookX - rx * dt * .25, -.14, .14), G.lookY = clamp(G.lookY - ry * dt * .18, -.1, .1);
+    const b = now[this.LT]; if (b !== this.guard) { this.guard = b; a.block(b); }
+    if (down(this.RT)) a.atk(G.zone); if (up(this.RT)) a.rel();
+    if (down(this.B)) { G.readMove(); a.dodge(); } if (down(this.X)) a.kick();
   },
 
   // ---- nabídky ----

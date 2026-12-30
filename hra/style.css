@@ -164,3 +164,10 @@ nav .pf{padding-left:12px;color:var(--gold);outline-offset:-1px}
 .xbox:has(.screen:not([hidden])) #padbar,.xbox.mute #padbar{display:flex}
 .xbox.mute #padbar em{display:block}.xbox:not(:has(.screen:not([hidden]))) #padbar span{display:none}
 .xbox:not(:has(.screen:not([hidden]))) #padbar{right:auto;left:calc(18px + var(--l,0px))}
+#padMap svg{display:block;width:100%;margin:4px 0 14px;font-size:17px;fill:var(--bone)}
+#padMap .k,#padMap circle,#padMap .d{fill:#241914;stroke:var(--bone);stroke-width:2;stroke-linejoin:round}#padMap .d{stroke:#ece4d466}#padMap .l{fill:none;stroke:var(--gold);stroke-width:1.5}#padMap .p{fill:none;stroke:var(--bone);stroke-width:1.6}
+#padMap .b rect{fill:var(--bone)}#padMap .b text,#padMap .n{fill:var(--ink);font-weight:800;font-size:15px}#padMap .n,#padMap .m{font-size:13px;font-weight:800;text-anchor:middle}#padMap .m{fill:#ece4d499}
+#padMap .st rect{fill:var(--ink);stroke:var(--bone);stroke-width:2}#padMap .st text{fill:var(--bone)}#padMap .B rect,#padMap circle.B{fill:#ef6f62}#padMap .X rect,#padMap circle.X{fill:#6db3f2}#padMap .s{fill:#ece4d4b0}
+#keysPad .low{display:none}.set{display:grid;grid-template-columns:1fr auto;column-gap:12px;margin-top:18px}.set input{grid-column:1/-1}.set output{font-variant-numeric:tabular-nums;color:var(--gold)}
+@media(max-width:560px){#padMap{display:none}#keysPad .low{display:grid}}
+#loose{position:absolute;left:50%;bottom:calc(74px + var(--b));transform:translateX(-50%);padding:7px 14px;background:#1b1210c0;font-weight:800;white-space:nowrap;pointer-events:none}#loose span{font-weight:500;margin-left:10px}#loose[hidden]{display:none}

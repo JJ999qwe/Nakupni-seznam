@@ -22,7 +22,7 @@
     <path id="pU" d="M0-66 17-42 0-33-17-42Z"/><path id="pD" d="M0 66 17 42 0 33-17 42Z"/><path id="pL" d="M-66 0-42-17-33 0-42 17Z"/><path id="pR" d="M66 0 42-17 33 0 42 17Z"/>
     <path id="green" d="M-17-20H17V-1C17 11 8 18 0 23-8 18-17 11-17-1Z"/>
   </svg>
-  <div id="skip"></div>
+  <div id="skip"></div><div id="loose" hidden>Volný pohled <span><kbd class="gb st">R</kbd> stisknutím navážete soupeře</span></div>
   <div id="big"></div><div id="say" role="status"></div>
   <div id="tip" hidden></div>
   <div id="combos"></div>
@@ -58,11 +58,15 @@
 <section id="help" class="screen side" hidden><div class="panel">
   <header><button data-go="show:menu">Zpět</button><h2>Ovládání</h2></header>
   <h2 id="kH"></h2><dl id="keys"></dl>
-  <div id="hPad"><h2>Ovladač Xbox</h2><p id="padState"></p><dl id="keysPad"></dl></div>
+  <div id="hPad"><h2>Ovladač Xbox</h2><p id="padState"></p><div id="padMap"></div><dl id="keysPad"></dl>
+    <div class="set"><label for="look">Citlivost pohledu</label><output id="lookV" for="look"></output><input type="range" id="look" min="0" max="100" step="5">
+    <label for="dzL">Mrtvá zóna levé páčky</label><output id="dzLV" for="dzL"></output><input type="range" id="dzL" min="5" max="60" step="5">
+    <label for="dzR">Mrtvá zóna pravé páčky</label><output id="dzRV" for="dzR"></output><input type="range" id="dzR" min="5" max="60" step="5"></div>
+    <label class="chk"><input type="checkbox" id="inv">Obrátit svislou osu pohledu</label>
+    <label class="chk"><input type="checkbox" id="vib">Vibrace ovladače</label></div>
   <h2>Jak vyhrát</h2>
   <ul><li>Červený směr ukazuje, odkud přijde rána.</li><li>Zelený štít je okamžik pro dokonalý kryt. Nestojí výdrž a otevře soupeře.</li><li>Útok z opačné strany v tu samou chvíli je mistrovský úder. Nedá se vykrýt.</li><li>Útočte tam, kde soupeř zrovna nedrží zbraň.</li><li>Bez výdrže se kryt prolomí. Občas ustupte a vydechněte.</li><li>Na pláty berte palcát nebo kladivo, na kroužky bodejte.</li></ul>
   <label for="vol">Hlasitost</label><input type="range" id="vol" min="0" max="100">
-  <label class="chk"><input type="checkbox" id="vib">Vibrace ovladače</label>
 </div></section>
 
 <section id="pause" class="screen mid" hidden><div class="box"><h2>Pauza</h2><p id="pNote" hidden>Ovladač se odpojil. Zapněte ho znovu, nebo pokračujte jinak.</p><div class="btns"><button class="main" data-go="resume">Pokračovat</button><button data-go="again">Začít znovu</button><button data-go="menu">Vzdát souboj</button></div></div></section>

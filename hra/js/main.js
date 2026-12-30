@@ -8,7 +8,7 @@ if (!save.v) { save.wins += (save.wins > 3) + (save.wins > 6); save.v = 2; } // 
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
 const STEPS = [
-  { t: 'Sek a bod', d: TOUCH ? 'Přejeďte prstem po pravé půlce obrazovky. Směr tahu je směr útoku. Zasáhněte mistra ze tří různých stran.' : 'Pohybem myši zvolte směr a klikněte levým tlačítkem (nebo stiskněte šipku). Zasáhněte mistra ze tří různých stran.', p: 'Pravou páčkou zvolte směr a stiskněte RT. Zasáhněte mistra ze tří různých stran.', n: 3, on: (e, me, o, x, s) => e === 'hit' && me.isPlayer && !s.has(x.z) && s.add(x.z) },
+  { t: 'Sek a bod', d: TOUCH ? 'Přejeďte prstem po pravé půlce obrazovky. Směr tahu je směr útoku. Zasáhněte mistra ze tří různých stran.' : 'Pohybem myši zvolte směr a klikněte levým tlačítkem (nebo stiskněte šipku). Zasáhněte mistra ze tří různých stran.', p: 'Pravou páčkou zvolte směr a stiskněte RT. Dolů je bod. Zasáhněte mistra ze tří různých stran.', n: 3, on: (e, me, o, x, s) => e === 'hit' && me.isPlayer && !s.has(x.z) && s.add(x.z) },
   { t: 'Kryt', d: (TOUCH ? 'Držte tlačítko Kryt.' : 'Držte pravé tlačítko myši (nebo Q).') + ' Kryt ránu zastaví, ale stojí výdrž. Zadržte dva útoky.', p: 'Držte LT. Kryt ránu zastaví, ale stojí výdrž. Zadržte dva útoky.', n: 2, atk: 1, on: (e, me) => (e === 'blocked' || e === 'perfect') && me.isPlayer },
   { t: 'Dokonalý kryt', d: 'Nedržte kryt pořád. Stiskněte ho až ve chvíli, kdy se uprostřed rozsvítí zelený štít. Povede se to dvakrát?', p: 'Nedržte kryt pořád. Stiskněte LT až ve chvíli, kdy se uprostřed rozsvítí zelený štít. Povede se to dvakrát?', n: 2, atk: 1, on: (e, me) => e === 'perfect' && me.isPlayer },
   { t: 'Mistrovský úder', d: 'Červený směr ukazuje, odkud rána jde. Když svítí zelený štít, zaútočte z opačné strany: zleva proti pravé, bodem proti ráně shora.', p: 'Červený směr ukazuje, odkud rána jde. Pravou páčkou zvolte opačnou stranu (dole proti ráně shora) a s RT počkejte na zelený štít.', n: 2, atk: 1, on: (e, me) => e === 'master' && me.isPlayer },
@@ -55,7 +55,7 @@ const Game = {
   spawn(L) {
     this.foes.forEach(f => { World.scene.remove(f.view.root); World.scene.remove(f.trail.m); free(f.view.root); f.trail.m.geometry.dispose(); }); const me = this.me; const base = me.pos.length() < .5 ? 0 : Math.atan2(-me.pos.x, -me.pos.z);
     this.foes = L.map((s, i) => { const f = new Fighter(s, this, false), a = base + (L.length > 1 ? (i - .5) * .8 : 0); f.pos.set(Math.sin(a) * 3.4, 0, Math.cos(a) * 3.4); f.yaw = f.angTo(me); f.dmgK = this.diff.dmg * (1 + .047 * Math.max(0, FOES.findIndex(x => x.name === s.name))); f.trail = new Trail(World.scene, '#ffe9d8'); World.scene.add(f.view.root); return f; });
-    this.ais = this.foes.map(f => new AI(f, this.diff)); this.lockOn = this.foes[0]; this.tokI = 0; this.tokT = 3; UI.foes();
+    this.ais = this.foes.map(f => new AI(f, this.diff)); this.lockOn = this.foes[0]; this.setLoose(false); this.tokI = 0; this.tokT = 3; UI.foes();
   },
   intro() { this.phase = 'intro'; this.introT = 1.9; const L = this.foes; UI.big(this.mode === 'preziti' ? `${this.wave}. vlna` : L[0].spec.name, this.mode === 'preziti' ? L.map(f => f.spec.name).join(' a ') : L[0].spec.title); Snd.horn(true); Snd.drum(.2); Snd.drum(1); Snd.drum(1.3); },
   setStep(i) { this.step = i; this.stepN = 0; this.stepSet.clear(); const s = STEPS[i], ai = this.ais[0]; if (!s) { UI.tip(false); this.finish(true); return; } ai.a = { ...DUMMY.ai, block: s.guard ? 1 : 0 }; ai.passive = !s.atk; UI.tipText(s, i, 0); },
@@ -112,7 +112,7 @@ const Game = {
   },
   ended(a) { // někdo padl: další soupeř, další vlna, nebo konec
     const T = Final.on ? Final.on.fast ? 300 : 1900 : undefined; if (a.isPlayer) { UI.big('Padl jste', ''); this.finish(false, T); return; }
-    this.kills++; const n = this.foes.find(f => !f.dead); if (n) { this.lockOn = n; return; }
+    this.kills++; const n = this.foes.find(f => !f.dead); if (n) { this.lockOn = n; this.setLoose(false); return; }
     if (this.mode === 'turnaj') { UI.big('Vítězství', ''); this.finish(true, T); return; }
     if (this.mode === 'preziti') { const me = this.me; UI.big('Vlna zdolána', 'Zdraví částečně obnoveno'); this.phase = 'between'; setTimeout(() => { if (this.me !== me || me.dead) return; me.hp = Math.min(me.maxHp, me.hp + 38); me.st = 100; me.bleed = 0; this.nextWave(); this.intro(); }, 2600); }
   },
@@ -151,6 +151,7 @@ const Game = {
     const btn = (id, d, u) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('on'); d(); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(k, () => { b.classList.remove('on'); u && u(); }); };
     btn('bBlock', () => this.act.block(true), () => this.act.block(false)); btn('bKick', this.act.kick); btn('bDodge', () => { this.readMove(); this.act.dodge(); }); $('bPause').onclick = () => this.pause(true); $('bSwap').onclick = () => this.swap();
   },
+  setLoose(on) { this.loose = on; $('loose').hidden = !on; if (on) this.lookX = this.lookY = 0; }, // odpoutaný pohled: hráč se rozhlíží sám, zasáhne toho, na koho míří
   swap() { const L = this.foes.filter(f => !f.dead); if (L.length > 1) this.lockOn = L[(L.indexOf(this.lockOn) + 1) % L.length]; UI.foes(); },
   readMove() { const k = this.keys, w = this.me.want; w.set((k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), 0, (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0)); if (this.joy) w.set(this.joy.dx, 0, this.joy.dy); if (Pad.on && (Pad.mx || Pad.my)) w.set(Pad.mx, 0, Pad.my); const l = Math.hypot(w.x, w.z); if (l > 1) w.multiplyScalar(1 / l); this.sprint = !!(k.ShiftLeft || k.ShiftRight || (Pad.on && Pad.run)) || (this.joy && Math.hypot(this.joy.dx, this.joy.dy) > .98 && this.me.dist(this.lockOn) > 4); },
 
@@ -173,7 +174,8 @@ const Game = {
   },
   camera(real, dt) {
     const me = this.me, c = this.cam, f = this.lockOn; this.trauma = Math.max(0, this.trauma - real * 1.9); this.lookX *= Math.exp(-real * 3); this.lookY *= Math.exp(-real * 3); this.roll *= Math.exp(-real * 6);
-    if (f && !me.dead) { const d = me.dist(f), e = me.angTo(f) - me.yaw; me.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * (1 - Math.exp(-dt * 11)); const pt = Math.atan2((f.dead ? .55 : 1.36) - 1.66, Math.max(d, 1)); this.camPitch += (pt - this.camPitch) * (1 - Math.exp(-dt * 6)); }
+    if (this.loose && !me.dead) { const L = this.foes.filter(q => !q.dead), w = q => me.angErr(q) + me.dist(q) * .08; if (L.length) this.lockOn = L.reduce((a, b) => w(b) < w(a) ? b : a); }
+    else if (f && !me.dead) { const d = me.dist(f), e = me.angTo(f) - me.yaw; me.yaw += Math.atan2(Math.sin(e), Math.cos(e)) * (1 - Math.exp(-dt * 11)); const pt = Math.atan2((f.dead ? .55 : 1.36) - 1.66, Math.max(d, 1)); this.camPitch += (pt - this.camPitch) * (1 - Math.exp(-dt * 6)); }
     for (let i = 0; i < 2; i++) { this.cv[i] += (-this.ck[i] * 150 - this.cv[i] * 15) * real; this.ck[i] += this.cv[i] * real; } { const q = 1 - Math.exp(-real * 6), L = this.lag; L[0] += (me.vel.x - L[0]) * q; L[1] += (me.vel.z - L[1]) * q; L[2] += (this.lookX - L[2]) * q; }
     const s = this.trauma * this.trauma, T = performance.now() / 1000, n = k => Math.sin(T * 47 * k + k * 9) * Math.sin(T * 31 * k), sp = Math.hypot(me.vel.x, me.vel.z), stp = Math.sin(me.stepD / .8 * Math.PI), bob = REDUCED ? 0 : -(stp ** 2) * .034 * Math.min(1, sp / 1.8);
     let y = 1.66 + bob - (me.blocking ? .03 : 0), roll = this.roll + n(1.1) * s * .06 - me.vel.x * .004; if (me.dead) { const q = clamp(me.deadT / 1, 0, 1), e = q * q; y = lerp(1.66, .3, e); roll = e * 1.15; this.camPitch += (.12 - this.camPitch) * real * 3; }
@@ -221,7 +223,7 @@ const UI = {
     const me = G.me, set = (e, v) => { e.style.transform = `scaleX(${clamp(v, 0, 1).toFixed(3)})`; }; set(this.h ||= $('hp').querySelector('i'), me.hp / me.maxHp); set(this.hg ||= $('hp').querySelector('s'), me.hp / me.maxHp); set(this.s ||= $('st').querySelector('i'), me.st / 100); set(this.sm ||= $('st').querySelector('s'), me.maxSt() / 100); $('hp').classList.toggle('bleed', me.bleed > .3);
     G.foes.forEach((f, i) => { const e = this.fe[i]; if (!e) return; set(e.h, f.hp / f.maxHp); set(e.g, f.hp / f.maxHp); set(e.s, f.st / 100); e.e.className = 'foe' + (f.dead ? ' dead' : '') + (f === G.lockOn && G.foes.length > 1 ? ' tgt' : ''); });
     if (this.cl !== me.combo) { this.cl = me.combo; for (const c of this.ce) { let n = 0; for (let k = Math.min(2, me.combo.length); k > 0; k--) if (c.s.startsWith(me.combo.slice(-k))) { n = k; break; } c.k.forEach((e, i) => e.classList.toggle('on', i < n)); } }
-    const f = G.lockOn, star = $('star'), vis = G.phase === 'fight' && f && !f.dead; star.style.opacity = vis ? 1 : 0; if (!vis) return;
+    const f = G.lockOn, star = $('star'), vis = G.phase === 'fight' && f && !f.dead && !G.loose; star.style.opacity = vis ? 1 : 0; if (!vis) return;
     _v1.set(f.pos.x, 1.22, f.pos.z).project(G.cam); const x = clamp((_v1.x + 1) / 2 * innerWidth, 90, innerWidth - 90), y = clamp((1 - _v1.y) / 2 * innerHeight, 120, innerHeight - 160); star.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
     const th = G.threat(me), inz = th ? mirror(th.f.atk.z) : '', ok = th && th.ttc <= me.window() + PERFECT_TAIL; for (const z of 'ULRD') { const c = (z === G.zone ? 'sel ' : '') + (z === inz ? 'in ' : ''), e = this['p' + z] ||= $('p' + z); if (e.c !== c) e.setAttribute('class', e.c = c); } const g = ok ? 'on' : ''; if (this.gc !== g) $('green').setAttribute('class', this.gc = g);
   },
