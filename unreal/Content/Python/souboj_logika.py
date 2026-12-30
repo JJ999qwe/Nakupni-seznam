@@ -474,8 +474,8 @@ HRAC = r"""
     (set `SpringArmComponent.SocketOffset` $Rameno (14.0 0.0 0.0))
    (else
     (SkinnedMeshComponent.UnHideBoneByName $Mesh :BoneName "head")
-    (set `SpringArmComponent.TargetArmLength` $Rameno 235.0)
-    (set `SpringArmComponent.SocketOffset` $Rameno (0.0 62.0 12.0)))))
+    (set `SpringArmComponent.TargetArmLength` $Rameno 255.0)
+    (set `SpringArmComponent.SocketOffset` $Rameno (0.0 72.0 16.0)))))
 
 (fn Kamerovani (params (Dt :type <F>))
   (= Otres (K.FInterpTo $Otres 0.0 Dt 7.0))
@@ -483,7 +483,9 @@ HRAC = r"""
   (= PohledY (K.FInterpTo $PohledY 0.0 Dt 2.5))
   (if (and (ok $Cil) (not $Volne) (< $Stav 10))
     (Controller.SetControlRotation @PC@ (K.RInterpTo (Controller.GetControlRotation @PC@)
-      (K.MakeRotator 0.0 (+ (? $ZOci -7.0 -9.0) $PohledY) (+ $PohledX (.yaw (K.FindLookAtRotation KDE (Actor.K2_GetActorLocation $Cil))))) Dt 7.0))
+      (K.MakeRotator 0.0
+        (+ $PohledY (K.FClamp (.pitch (K.FindLookAtRotation (PlayerCameraManager.GetCameraLocation (GameplayStatics.GetPlayerCameraManager 0)) (+ (Actor.K2_GetActorLocation $Cil) (0 0 18)))) -16.0 6.0))
+        (+ $PohledX (.yaw (K.FindLookAtRotation (PlayerCameraManager.GetCameraLocation (GameplayStatics.GetPlayerCameraManager 0)) (Actor.K2_GetActorLocation $Cil))))) Dt 6.0))
    (elif (< $Stav 10)
     (self.K2_SetActorRotation :NewRotation (K.RInterpTo (self.K2_GetActorRotation) (K.MakeRotator 0.0 0.0 (.yaw (Controller.GetControlRotation @PC@))) Dt 8.0))))
   (SceneComponent.K2_SetRelativeRotation $Kamera :NewRotation (K.MakeRotator (* $Otres (K.RandomFloatInRange -1.2 1.2)) (* $Otres (K.RandomFloatInRange -0.8 0.8)) (* $Otres (K.RandomFloatInRange -0.8 0.8)))))
@@ -577,7 +579,7 @@ REZIM = r"""
 """
 
 # ---------------------------------------------------------------- obrazovka
-OBRAZ_PROMENNE = "Ja HRA | On BOJ | M F 1 | UkazVydrz F 100 | UkazZivot F 100 | UkazOn F 100"
+OBRAZ_PROMENNE = "Ja HRA | On BOJ | M F 1 | UkazVydrz F 100 | UkazZivot F 100 | UkazOn F 100 | RuzeX F 960 | RuzeY F 540"
 OBRAZ_FUNKCE = ["Pruh", "Napis", "Klin"]
 OBRAZ = r"""
 ; ukazatel: tmavý podklad, doběh ztráty a vlastní hodnota
@@ -586,18 +588,21 @@ OBRAZ = r"""
   (self.DrawRect :RectColor (struct :R 0.55 :G 0.42 :B 0.3 :A 0.75) :ScreenX X :ScreenY Y :ScreenW (* W (K.FClamp Dobeh 0.0 1.0)) :ScreenH V)
   (self.DrawRect :RectColor Barva :ScreenX X :ScreenY Y :ScreenW (* W (K.FClamp Kolik 0.0 1.0)) :ScreenH V))
 
-(fn Napis (params (Text :type <S>) (X :type <F>) (Y :type <F>) (Velikost :type <F>) (Barva :type "LinearColor Structure"))
-  (bind (_tw _th) (self.GetTextSize :Text Text :Font "/Engine/EngineFonts/Roboto.Roboto" :Scale (* Velikost $M)))
-  (self.DrawText :Text Text :TextColor (struct :R 0.0 :G 0.0 :B 0.0 :A 0.75) :ScreenX (+ (- X (/ _tw 2.0)) (* 2.0 $M)) :ScreenY (+ Y (* 2.0 $M)) :Font "/Engine/EngineFonts/Roboto.Roboto" :Scale (* Velikost $M))
-  (self.DrawText :Text Text :TextColor Barva :ScreenX (- X (/ _tw 2.0)) :ScreenY Y :Font "/Engine/EngineFonts/Roboto.Roboto" :Scale (* Velikost $M)))
+(fn Napis (params (Text :type <S>) (X :type <F>) (Y :type <F>) (Velikost :type <F>) (Barva :type "LinearColor Structure") (Velke :type <B>))
+  (bind _f (select bool Velke :true "/Game/Klani/Pisma/F_Nadpis.F_Nadpis" :false "/Game/Klani/Pisma/F_Text.F_Text" :!type "Font Object Reference"))
+  (bind (_tw _th) (self.GetTextSize :Text Text :Font _f :Scale (* Velikost $M)))
+  (self.DrawText :Text Text :TextColor (struct :R 0.0 :G 0.0 :B 0.0 :A 0.8) :ScreenX (+ (- X (/ _tw 2.0)) (* 2.0 $M)) :ScreenY (+ Y (* 2.0 $M)) :Font _f :Scale (* Velikost $M))
+  (self.DrawText :Text Text :TextColor Barva :ScreenX (- X (/ _tw 2.0)) :ScreenY Y :Font _f :Scale (* Velikost $M)))
 
 ; jeden díl směrové růžice: zlatý = váš směr, červený = odkud letí rána, zelený = teď kryjte
-(fn Klin (params (S :type <I>) (X1 :type <F>) (Y1 :type <F>) (X2 :type <F>) (Y2 :type <F>) (Leti :type <I>) (Ted :type <B>))
-  (self.DrawLine :StartScreenX X1 :StartScreenY Y1 :EndScreenX X2 :EndScreenY Y2 :LineColor (struct :R 0.0 :G 0.0 :B 0.0 :A 0.45) :LineThickness (* 9.0 $M))
-  (self.DrawLine :StartScreenX X1 :StartScreenY Y1 :EndScreenX X2 :EndScreenY Y2
-    :LineColor (K.SelectColor (K.SelectColor (struct :R 0.1 :G 0.85 :B 0.2 :A 1.0) (struct :R 0.9 :G 0.06 :B 0.03 :A 1.0) Ted)
-      (K.SelectColor (struct :R 1.0 :G 0.72 :B 0.25 :A 0.95) (struct :R 0.8 :G 0.78 :B 0.72 :A 0.28) (== S $Ja>Smer)) (== S Leti))
-    :LineThickness (* (? (or (== S Leti) (== S $Ja>Smer)) 6.0 3.0) $M)))
+(fn Klin (params (S :type <I>) (X :type <F>) (Y :type <F>) (AX :type <F>) (AY :type <F>) (BX :type <F>) (BY :type <F>) (Leti :type <I>) (Ted :type <B>)) (locals (Sila :type <F>))
+  (% Sila (* $M (? (== S Leti) 6.0 (? (== S $Ja>Smer) 4.5 2.0))))
+  (bind _barva (K.SelectColor (K.SelectColor (struct :R 0.06 :G 0.75 :B 0.14 :A 1.0) (struct :R 0.85 :G 0.03 :B 0.02 :A 1.0) Ted)
+      (K.SelectColor (struct :R 0.95 :G 0.6 :B 0.16 :A 0.95) (struct :R 0.75 :G 0.72 :B 0.65 :A 0.3) (== S $Ja>Smer)) (== S Leti)))
+  (self.DrawLine :StartScreenX (+ X (* AX $M)) :StartScreenY (+ Y (* AY $M)) :EndScreenX X :EndScreenY Y :LineColor (struct :R 0.0 :G 0.0 :B 0.0 :A 0.35) :LineThickness (+ %Sila (* 3.0 $M)))
+  (self.DrawLine :StartScreenX (+ X (* BX $M)) :StartScreenY (+ Y (* BY $M)) :EndScreenX X :EndScreenY Y :LineColor (struct :R 0.0 :G 0.0 :B 0.0 :A 0.35) :LineThickness (+ %Sila (* 3.0 $M)))
+  (self.DrawLine :StartScreenX (+ X (* AX $M)) :StartScreenY (+ Y (* AY $M)) :EndScreenX X :EndScreenY Y :LineColor _barva :LineThickness %Sila)
+  (self.DrawLine :StartScreenX (+ X (* BX $M)) :StartScreenY (+ Y (* BY $M)) :EndScreenX X :EndScreenY Y :LineColor _barva :LineThickness %Sila))
 
 (event self.ReceiveDrawHUD (params (SizeX) (SizeY))
   (bind _hrac (cast `/Game/Klani/Souboj/BP_Hrac` (HUD.GetOwningPawn)))
@@ -612,24 +617,26 @@ OBRAZ = r"""
   (!Pruh (* 60.0 $M) (- _sy (* 64.0 $M)) (* 420.0 $M) (* 9.0 $M) (/ $Ja>Vydrz 100.0) (/ $Ja>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
   (if (ok $On)
     (= UkazOn (K.FInterpTo $UkazOn $On>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
-    (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr $On>Titul "  ") $On>Jmeno) (/ _sx 2.0) (* 34.0 $M) 1.5 (struct :R 0.92 :G 0.88 :B 0.78 :A 1.0))
+    (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr $On>Titul "  ") $On>Jmeno) (/ _sx 2.0) (* 28.0 $M) 0.4 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
     (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 74.0 $M) (* 460.0 $M) (* 12.0 $M) (/ $On>Zivot $On>ZivotMax) (/ $UkazOn $On>ZivotMax) (struct :R 0.46 :G 0.035 :B 0.025 :A 1.0))
     (!Pruh (- (/ _sx 2.0) (* 230.0 $M)) (* 96.0 $M) (* 460.0 $M) (* 5.0 $M) (/ $On>Vydrz 100.0) (/ $On>Vydrz 100.0) (struct :R 0.72 :G 0.5 :B 0.14 :A 1.0))
-    ; směrová růžice uprostřed
+    ; směrová růžice na soupeřově hrudi
     (if (and (< $Ja>Stav 10) (< $On>Stav 10) (not $Ja>Volne))
       (bind _zb (!> $On Zbyva))
       (bind _leti (select bool (< _zb 5.0) :true (select int $On>UtokSmer :0 1 :1 0 :2 2 :3 3) :false -1))
       (bind _ted (<= _zb (+ $Ja>Okno 0.02)))
-      (bind _cx (/ _sx 2.0)) (bind _cy (* _sy 0.5))
-      (!Klin 0 (+ _cx (* 34.0 $M)) (- _cy (* 22.0 $M)) (+ _cx (* 34.0 $M)) (+ _cy (* 22.0 $M)) _leti _ted)
-      (!Klin 1 (- _cx (* 34.0 $M)) (- _cy (* 22.0 $M)) (- _cx (* 34.0 $M)) (+ _cy (* 22.0 $M)) _leti _ted)
-      (!Klin 2 (- _cx (* 22.0 $M)) (- _cy (* 34.0 $M)) (+ _cx (* 22.0 $M)) (- _cy (* 34.0 $M)) _leti _ted)
-      (!Klin 3 (- _cx (* 22.0 $M)) (+ _cy (* 34.0 $M)) (+ _cx (* 22.0 $M)) (+ _cy (* 34.0 $M)) _leti _ted)))
+      (bind _stred (self.Project (+ (Actor.K2_GetActorLocation $On) (0 0 30)) true))
+      (= RuzeX (K.FInterpTo $RuzeX (.x _stred) (GameplayStatics.GetWorldDeltaSeconds) 14.0))
+      (= RuzeY (K.FInterpTo $RuzeY (.y _stred) (GameplayStatics.GetWorldDeltaSeconds) 14.0))
+      (!Klin 0 (+ $RuzeX (* 48.0 $M)) $RuzeY -13.0 -15.0 -13.0 15.0 _leti _ted)
+      (!Klin 1 (- $RuzeX (* 48.0 $M)) $RuzeY 13.0 -15.0 13.0 15.0 _leti _ted)
+      (!Klin 2 $RuzeX (- $RuzeY (* 48.0 $M)) -15.0 13.0 15.0 13.0 _leti _ted)
+      (!Klin 3 $RuzeX (+ $RuzeY (* 48.0 $M)) -15.0 -13.0 15.0 -13.0 _leti _ted)))
   (if (< (- NOW $Ja>ZpravaCas) 1.3)
-    (!Napis $Ja>Zprava (/ _sx 2.0) (* _sy 0.33) 2.0 (K.SelectColor (struct :R 1.0 :G 0.78 :B 0.36 :A 1.0) (struct :R 0.9 :G 0.3 :B 0.2 :A 1.0) (== $Ja>ZpravaBarva 1))))
+    (!Napis $Ja>Zprava (/ _sx 2.0) (* _sy 0.2) 0.5 (K.SelectColor (struct :R 0.95 :G 0.62 :B 0.2 :A 1.0) (struct :R 0.8 :G 0.12 :B 0.07 :A 1.0) (== $Ja>ZpravaBarva 1)) true))
   (if (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)
-    (!Napis (select bool (>= $Ja>Stav 10) :true "Padli jste" :false "Vítězství" :!type "String") (/ _sx 2.0) (* _sy 0.22) 4.0 (struct :R 0.95 :G 0.86 :B 0.66 :A 1.0))
-    (!Napis (select bool (>= $Ja>Stav 10) :true "R nebo A: znovu" :false "R nebo A: další soupeř" :!type "String") (/ _sx 2.0) (* _sy 0.8) 1.6 (struct :R 0.92 :G 0.88 :B 0.78 :A 1.0))))
+    (!Napis (select bool (>= $Ja>Stav 10) :true "Padli jste" :false "Vítězství" :!type "String") (/ _sx 2.0) (* _sy 0.3) 1.15 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
+    (!Napis (select bool (>= $Ja>Stav 10) :true "R nebo A: znovu" :false "R nebo A: další soupeř" :!type "String") (/ _sx 2.0) (* _sy 0.44) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)))
 """
 
 # ---------------------------------------------------------------- pohyb postavy

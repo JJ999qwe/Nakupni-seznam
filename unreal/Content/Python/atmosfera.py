@@ -107,10 +107,6 @@ def postav_arenu():
         uhel = i * 7.5
         smer = unreal.Rotator(pitch=0, yaw=uhel, roll=0).get_forward_vector()
         teleso("Cube", f"Palisada_{i:02d}", (smer.x * 1090, smer.y * 1090, 75), (0.2, 1.4, 1.5), uhel)
-    # 180cm postavy kvůli měřítku a zkoušce materiálu zbroje
-    for i, y in enumerate((-110, 110)):
-        teleso("Cylinder", f"Mereni_{i}", (0, y, 90), (0.45, 0.45, 1.8))
-        teleso("Sphere", f"Zkouska_{i}", (0, y, 215), (0.6, 0.6, 0.6))
     pridej(unreal.PlayerStart, "Start", (-500, 0, 100))
 
 

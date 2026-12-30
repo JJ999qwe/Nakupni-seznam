@@ -48,6 +48,26 @@ def zvuky():
     return len(ulohy)
 
 
+def pisma():
+    """Volná písma (OFL) s českou diakritikou: Cinzel na velké nápisy, Alegreya SC na jména a hlášky."""
+    slozka = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "pisma")
+    cil = "/Game/Klani/Pisma"
+    for soubor, tvar, jmeno in (("Cinzel-Bold.ttf", "FF_Nadpis", "F_Nadpis"), ("AlegreyaSC-Medium.ttf", "FF_Text", "F_Text")):
+        if EAL.does_asset_exist(f"{cil}/{jmeno}"):
+            continue
+        t = unreal.AssetImportTask()
+        for k, v in dict(filename=os.path.join(slozka, soubor), destination_path=cil, destination_name=tvar, automated=True, save=True, replace_existing=True, factory=unreal.FontFileImportFactory()).items():
+            t.set_editor_property(k, v)
+        AT.import_asset_tasks([t])
+        f = AT.create_asset(jmeno, cil, unreal.Font, unreal.FontFactory())
+        f.set_editor_property("font_cache_type", unreal.FontCacheType.RUNTIME)
+        f.set_editor_property("legacy_font_size", 64)
+        c = f.get_editor_property("composite_font")
+        c.import_text(f'(DefaultTypeface=(Fonts=((Name="Regular",Font=(FontFaceAsset="/Script/Engine.FontFace\'{cil}/{tvar}.{tvar}\'")))))')
+        f.set_editor_property("composite_font", c)
+        EAL.save_loaded_asset(f)
+
+
 def blueprint(jmeno, rodic):
     cesta = f"{S}/{jmeno}"
     if EAL.does_asset_exist(cesta):
@@ -116,10 +136,10 @@ def zaloz():
             m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         if jm == "BP_Hrac":
             r = soucast(b[jm], "Rameno", unreal.SpringArmComponent, _koren(b[jm]))
-            for k, v in dict(target_arm_length=235.0, socket_offset=unreal.Vector(0, 62, 12), relative_location=unreal.Vector(0, 0, 66), use_pawn_control_rotation=True, enable_camera_lag=True, camera_lag_speed=14.0, probe_size=10.0).items():
+            for k, v in dict(target_arm_length=255.0, socket_offset=unreal.Vector(0, 72, 16), relative_location=unreal.Vector(0, 0, 66), use_pawn_control_rotation=True, enable_camera_lag=True, camera_lag_speed=14.0, probe_size=10.0).items():
                 r.set_editor_property(k, v)
             k = soucast(b[jm], "Kamera", unreal.CameraComponent, "Rameno")
-            k.set_editor_property("field_of_view", 78.0)
+            k.set_editor_property("field_of_view", 76.0)
         BEL.compile_blueprint(b[jm])
     return b, vychozi
 
@@ -161,6 +181,7 @@ def hodnoty(b, vychozi):
             nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy"})
         if jm == "BP_Rezim":
             nastav(b[jm], {"default_pawn_class": BEL.generated_class(b["BP_Hrac"]), "hud_class": BEL.generated_class(b["BP_Obraz"])})
+        BEL.compile_blueprint(b[jm])                                            # bez překladu by se zděděné hodnoty do hry nepropsaly
         EAL.save_loaded_asset(b[jm])
 
 
@@ -185,6 +206,8 @@ def arena():
     for a in akteri.get_all_level_actors():
         if a.get_actor_label().startswith("Rytir_"):
             a.set_editor_property("tags", ["Ukazka"])
+        elif a.get_actor_label().startswith(("Mereni_", "Zkouska_")):           # sloupky se vzorky materiálů už nejsou potřeba
+            akteri.destroy_actor(a)
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     return f"start hráčů: {len(start)}"
 
@@ -193,6 +216,7 @@ async def main(call_tool, jen=None):
     importlib.reload(L)
     importlib.reload(Z)
     r = [f"zvuků vloženo: {zvuky()}"]
+    pisma()
     b, vychozi = zaloz()
     for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac"):
         for f in b[jm + "_prepsane"]:
