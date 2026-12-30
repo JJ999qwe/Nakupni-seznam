@@ -124,8 +124,8 @@ def vloz():
         MEL.update_material_instance(mi)
         EAL.save_loaded_asset(mi)
         return mi
-    druhy = {"Ocel": ocel("MI_Cepel", (0.60, 0.59, 0.57), Drsnost_lesk=0.26, Drsnost_mat=0.42), "Kuze": EAL.load_asset(f"{mat}/MI_Kuze"),
-             "Kov": ocel("MI_Zastita", (0.40, 0.39, 0.375), Drsnost_lesk=0.38, Drsnost_mat=0.55)}
+    druhy = {"Ocel": ocel("MI_Cepel", (0.60, 0.59, 0.57), Drsnost_lesk=0.31, Drsnost_mat=0.36), "Kuze": EAL.load_asset(f"{mat}/MI_Kuze"),
+             "Kov": ocel("MI_Zastita", (0.40, 0.39, 0.375), Drsnost_lesk=0.42, Drsnost_mat=0.48)}
     for i, s in enumerate(mesh.static_materials):
         for k, m in druhy.items():
             if k.lower() in str(s.material_slot_name).lower():

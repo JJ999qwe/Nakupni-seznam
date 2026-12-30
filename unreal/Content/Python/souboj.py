@@ -52,12 +52,10 @@ def materialy():
     """Jiskra (svítí), krev (lesklá, tmavá) a krvavá stopa na zemi."""
     MEL = unreal.MaterialEditingLibrary
 
-    def novy(jmeno, uzlu):
+    def novy(jmeno):
         if EAL.does_asset_exist(f"{S}/{jmeno}"):
             m = EAL.load_asset(f"{S}/{jmeno}")
-            if MEL.get_num_material_expressions(m) == uzlu:
-                return None
-            MEL.delete_all_material_expressions(m)            # nedokončený z přerušeného běhu
+            MEL.delete_all_material_expressions(m)
             return m
         return AT.create_asset(jmeno, S, unreal.Material, unreal.MaterialFactoryNew())
 
@@ -71,46 +69,43 @@ def materialy():
         c.set_editor_property("constant", unreal.LinearColor(*rgb, 1))
         return c
     P = unreal.MaterialProperty
-    m = novy("M_Jiskra", 1)
-    if m:
-        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-        m.set_editor_property("used_with_instanced_static_meshes", True)
-        MEL.connect_material_property(barva(m, 60, 26, 7), "", P.MP_EMISSIVE_COLOR)
-        MEL.recompile_material(m)
-        EAL.save_loaded_asset(m)
-    m = novy("M_Krev", 2)
-    if m:
-        m.set_editor_property("used_with_instanced_static_meshes", True)
-        MEL.connect_material_property(barva(m, .09, .003, .002), "", P.MP_BASE_COLOR)
-        MEL.connect_material_property(cislo(m, .18, 120), "", P.MP_ROUGHNESS)
-        MEL.recompile_material(m)
-        EAL.save_loaded_asset(m)
-    m = novy("M_KrevStopa", 5)
-    if m:
-        m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
-        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-        MEL.connect_material_property(barva(m, .07, .003, .002), "", P.MP_BASE_COLOR)
-        MEL.connect_material_property(cislo(m, .25, 120), "", P.MP_ROUGHNESS)
-        tvar = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 300)
-        tvar.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-        vstupy = []
-        for n in ("UV", "W"):
-            v = unreal.CustomInput()
-            v.set_editor_property("input_name", n)
-            vstupy.append(v)
-        tvar.set_editor_property("inputs", vstupy)
-        tvar.set_editor_property("code", """float2 p = UV - 0.5; float s = dot(floor(W.xy), float2(0.013, 0.027)); float a = atan2(p.y, p.x), r = length(p) * 2;
+    m = novy("M_Jiskra")
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    MEL.connect_material_property(barva(m, 60, 26, 7), "", P.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    m = novy("M_Krev")
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    MEL.connect_material_property(barva(m, .09, .003, .002), "", P.MP_BASE_COLOR)
+    MEL.connect_material_property(cislo(m, .18, 120), "", P.MP_ROUGHNESS)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+    m = novy("M_KrevStopa")
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    MEL.connect_material_property(barva(m, .032, .003, .0015), "", P.MP_BASE_COLOR)
+    MEL.connect_material_property(cislo(m, .45, 120), "", P.MP_ROUGHNESS)
+    tvar = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -400, 300)
+    tvar.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    vstupy = []
+    for n in ("UV", "W"):
+        v = unreal.CustomInput()
+        v.set_editor_property("input_name", n)
+        vstupy.append(v)
+    tvar.set_editor_property("inputs", vstupy)
+    tvar.set_editor_property("code", """float2 p = UV - 0.5; float s = dot(floor(W.xy), float2(0.013, 0.027)); float a = atan2(p.y, p.x), r = length(p) * 2;
 float okraj = 0.42 + 0.12 * sin(a * 3 + s * 7) + 0.09 * sin(a * 7 + s * 13) + 0.06 * sin(a * 13 + s * 29);
 float v = smoothstep(okraj + 0.03, okraj - 0.03, r);
 for (int i = 0; i < 9; i++) { float2 h = frac(sin(float2(i * 12.7 + s, i * 31.1 + s * 1.7)) * 4375.5) - 0.5; v = max(v, smoothstep(0.05, 0.03, length(p - h * 0.92) * (1 + i * 0.35))); }
 return v * 0.88;""")
-        uv = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -700, 260)
-        poloha = MEL.create_material_expression(m, unreal.MaterialExpressionObjectPositionWS, -700, 380)
-        MEL.connect_material_expressions(uv, "", tvar, "UV")
-        MEL.connect_material_expressions(poloha, "", tvar, "W")
-        MEL.connect_material_property(tvar, "", P.MP_OPACITY)
-        MEL.recompile_material(m)
-        EAL.save_loaded_asset(m)
+    uv = MEL.create_material_expression(m, unreal.MaterialExpressionTextureCoordinate, -700, 260)
+    poloha = MEL.create_material_expression(m, unreal.MaterialExpressionObjectPositionWS, -700, 380)
+    MEL.connect_material_expressions(uv, "", tvar, "UV")
+    MEL.connect_material_expressions(poloha, "", tvar, "W")
+    MEL.connect_material_property(tvar, "", P.MP_OPACITY)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
 
 
 def pisma():
