@@ -24,10 +24,13 @@ Data Collection AB, Joel Palmius, Jonas Hauquier
   tvar_*.webp, js/hlavy.js   jen hlava a krk, přetvarované a přebarvené pro jednotlivé postavy
   js/lide.js                 diváci: hlavy, ruce a tvar těla pod oděvem; oděvy, vlasy a pokrývky hlavy jsou vlastní,
                              spočítané skriptem hra/nastroje/lide.py
+  js/rytiri.js, rytir*_n     rytíři: jen ruce a tvar těla pod oděvem; oděv a všechny části zbroje jsou vlastní,
+                             spočítané skriptem hra/nastroje/rytiri.py
 
 Vlastní
   krouzky_n            kroužková zbroj, spočítaná skriptem hra/nastroje/povrchy.py
 
 Skeny byly převzaty z balíčků npm com.mavrodiev.asset-library, aframe-enviropacks,
 fitout-assets a ara3d-data, které je dál šíří pod stejnou licencí. Zmenšení, úpravy
-a skládání: hra/nastroje/povrchy.py, hra/nastroje/hlavy.py a hra/nastroje/lide.py.
+a skládání: hra/nastroje/povrchy.py, hra/nastroje/hlavy.py, hra/nastroje/lide.py
+a hra/nastroje/rytiri.py.

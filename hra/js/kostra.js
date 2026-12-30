@@ -28,7 +28,7 @@ const Telo = (() => {
     let a = 0, b = 0, vo = 0, io = 0; // a, b = kde čteme, vo, io = kam píšeme
     for (const [, mat, zr, v, f] of Z.d) { const g = groups.length && groups[groups.length - 1].mat === mat ? groups[groups.length - 1] : (groups.push({ mat, start: io, count: 0 }), groups[groups.length - 1]);
       for (let m = 0; m <= zr; m++) { const s = m ? -1 : 1;
-        for (let i = 0; i < v; i++) { const r = a + i, w = vo + i; for (let k = 0; k < 3; k++) { p[w * 3 + k] = P[r * 3 + k] / RYTIRI.q * (k ? 1 : s); n[w * 3 + k] = N[r * 3 + k] / 127 * (k ? 1 : s); } u[w * 2] = U[r * 2] / 65535; u[w * 2 + 1] = U[r * 2 + 1] / 65535; u1[w * 2] = U1[r * 2] / 2048; u1[w * 2 + 1] = U1[r * 2 + 1] / 2048; for (let k = 0; k < 4; k++) { const q = BI[r * 4 + k]; bi[w * 4 + k] = m ? twin[q] : q; bw[w * 4 + k] = BW[r * 4 + k]; } }
+        for (let i = 0; i < v; i++) { const r = a + i, w = vo + i; for (let k = 0; k < 3; k++) { p[w * 3 + k] = P[r * 3 + k] / RYTIRI.q * (k ? 1 : s); n[w * 3 + k] = N[r * 3 + k] / 127 * (k ? 1 : s); } if (mat === 'kabat' && p[w * 3 + 1] < .85) { const h = Math.min(1, (.85 - p[w * 3 + 1]) * 6) * .007; p[w * 3] += n[w * 3] * h; p[w * 3 + 2] += n[w * 3 + 2] * h; } /* varkoč kousek nad kroužky */ u[w * 2] = U[r * 2] / 65535; u[w * 2 + 1] = U[r * 2 + 1] / 65535; u1[w * 2] = U1[r * 2] / 2048; u1[w * 2 + 1] = U1[r * 2 + 1] / 2048; for (let k = 0; k < 4; k++) { const q = BI[r * 4 + k]; bi[w * 4 + k] = m ? twin[q] : q; bw[w * 4 + k] = BW[r * 4 + k]; } }
         for (let i = 0; i < f; i++) for (let k = 0; k < 3; k++) ix[io++] = vo + I[b + i * 3 + (m && k ? 3 - k : k)]; vo += v; g.count += f * 3; }
       a += v; b += f * 3; }
     const g = new T.BufferGeometry(), A = (k, a, s, nm) => g.setAttribute(k, new T.BufferAttribute(a, s, nm)); A('position', p, 3); A('normal', n, 3); A('uv', u, 2); A('uv1', u1, 2); A('skinIndex', bi, 4); A('skinWeight', bw, 4, true); g.setIndex(new T.BufferAttribute(ix, 1));
@@ -88,7 +88,7 @@ const Telo = (() => {
     }
     // paže k zápěstí W; Y = osa zbraně nebo null (volná ruka), lo = jak moc ruka visí
     arm(i, W, Y, pole, lo = 0, open = 0) {
-      const L = ARMS[i], s = L.s, B = this.b, H = B[L.c], F = B[L.b]; this.ik(L, W, pole); B[L.h1].position.copy(B[L.a].position); this.mix(L.h1, 'klic' + s, L.a, .55);
+      const L = ARMS[i], s = L.s, B = this.b, H = B[L.c], F = B[L.b], S = B[L.a].position, d = W.distanceTo(S), m = (L.la + L.lb) * 1.02; if (d > m) W.sub(S).multiplyScalar(m / d).add(S); this.ik(L, W, pole); B[L.h1].position.copy(B[L.a].position); this.mix(L.h1, 'klic' + s, L.a, .55);
       if (Y) frame(H.quaternion, Y, this.M[i]).multiply(L.fh); if (!Y || lo) { _q.copy(F.quaternion).multiply(_q2.setFromAxisAngle(L.ax, (i ? -1 : 1) * .25)); Y ? H.quaternion.slerp(_q, lo) : H.quaternion.copy(_q); } this.hand(i, open);
     }
     hand(i, open) { // kroucení předloktí a prsty
@@ -99,7 +99,7 @@ const Telo = (() => {
     leg(i, f, yaw, pt, pole, flat = 1) {
       const L = LEGS[i], s = L.s, B = this.b, q = B[L.c].quaternion.setFromEuler(_e.set(pt, yaw, 0, 'YXZ')), W = this.wr[i].copy(f); // převalí se přes bříško nebo patu
       if (flat) { _a.copy(pt < 0 ? L.ball : _b.set(0, -K.nohaR.y, .055)); _b.copy(_a).applyQuaternion(_q.setFromAxisAngle(_c.set(0, 1, 0), yaw)); W.addScaledVector(_b.sub(_a.applyQuaternion(q)), flat); }
-      this.ik(L, W, pole); this.mix(L.h1, 'panev', L.a); B['spic' + s].quaternion.copy(q).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), pt < 0 ? -pt * .92 * flat : 0)); this.joint('spic' + s, L.c);
+      const S = B[L.a].position, d = W.distanceTo(S), m = (L.la + L.lb) * 1.02; if (d > m) W.sub(S).multiplyScalar(m / d).add(S); this.ik(L, W, pole); this.mix(L.h1, 'panev', L.a); B['spic' + s].quaternion.copy(q).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), pt < 0 ? -pt * .92 * flat : 0)); this.joint('spic' + s, L.c);
     }
     // suknice a cípy: visí svisle, stehna je tlačí před sebou, pohyb je rozhoupe; ax, az = zrychlení v prostoru postavy
     cloth(dt, ax = 0, az = 0, gx = 0, gy = -1, gz = 0) {
@@ -128,6 +128,7 @@ const Fall = (() => {
   for (const i of [2, 3]) lim(0, i, L(0, i) * .9, 9); lim(0, 4, L(0, 4) * .93, 9); for (const i of [0, 1]) { lim(2 + i, 9 + i, .22, 9); lim(5 + i, 13 + i, .4, 9); C[C.length - 1].push(L(5 + i, 13 + i) * .93, i); lim(4, 11 + i, .36, 9); C[C.length - 1].push(L(4, 11 + i) * .95, i, 1.5); lim(1, 13 + i, .5, 9); C[C.length - 1].push(L(1, 13 + i) * .97, i); lim(1, 11 + i, .5, 9); C[C.length - 1].push(L(1, 11 + i) * .98, i, 1.55); lim(4, 9 + i, .24, 9); lim(4, 7 + i, .23, 9); lim(11 + i, 15 + i, L(11 + i, 15 + i) * .99, L(11 + i, 15 + i) * 1.1); } lim(11, 12, .17, .62); lim(13, 14, .15, 9); lim(7, 8, .34, 9); lim(9, 10, .14, 9);
   const _x = new T.Vector3(), _y = new T.Vector3(), _z = new T.Vector3(), _m = new T.Matrix4(), _i = new T.Matrix4(), q0 = new T.Quaternion(), qp = new T.Quaternion(), qc = new T.Quaternion(), qh = new T.Quaternion(), hp = new T.Vector3(), l = N.map(() => new T.Vector3()), RT = new T.Vector3(1, 0, 0);
   const fp = rest(K.bricho.clone().sub(Telo.HIP), RT), fc = rest(K.krk.clone().sub(K.bricho), RT), fh = rest(HEAD.clone().sub(K.krk), RT), ft = LEGS.map((_, i) => rest(P0[15 + i].clone().sub(P0[13 + i]), RT));
+  const reach = (w, s, L) => { const d = w.distanceTo(s), m = (L.la + L.lb) * .998; w.y = Math.max(w.y, .04); return d > m ? w.sub(s).multiplyScalar(m / d).add(s) : w; }; // končetina se nenatáhne
   return class {
     static read(kn, out) { // kde klouby právě jsou (svět)
       const b = kn.body.b, M = kn.root.matrixWorld; N.forEach((n, i) => { const o = out[i]; if (n === 'head') o.copy(kn.head.position); else if (n.startsWith('toe')) { const s = b['spic' + n[3]]; o.copy(TOE).applyQuaternion(s.quaternion).add(s.position); } else o.copy(b[n].position); o.applyMatrix4(M); }); return out;
@@ -154,8 +155,8 @@ const Fall = (() => {
     pose(dt) {
       const B = this.k.body; Q0.copy(this.k.root.position); _m.compose(Q0, q0.setFromEuler(this.k.root.rotation), ONE); _i.copy(_m).invert(); this.p.forEach((v, i) => l[i].copy(v).applyMatrix4(_i));
       hp.addVectors(l[5], l[6]).multiplyScalar(.5); _x.subVectors(l[5], l[6]); _y.subVectors(l[4], hp).normalize(); _z.addVectors(l[11], l[12]).multiplyScalar(-.5).add(hp).normalize(); frame(qp, _y.addScaledVector(_z, .55 * clamp(1 - _y.dot(_z), 0, 1)), _x).multiply(fp); /* pánev se rovná podle břicha i stehen */ _x.subVectors(l[2], l[3]); frame(qc, _y.subVectors(l[1], l[4]), _x).multiply(fc); frame(qh, _y.subVectors(l[0], l[1]), _x).multiply(q0.setFromAxisAngle(_z.set(0, 1, 0), this.turn * clamp(this.t * 1.4, 0, 1))).multiply(fh); B.trunk(hp, qp, qc, qh);
-      for (let i = 0; i < 2; i++) { const S = B.clav(i, .05, .05), Lg = LEGS[i]; _x.addVectors(l[2 + i], l[9 + i]).multiplyScalar(-.5).add(l[7 + i]); _z.set(0, 0, 1).applyQuaternion(qc).multiplyScalar(.04); B.arm(i, l[9 + i], null, _x.add(_z), 1, .75);
-        _x.addVectors(l[5 + i], l[13 + i]).multiplyScalar(-.5).add(l[11 + i]); _z.set(0, 0, -1).applyQuaternion(qp).multiplyScalar(.04); B.ik(Lg, l[13 + i], _x.add(_z)); B.mix(Lg.h1, 'panev', Lg.a); _z.set(1, 0, 0).applyQuaternion(B.b[Lg.b].quaternion); frame(B.b[Lg.c].quaternion, _y.subVectors(l[15 + i], l[13 + i]), _z).multiply(ft[i]); B.b['spic' + Lg.s].quaternion.copy(B.b[Lg.c].quaternion); B.joint('spic' + Lg.s, Lg.c); }
+      for (let i = 0; i < 2; i++) { const S = B.clav(i, .05, .05), Lg = LEGS[i]; _x.addVectors(l[2 + i], l[9 + i]).multiplyScalar(-.5).add(l[7 + i]); _z.set(0, 0, 1).applyQuaternion(qc).multiplyScalar(.04); B.arm(i, reach(l[9 + i].sub(l[2 + i]).add(S), S, Telo.ARMS[i]), null, _x.add(_z), 1, .75);
+        _x.addVectors(l[5 + i], l[13 + i]).multiplyScalar(-.5).add(l[11 + i]); _z.set(0, 0, -1).applyQuaternion(qp).multiplyScalar(.04); B.ik(Lg, reach(l[13 + i], B.b[Lg.a].position, Lg), _x.add(_z)); B.mix(Lg.h1, 'panev', Lg.a); _z.set(1, 0, 0).applyQuaternion(B.b[Lg.b].quaternion); frame(B.b[Lg.c].quaternion, _y.subVectors(l[15 + i], l[13 + i]), _z).multiply(ft[i]); B.b['spic' + Lg.s].quaternion.copy(B.b[Lg.c].quaternion); B.joint('spic' + Lg.s, Lg.c); }
       B.cloth(dt);
     }
   };
