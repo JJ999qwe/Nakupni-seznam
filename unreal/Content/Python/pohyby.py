@@ -28,6 +28,8 @@ def vloz(jmeno, d, kosti, mista, kostra):
         f = unreal.AnimSequenceFactory()
         f.set_editor_property("target_skeleton", kostra)
         seq = unreal.AssetToolsHelpers.get_asset_tools().create_asset(f"A_{jmeno}", SLOZKA, unreal.AnimSequence, f)
+    if d["fps"] != 30:                             # na jiném počtu spadne převod na cílových 30 snímků za vteřinu
+        raise ValueError(f"{jmeno}: pohyby musí mít 30 snímků za vteřinu")
     n, c = d["n"], seq.controller
     q, panev, koren = cisla(d["q"]), cisla(d["panev"]), cisla(d["koren"])
     jedna = [unreal.Vector(1, 1, 1)] * n

@@ -75,18 +75,21 @@ def smyc(x, a, T, prol): # úsek [a, a+T] s prolnutím konce do snímků před z
         if x.ndim == 3: s = np.sign((y[j] * z).sum(-1, keepdims=True)); y[j] = y[j] * (1 - k) + z * s * k; y[j] /= np.linalg.norm(y[j], axis=-1, keepdims=True)
         else: y[j] = y[j] * (1 - k) + z * k
     return y
+def vzorky(x, t):  # hodnoty v necelých snímcích t
+    i = np.clip(np.floor(t).astype(int), 0, len(x) - 2); k = (t - i).reshape((-1,) + (1,) * (x.ndim - 1)); a, b = x[i], x[i + 1]
+    if x.ndim == 3: b = b * np.where((a * b).sum(-1, keepdims=True) < 0, -1, 1)
+    y = a * (1 - k) + b * k; return y / np.linalg.norm(y, axis=-1, keepdims=True) if x.ndim == 3 else y
 b64 = lambda a: base64.b64encode(np.round(a).astype('<i2').tobytes()).decode()
 if __name__ == '__main__':
     OUT = dict(kosti=STOPA, mista={b: [round(float(x), 4) for x in T0[b]] for b in STOPA}, pohyby={})
     for jm, v in Z['zaznam'].items():
-        o = pohyb(jm, v['snimky'], 60, 0); loc, pel, kor = o['loc'], o['pel'], o['kor']; krok = 1; fps = 60
+        o = pohyb(jm, v['snimky'], 60, 0); loc, pel, kor = o['loc'], o['pel'], o['kor']
         mec = np.array([f[3][0] for f in o['F']]); lruka = np.array([np.linalg.norm(np.cross(f[1]['hand_l'] + (f[0]['hand_l'] @ M0['hand_l'].T) @ (RUKA['l']['g'] - P0['hand_l']) - f[3][0], f[3][1])) if f[4] else 0 for f in o['F']]); noha = min(min(f[1]['ball_r'][2], f[1]['ball_l'][2]) for f in o['F']); obe = np.mean([f[4] for f in o['F']]); info = ''
         if jm.startswith('chuze'):
             x = np.concatenate([np.array([f[1]['foot_r'] for f in o['F']]), np.array([f[1]['foot_l'] for f in o['F']])], 1); best = min(range(30, 80), key=lambda T: np.abs(x[20+T:20+T+40] - x[20:60]).mean()); chyba = np.abs(x[20+best:20+best+40] - x[20:60]).mean(); a = 20; T = best; rych = np.linalg.norm(kor[a+T] - kor[a]) / (T / 60); loc, pel = smyc(loc, a, T, 8), smyc(pel, a, T, 8); kor = np.zeros((T + 1, 3)); info = f'perioda {T/60:.2f}s chyba {chyba:.2f}cm rychlost {rych:.0f}'; 
-        elif jm == 'klid': loc, pel = smyc(loc, 45, 240, 40), smyc(pel, 45, 240, 40); kor = np.zeros((241, 3)); krok = 2
-        elif jm.startswith('kryt'): loc, pel = smyc(loc, 48, 30, 12), smyc(pel, 48, 30, 12); kor = np.zeros((31, 3)); krok = 2
-        elif jm.startswith('pad') or jm in ('omracen', 'vitez'): krok = 2
-        loc, pel, kor = loc[::krok], pel[::krok], kor[::krok]; fps //= krok
+        elif jm == 'klid': loc, pel = smyc(loc, 45, 240, 40), smyc(pel, 45, 240, 40); kor = np.zeros((241, 3))
+        elif jm.startswith('kryt'): loc, pel = smyc(loc, 48, 30, 12), smyc(pel, 48, 30, 12); kor = np.zeros((31, 3))
+        n = max(1, round((len(loc) - 1) / 2)); t = np.arange(n + 1) * ((len(loc) - 1) / n if jm.startswith('chuze') else 2.); t = t[t <= len(loc) - 1]; loc, pel, kor = vzorky(loc, t), vzorky(pel, t), vzorky(kor, t); fps = 30 # Unreal převádí vše na 30 snímků za vteřinu a na necelém snímku spadne
         pohybl = [j for j in range(len(STOPA)) if np.abs(loc[:, j] - loc[0, j]).max() > 2e-4]
         OUT['pohyby'][jm] = dict(fps=fps, n=len(loc), hybe=pohybl, stoji={j: [round(float(q), 5) for q in loc[0, j]] for j in range(len(STOPA)) if j not in pohybl}, q=b64(loc[:, pohybl] * 32767), panev=b64(pel * 100), koren=b64(kor * 100), **({'rychlost': round(float(rych), 1)} if jm.startswith('chuze') else {}))
         print(f'{jm:13} {len(loc):4} snímků, levá od jílce max {lruka.max():5.2f} cm, obě ruce {obe:.2f}, špička nejníž {noha:5.2f}, meč z {mec[:,2].min():.0f}-{mec[:,2].max():.0f} {info}')
