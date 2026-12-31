@@ -3,7 +3,7 @@
 py samostatne.py EDITOR.exe [další přepínače hry]      výsledek píše do Saved/Claude/samostatne.log
 Když v editoru někdo hraje nebo se editor nezavře, nic dalšího nedělá.
 """
-import csv, ctypes, glob, os, statistics, subprocess, sys, time
+import csv, ctypes, glob, os, re, statistics, subprocess, sys, time
 
 import nasad
 
@@ -36,7 +36,7 @@ def rozbor(soubor):
                         pass
                 if h:
                     h.sort()
-                    pis(f"  {jm} {sl}: běžně {statistics.median(h):.1f} ms, nejhorší 1 % {h[int(len(h) * .99) - 1]:.1f} ms, nad 33 ms {sum(x > 33 for x in h)}×")
+                    pis(f"  {jm} {sl}: běžně {statistics.median(h):.1f} ms, nejhorší 1 % {h[int(len(h) * .99) - 1]:.1f} ms, nad 33 ms {sum(x > 33 for x in h)}×, mezi 10. a 90. ze sta {h[len(h) // 10]:.2f}-{h[len(h) * 9 // 10]:.2f} ms")
     g = [(statistics.fmean(float(r[i]) for r in data[-1000:-5] if len(r) > i and r[i].replace(".", "").isdigit()), n) for i, n in enumerate(hlava) if n.startswith("GPU/") and any(len(r) > i and r[i] not in ("", "0", "0.0000") for r in data[-50:-5])]
     pis("  grafika:", ", ".join(f"{n[4:]} {x:.1f}" for x, n in sorted(g, reverse=True)[:14]))
 
@@ -64,7 +64,10 @@ def main():
             return pis("editor se nezavřel, nic dalšího nedělám")
     stare = set(glob.glob(ZAZNAMY))
     t0 = time.time()
-    hra = subprocess.Popen([EXE, P + "/Klani.uproject", "/Game/Klani/Arena", "-game", "-fullscreen", "-nosplash", "-csvCaptureFrames=2600", "-csvGpuStats", *sys.argv[2:]])
+    with open(P + "/Hrat.bat", encoding="utf-8") as f:                # stejné přepínače, s jakými hru spouští hráč
+        prepinace = re.search(r"(/Game/Klani/Arena .*)", f.read()).group(1).strip()
+    hra = subprocess.Popen(" ".join([f'"{EXE}"', f'"{P}/Klani.uproject"', prepinace, "-csvCaptureFrames=2600", "-csvGpuStats", *sys.argv[2:]]))
+    pis("přepínače:", prepinace)
     pamet, soubor, velikost = [], None, -1
     try:
         while time.time() - t0 < 130 and hra.poll() is None:
