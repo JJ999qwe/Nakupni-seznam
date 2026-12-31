@@ -7,6 +7,8 @@ import csv, ctypes, glob, os, statistics, subprocess, sys, time
 
 import nasad
 
+csv.field_size_limit(10 ** 8)                                      # poslední řádek záznamu nese popis všech sloupců
+
 P, EXE = "C:/Klani", sys.argv[1]
 ZAZNAMY = os.environ["LOCALAPPDATA"] + "/UnrealEngine/5.9/Saved/Profiling/CSV/*.csv"      # hra bez editoru si zapisuje sem, ne do projektu
 nasad.LOG = nasad.C + "/samostatne.log"
