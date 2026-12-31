@@ -46,6 +46,14 @@ Hotový a hratelný: otevřít mapu `Arena` a stisknout Play. Deset soupeřů po
 
 Kryt těsně před dopadem je dokonalý a soupeře odhodí.
 
+Kryt jde do rány: dokud nikdo neútočí, drží se meč uprostřed (`A_kryt_S`). Ve chvíli, kdy rána letí, vyrazí pohyb `A_parada_R/L/U/D` tak, aby se čepele potkaly přesně při dopadu (`fn Parada`). Obyčejný kryt pak ránu utlumí tělem, dokonalý ji odrazí stranou (`A_vykryt_*`). Když soupeř ránu stáhne, meč se vrátí. Zkouška `kryty` v `nastroje/zkouska_souboje.py` měří, o kolik se čepele minou (průměr 3 cm, nejvíc 6,4 cm).
+
+Tempo celého souboje určuje jediné číslo `TEMPO` na začátku `souboj_logika.py` (1 = původní rychlost, teď 0,86). Náraz přibrzdí jen oba bojovníky, svět i kamera běží dál.
+
+Chůzi, úkroky a běh počítá `nastroje/chuze.py`. Rychlost přehrání se bere z délky kroku, takže chodidla po zemi nekloužou. Když se změní délka kroku tam, musí se změnit i v `ANIMACE`. Všechny pohyby najednou přepočítá `nastroje/prevod_vse.sh`.
+
+Plynulost: monitor má 165 Hz, hra proto drží 82,5 snímku za vteřinu, tedy každý snímek přesně dvě obnovení. Rozmazání pohybem je vypnuté (`atmosfera.py`).
+
 Odstrčení funguje do vzdálenosti 1,5 m a přeruší soupeřův nápřah. Rukou je rychlé (dopad za 0,17 s, odsune zhruba o 80 cm), ale kryt ho ustojí. Mečem drženým napříč je pomalejší (0,26 s, zhruba o 110 cm) a rozhodí i kryt. Soupeři se občas natlačí na tělo a odstrkují taky.
 
 Kamera v pohledu z očí jde s hlavou postavy, takže se při ráně nakloní s tělem. Polohu očí určuje `SocketOffset` ve funkci `PrepniOci`.

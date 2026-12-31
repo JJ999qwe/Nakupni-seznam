@@ -56,10 +56,14 @@ try:
             kde, cil = stred + smer * kam[2] + unreal.Vector(0, 0, kam[3] - 95), stred + unreal.Vector(0, 0, 8)
             z.set_actor_location_and_rotation(kde, unreal.MathLibrary.find_look_at_rotation(kde, cil), False, True)
             z.get_component_by_class(unreal.CameraComponent).set_field_of_view(kam[4])
-        dt.append(unreal.GameplayStatics.get_world_delta_seconds(w))
+        dt.append(unreal.GameplayStatics.get_world_delta_seconds(w) / max(0.001, unreal.GameplayStatics.get_global_time_dilation(w)))
         if foto and foto[0] <= t:
             foto.pop(0)
+            zpomal = unreal.GameplayStatics.get_global_time_dilation(w)       # ukládání fotky trvá skoro půl vteřiny, hra mezitím skoro stojí, aby neutekla chvíle dopadu
+            unreal.GameplayStatics.set_global_time_dilation(w, 0.01)
             SL.execute_console_command(w, "Shot", unreal.GameplayStatics.get_player_controller(w, 0))
+            await asyncio.sleep(0.45)
+            unreal.GameplayStatics.set_global_time_dilation(w, zpomal)
             r.append(f"  foto {n} v {t:.2f}")
             n += 1
         if t - posl > Z.get("krok", 0.2):

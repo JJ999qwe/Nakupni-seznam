@@ -190,19 +190,19 @@ K = [[0.0, "h", "=Vpred", [1.0]], [1.3, "h", "=Vpred", [0.0]]]
 ZKOUSKY = {
     # kryt do rány ze strany: hráč drží kryt, soupeř seká zprava, zleva, shora a bodne; rána dopadne 1,13 s po povelu
     "kryt": dict(cekej=1, delka=9.4, krok=0.1, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Odstup", 12.0], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]],
-                 foto=[1.0 + 2 * i + d for i in range(4) for d in (0.9, 1.05, 1.2, 1.45)],
+                 foto=[1.0 + 2 * i + d for i in range(4) for d in (0.95, 1.06, 1.13, 1.22, 1.4)],
                  povely=[[0.1, "h", "!set_actor_location", [[-100, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[100, 0, 95], False, True]], [0.4, "g", "Portret", [0, 0.0]], [0.5, "k", "oba", [80, 330, 150, 60]], [0.6, "h", "Kryt", [True]]]
                  + [[1.0 + 2 * i, "s", "Utok", [i, False, 0.8, False]] for i in range(4)]),
     # totéž z pohledu hráče, kryt zmáčknutý až těsně před dopadem (dokonalý)
     "krytd": dict(cekej=1, delka=9.4, krok=0.1, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Odstup", 12.0], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]],
-                  foto=[1.0 + 2 * i + d for i in range(4) for d in (0.9, 1.05, 1.2, 1.45)],
+                  foto=[1.0 + 2 * i + d for i in range(4) for d in (0.95, 1.06, 1.13, 1.22, 1.4)],
                   povely=[[0.1, "h", "!set_actor_location", [[-100, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[100, 0, 95], False, True]]]
                   + [p for i in range(4) for p in ([1.0 + 2 * i, "s", "Utok", [i, False, 0.8, False]], [1.86 + 2 * i, "h", "Kryt", [True]], [2.6 + 2 * i, "h", "Kryt", [False]])]),
     # chůze ze strany: vpřed, stranou, dozadu, běh
     "chuze": dict(cekej=1, delka=10.5, krok=0.25, nastav=KLID + [["s", "Tesno", 99.0]],
                   foto=[1.6 + .15 * i for i in range(6)] + [4.0 + .15 * i for i in range(6)] + [6.2 + .15 * i for i in range(4)] + [8.4 + .13 * i for i in range(6)],
-                  povely=[[0.1, "h", "!set_actor_location", [[-700, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[600, 0, 95], False, True]], [0.1, "s", "!set_actor_tick_enabled", [False]], [0.4, "g", "Portret", [0, 0.0]], [0.5, "k", "h", [80, 330, 130, 50]],
-                          [0.8, "h", "=Vpred", [1.0]], [2.8, "h", "=Vpred", [0.0]], [3.0, "k", "h", [10, 330, 130, 50]], [3.2, "h", "=Vpravo", [1.0]], [5.0, "h", "=Vpravo", [0.0]], [5.1, "k", "h", [80, 330, 130, 50]], [5.2, "h", "=Vpred", [-1.0]], [7.0, "h", "=Vpred", [0.0]],
+                  povely=[[0.1, "h", "!set_actor_location", [[-700, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[600, 0, 95], False, True]], [0.1, "s", "!set_actor_tick_enabled", [False]], [0.4, "g", "Portret", [0, 0.0]], [0.5, "k", "h", [80, 430, 120, 50]],
+                          [0.8, "h", "=Vpred", [1.0]], [2.8, "h", "=Vpred", [0.0]], [3.0, "k", "h", [10, 430, 120, 50]], [3.2, "h", "=Vpravo", [1.0]], [5.0, "h", "=Vpravo", [0.0]], [5.1, "k", "h", [80, 430, 120, 50]], [5.2, "h", "=Vpred", [-1.0]], [7.0, "h", "=Vpred", [0.0]],
                           [7.2, "h", "=Beh", [True]], [7.3, "h", "=Vpred", [1.0]]]),
     "strk": dict(cekej=1, delka=9, krok=0.15, nastav=KLID + [["s", "Tesno", 99.0]], foto=[2.9, 3.18, 3.5, 5.7, 5.98, 6.3],
                  povely=K + [[3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]]]),
