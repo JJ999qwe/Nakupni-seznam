@@ -198,6 +198,10 @@ ZKOUSKY = {
                   foto=[1.0 + 2 * i + d for i in range(4) for d in (0.95, 1.06, 1.13, 1.22, 1.4)],
                   povely=[[0.1, "h", "!set_actor_location", [[-100, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[100, 0, 95], False, True]]]
                   + [p for i in range(4) for p in ([1.0 + 2 * i, "s", "Utok", [i, False, 0.8, False]], [1.86 + 2 * i, "h", "Kryt", [True]], [2.6 + 2 * i, "h", "Kryt", [False]])]),
+    # totéž bez focení, jen měření: jak blízko se čepele dostanou; kryt od začátku, na poslední chvíli, a druhý soupeř
+    "cepele": dict(cekej=1, delka=17.5, krok=0.5, cepele=1, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Odstup", 12.0], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]], foto=[],
+                   povely=[[0.1, "h", "!set_actor_location", [[-100, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[100, 0, 95], False, True]], [0.6, "h", "Kryt", [True]], [8.6, "h", "Kryt", [False]]]
+                   + [[1.0 + 2 * i, "h", "=Vydrz", [100.0]] for i in range(8)] + [[1.0 + 2 * i, "s", "Utok", [i % 4, False, 0.8, False]] for i in range(8)] + [p for i in range(4, 8) for p in ([1.86 + 2 * i, "h", "Kryt", [True]], [2.6 + 2 * i, "h", "Kryt", [False]])]),
     # chůze ze strany: vpřed, stranou, dozadu, běh
     "chuze": dict(cekej=1, delka=10.5, krok=0.25, nastav=KLID + [["s", "Tesno", 99.0]],
                   foto=[1.6 + .15 * i for i in range(6)] + [4.0 + .15 * i for i in range(6)] + [6.2 + .15 * i for i in range(4)] + [8.4 + .13 * i for i in range(6)],

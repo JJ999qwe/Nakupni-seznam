@@ -30,6 +30,17 @@ try:
     posl = -1
     kam = None
     dt = []
+    cep = []
+
+    def cepele():
+        """nejmenší vzdálenost obou čepelí (7 až 101 cm od středu rukojeti) v tomhle snímku"""
+        u = []
+        for o in (h, s):
+            c = [x for x in o.get_components_by_class(unreal.StaticMeshComponent) if x.get_name() == "Mec"][0]
+            a, n = c.get_world_location(), c.get_up_vector()
+            u.append((a + n * 7.0, a + n * 101.0))
+        v = [[b[0] + (b[1] - b[0]) * (i / 24.0) for i in range(25)] for b in u]
+        return min((x - y).length() for x in v[0] for y in v[1])
     while True:
         t = unreal.GameplayStatics.get_time_seconds(w) - t0
         if t > Z.get("delka", 6):
@@ -63,9 +74,13 @@ try:
             unreal.GameplayStatics.set_global_time_dilation(w, 0.01)
             SL.execute_console_command(w, "Shot", unreal.GameplayStatics.get_player_controller(w, 0))
             await asyncio.sleep(0.45)
+            for _ in range(6):                                                # snímek po dlouhé pauze by se hře započítal celý
+                await asyncio.sleep(0)
             unreal.GameplayStatics.set_global_time_dilation(w, zpomal)
             r.append(f"  foto {n} v {t:.2f}")
             n += 1
+        if Z.get("cepele") and g(s, "Stav") in (2, 3):
+            cep.append((round(t, 3), g(s, "Stav"), round(g(s, "Cas"), 3), cepele(), g(h, "Kryje"), g(h, "ParadaS")))
         if t - posl > Z.get("krok", 0.2):
             posl = t
             s = g(h, "Cil") or s
@@ -73,6 +88,14 @@ try:
             d = h.get_horizontal_distance_to(s)
             r.append(f"{t:5.2f} H {p(h)} | S {p(s)} | d {d:.0f}")
         await asyncio.sleep(0)
+    rany = []
+    for x in cep:                                                             # po ranách: vzdálenost čepelí těsně před dopadem, při něm a nejmenší za celou ránu
+        if not rany or x[0] - rany[-1][-1][0] > 0.4:
+            rany.append([])
+        rany[-1].append(x)
+    for x in rany:
+        i = next((i for i, y in enumerate(x) if y[1] == 3), len(x) - 1)
+        r.append(f"  rána v {x[0][0]:.2f}: kryje {x[max(0, i - 1)][4]}, směr parady {x[max(0, i - 1)][5]}, čepele před dopadem " + " ".join(f"{y[3]:.0f}" for y in x[max(0, i - 5):i]) + " | po dopadu " + " ".join(f"{y[3]:.0f}" for y in x[i:i + 6]) + f" | nejblíž {min(y[3] for y in x):.1f} cm")
     dt = sorted(x * 1000 for x in dt[30:] if x > 0)
     if dt:
         r.append(f"snímky: {len(dt)}, prostřední {dt[len(dt) // 2]:.2f} ms, 1 % nejdelších od {dt[int(len(dt) * .99)]:.2f} ms, nejkratší desetina do {dt[len(dt) // 10]:.2f} ms")
