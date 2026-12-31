@@ -1,7 +1,7 @@
 """Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
 
 py nasad.py                     všechno po řadě
-py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání vrstva_zkus info vykon
 Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
 """
 import ctypes, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
@@ -104,6 +104,30 @@ def vrstva():
     return spust(modul("oblicej", "len(oblicej.materialy(__import__('unreal')))"))
 
 
+def vrstva_zkus():
+    """tři způsoby, jak dostat špínu a krev na pleť; po každém vyfotí hráče v klidu a po zranění, nakonec nechá první"""
+    ven = []
+    for druh in ("nasob", "svetlo", "obtisk"):
+        ven.append(druh + ": " + spust(modul("oblicej", f"len(oblicej.materialy(__import__('unreal'), {druh!r}))")))
+        with open(C + "/hra.json", "w", encoding="utf-8") as f:
+            json.dump(dict(ZKOUSKY["tvar"], delka=5, foto=[1.6, 4.6]), f)
+        v = spust(soubor("hra.py"))
+        if "Traceback" in v:
+            ven.append(v)
+        for f in sorted(glob.glob(C + "/hra_*.png")):
+            shutil.move(f, f.replace("hra_", f"zk_vrstva_{druh}_"))
+    return "\n".join(ven)
+
+
+def info():
+    return spust(soubor("info.py"))
+
+
+def vykon():
+    g = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
+    return spust(soubor("vykon.py")) + "\nVRAM před hrou " + g
+
+
 def mec():
     return spust(modul("mec", "mec.vysledek"))
 
@@ -185,12 +209,13 @@ def mereni():
     return v[:2500] + "\nVRAM " + g
 
 
-KROKY = [pohyby, oblicej, vrstva, mec, souboj, zkouska, textury, kolbiste, foto, mereni]
+KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, foto, mereni, info, vykon]
+JEN_NA_PRANI = (vrstva, vrstva_zkus, info, vykon)
 
 
 def main():
     JEN.extend(x for a in sys.argv[1:] if a.startswith("zkouska=") for x in a[8:].split(","))
-    chci = [a.split("=")[0] for a in sys.argv[1:]] or [k.__name__ for k in KROKY]
+    chci = [a.split("=")[0] for a in sys.argv[1:]] or [k.__name__ for k in KROKY if k not in JEN_NA_PRANI]
     open(LOG, "w").close()
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)      # počítač neusne, dokud skript běží
     pripoj()

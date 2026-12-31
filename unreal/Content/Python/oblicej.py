@@ -317,7 +317,7 @@ def vyvez(unreal, dil, cil):
     return f
 
 
-def materialy(unreal):
+def materialy(unreal, druh="obtisk"):
     """M_Tvar (vrstva na kůži) a M_Vousy; vrací [M_Tvar, M_Vousy]."""
     EAL, MEL, P = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
     AT = unreal.AssetToolsHelpers.get_asset_tools()
@@ -336,7 +336,10 @@ def materialy(unreal):
         return u
     E = unreal
     m = novy("M_Tvar")
-    for k, h in dict(blend_mode=E.BlendMode.BLEND_TRANSLUCENT, translucency_lighting_mode=E.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING, used_with_skeletal_mesh=True, used_with_morph_targets=True).items():
+    P = E.MaterialProperty
+    for k, h in dict(material_domain=E.MaterialDomain.MD_DEFERRED_DECAL if druh == "obtisk" else E.MaterialDomain.MD_SURFACE, blend_mode=E.BlendMode.BLEND_MODULATE if druh == "nasob" else E.BlendMode.BLEND_TRANSLUCENT,
+                     shading_model=E.MaterialShadingModel.MSM_UNLIT if druh == "nasob" else E.MaterialShadingModel.MSM_DEFAULT_LIT, translucency_pass=E.MaterialTranslucencyPass.MTP_BEFORE_DOF,
+                     translucency_lighting_mode=E.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING, used_with_skeletal_mesh=True, used_with_morph_targets=True).items():
         m.set_editor_property(k, h)
     vektor = lambda jm, y, *h: uzel(m, E.MaterialExpressionVectorParameter, -900, y, parameter_name=jm, default_value=E.LinearColor(*h))
     misto = uzel(m, E.MaterialExpressionPreSkinnedPosition, -1500, 0)                   # klidová poloha bodu, vrstva se proto hýbe s kůží
@@ -359,23 +362,19 @@ def materialy(unreal):
     poloha = custom(0, T.CMOT_FLOAT3, f"return float3(X.x * S.w, (X.z - S.z) * S.w + {OCI[0]}, (S.y - X.y) * S.w + {OCI[1]});", ("X", "S"))
     MEL.connect_material_expressions(prenos, "PS", poloha, "X")
     MEL.connect_material_expressions(par["Stred"], "RGBA", poloha, "S")
-    # vrstva násobí hotovou osvětlenou pleť (2 = čím ji vynásobit), stíny proto platí i pro špínu, jizvu a krev
-    c = custom(200, T.CMOT_FLOAT4, "struct Tvar {" + VRSTVA + "}; Tvar t; return t.vrstva(P, V.xyz, Oko, A, B.xyz, Vlas.xyz, 2.0);", VSTUPY)
-    MEL.connect_material_expressions(poloha, "", c, "P")
-    for n in VSTUPY[1:]:
-        MEL.connect_material_expressions(par[n], "RGBA", c, n)
-    b = uzel(m, E.MaterialExpressionComponentMask, -100, 0, r=True, g=True, b=True, a=False)
-    MEL.connect_material_expressions(c, "", b, "")
-    # nový Unreal (Substrate) bere násobení z propustnosti, samotné vyzařování by tvář jen rozsvítilo; bez Substrate platí starý vstup
-    if unreal.SystemLibrary.get_console_variable_int_value("r.Substrate"):
-        s = uzel(m, E.MaterialExpressionSubstrateUnlitBSDF, 200, 0)
-        ok = any(MEL.connect_material_expressions(b, "", s, n) for n in ("Transmittance Color", "TransmittanceColor", "Transmittance")) and MEL.connect_material_property(s, "", P.MP_FRONT_MATERIAL)
-    else:
-        ok = MEL.connect_material_property(b, "", P.MP_EMISSIVE_COLOR)
-    if not ok:                                                                           # raději tvář bez špíny a krve než bílá maska
-        m.set_editor_property("blend_mode", E.BlendMode.BLEND_TRANSLUCENT)
-        MEL.connect_material_property(uzel(m, E.MaterialExpressionConstant, 0, 300, r=0.0), "", P.MP_OPACITY)
-        unreal.log_warning("M_Tvar: vrstva na kůži nejde připojit, je vypnutá")
+    # obtisk mění barvu a lesk pleti ještě před osvětlením, takže na špínu, jizvu i krev platí stíny; "nasob" a "svetlo" jsou záložní způsoby
+    maska = lambda y, **k: uzel(m, E.MaterialExpressionComponentMask, -100, y, **dict(dict(r=False, g=False, b=False, a=False), **k))
+    rgb = dict(r=True, g=True, b=True)
+    for co, y, piny in ((2, 0, ((rgb, P.MP_EMISSIVE_COLOR),)),) if druh == "nasob" else ((0, 0, ((rgb, P.MP_BASE_COLOR), (dict(a=True), P.MP_OPACITY))), (1, 400, ((dict(r=True), P.MP_ROUGHNESS),))):
+        c = custom(y + 200, T.CMOT_FLOAT4, "struct Tvar {" + VRSTVA + f"}}; Tvar t; return t.vrstva(P, V.xyz, Oko, A, B.xyz, Vlas.xyz, {co}.0);", VSTUPY)
+        MEL.connect_material_expressions(poloha, "", c, "P")
+        for n in VSTUPY[1:]:
+            MEL.connect_material_expressions(par[n], "RGBA", c, n)
+        for i, (k, pin) in enumerate(piny):
+            q = maska(y + 100 * i, **k)
+            MEL.connect_material_expressions(c, "", q, "")
+            if not MEL.connect_material_property(q, "", pin):
+                raise RuntimeError(f"M_Tvar: {pin} nejde připojit")
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
     n = novy("M_Vousy")                                                                  # u = odstín chloupku a jeho podíl na pohybu čelisti, v = od kořínku ke špičce
