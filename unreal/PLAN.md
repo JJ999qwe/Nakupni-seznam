@@ -142,6 +142,10 @@ MetaSounds, každý zásah ze tří vrstev: náraz, zvon kovu, hlína nebo látk
 Attenuation: vnitřní poloměr 150 cm, dosah 3000 cm. Dav jako smyčka se třemi úrovněmi nadšení. Vlastní dech a cinkání zbroje o 9 dB tišeji.
 
 ## Výkon (cíl 16,6 ms na 1440p)
+**Změřeno 31. 12. s vesnickým kolbištěm:** hra v editoru ve 3828 × 1833 dřív 42 ms na snímek, teď 11 ms; samostatně přes `Hrat.bat` ve 2560 × 1440 běžně 8,8 ms, nejhorší 1 % snímků 10,3 ms, paměť grafiky 5,7 z 8,2 GB.
+Sekání nedělaly modely (schování domů, buků, smrků, porostu ani hor nic nezrychlí), ale plná paměť grafiky a historie vyhlazování ve 200 %. Úspory jsou v `Config/DefaultScalability.ini`, zmenšení textur v `textury.py`.
+Měří se `nasad.py vykon` (co kolik stojí), `nasad.py pamet` (paměť) a `samostatne.py` (hra bez editoru).
+
 Orientační rozpočet: Lumen 4,5; stíny 2,5; mlha a mraky 1,5; Nanite a základ 3; obraz a TSR 2; postavy a látky 1,5 ms. Měřit `stat gpu`, `stat unit`, `ProfileGPU`.
 Když nestíhá, v tomto pořadí: `r.ScreenPercentage 67`; `sg.ShadowQuality 2`; `sg.GlobalIlluminationQuality 2`; Volumetric Fog Distance 4000; diváky vzadu nahradit Instanced Static Mesh s animací ve vertexech.
 
