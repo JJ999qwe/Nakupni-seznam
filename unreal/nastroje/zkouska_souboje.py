@@ -40,6 +40,13 @@ def vychozi(popis):
         c = p.split()
         if c: d[c[0]] = {'F': float, 'I': int, 'B': lambda x: x == '1', 'S': str}[c[1]](c[2]) if len(c) > 2 else '' if c[1] == 'S' else V(0, 0, 0) if c[1] == 'VEK' else Rot() if c[1] == 'ROT' else [1] if c[1] == 'ZV' else None
     return d
+def prepinace(n):                                                               # Unreal čísluje případy přepínače po sobě, mezera je chyba
+    if isinstance(n, list):
+        if n[1:3] == ['switch', 'int']:
+            c = [int(x[1][1:]) for x in n[4:] if x[1] != ':Default']; assert c == list(range(c[0], c[0] + len(c))) and c[0] in (0, 1), ('přepínač s mezerou', c)
+        for x in n: prepinace(x)
+for t_ in (L.BOJOVNIK, L.SOUPER, L.HRAC, L.REZIM, L.ZAVER, L.OBRAZ, L.CASTICE, L.ANIMACE):
+    for n_ in Z.rozber(L.hotovo(t_)): prepinace(n_)
 BOJ, SOU, HRA, REZ, ZAV = nacti(L.BOJOVNIK), nacti(L.SOUPER), nacti(L.HRAC), nacti(L.REZIM), nacti(L.ZAVER)
 
 class Objekt:
