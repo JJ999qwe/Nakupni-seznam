@@ -58,7 +58,7 @@ POROST = [
     ([f"{MG}/MossyStonesPack/SM_MossyStonesPack_0{i}" for i in (0, 1, 2, 3)], 340, 1060, 3600, 0.6, 1.8, 0),
 ]
 SMRKY = ("/Game/ThirdParty/PN_interactiveSpruceForest/Meshes/", ("full/high/spruce_full_01", "full/high/spruce_full_02", "half/low/spruce_half_01_low"), 260, 5600, 15000)
-ZEM_BARVY = {"Odstin_hlina": (0.60, 0.56, 0.58), "Odstin_blato": (0.46, 0.42, 0.42), "Odstin_trava": (0.80, 0.86, 0.66), "Lesk": 0.14}
+ZEM_BARVY = {"Odstin_hlina": (0.42, 0.42, 0.60), "Odstin_blato": (0.34, 0.33, 0.45), "Odstin_trava": (0.80, 0.86, 0.66), "Lesk": 0.14}
 SMRK_BARVA = (0.22, 0.52, 0.85)           # stažené smrky jsou rezavé, tohle je vrátí do tmavě zelené
 
 

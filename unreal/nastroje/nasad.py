@@ -186,6 +186,18 @@ ZKOUSKY = {
 JEN = []                                                                       # zkouska=tvar,souperi vybere jen některé zkoušky
 
 
+def pockej_na_hrace(minut=10):
+    """když v editoru někdo zrovna hraje, počká, až hru zavře; nikdy ji nevypíná"""
+    for i in range(minut * 6):
+        v = spust("str(unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).is_in_play_in_editor())")
+        if "True" not in v:
+            return True
+        if not i:
+            pis("někdo hraje, čekám, až hru zavře")
+        time.sleep(10)
+    return False
+
+
 def zkouska():
     ven = []
     for jm, z in ZKOUSKY.items():
@@ -247,6 +259,14 @@ def main():
     for k in KROKY:
         if k.__name__ not in chci or k is zkouska and zle & {"souboj"}:
             continue
+        try:
+            if not pockej_na_hrace():
+                zle.add(k.__name__)
+                pis(f"=== {k.__name__} vynechán, hra pořád běží")
+                continue
+        except Exception as e:
+            pis("editor neodpovídá:", e)
+            break
         t = time.time()
         try:
             v = k()
