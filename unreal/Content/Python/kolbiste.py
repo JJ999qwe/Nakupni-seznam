@@ -239,9 +239,9 @@ class Stavba:
         vrstvy = [("T_DrySoil", uv("Dlazdice_hlina", 340.0), odstin("Odstin_hlina", 1.0, 0.95, 0.88)),
                   ("T_TrampledMud", uv("Dlazdice_blato", 260.0), odstin("Odstin_blato", 1.0, 0.95, 0.9)),
                   ("T_GrassyLayer", uv("Dlazdice_trava", 300.0), odstin("Odstin_trava", 1.0, 1.05, 0.85))]
-        A = [krat((vzorek(L + n + "_A", u), "RGB"), o) for n, u, o in vrstvy]
-        N = [(vzorek(L + n + "_N", u), "RGB") for n, u, o in vrstvy]
-        D = [(vzorek(L + n + "_R", u), "R") for n, u, o in vrstvy]
+        A = [krat((vzorek(f"{L}{n[2:]}/{n}_A", u), "RGB"), o) for n, u, o in vrstvy]
+        N = [(vzorek(f"{L}{n[2:]}/{n}_N", u), "RGB") for n, u, o in vrstvy]
+        D = [(vzorek(f"{L}{n[2:]}/{n}_R", u), "R") for n, u, o in vrstvy]
         spoj = lambda s: mix(mix(s[0], s[1], blato), s[2], trava)
         k = krat(kaluz, cislo("Kaluze", 1.0))
         barva = krat(krat(spoj(A), plocha), cislo("Jas", 1.0))

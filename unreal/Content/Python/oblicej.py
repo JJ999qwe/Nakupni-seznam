@@ -366,8 +366,16 @@ def materialy(unreal):
         MEL.connect_material_expressions(par[n], "RGBA", c, n)
     b = uzel(m, E.MaterialExpressionComponentMask, -100, 0, r=True, g=True, b=True, a=False)
     MEL.connect_material_expressions(c, "", b, "")
-    if not MEL.connect_material_property(b, "", P.MP_EMISSIVE_COLOR):
-        raise RuntimeError("vrstva na kůži nejde připojit")
+    # nový Unreal (Substrate) bere násobení z propustnosti, samotné vyzařování by tvář jen rozsvítilo; bez Substrate platí starý vstup
+    if unreal.SystemLibrary.get_console_variable_int_value("r.Substrate"):
+        s = uzel(m, E.MaterialExpressionSubstrateUnlitBSDF, 200, 0)
+        ok = any(MEL.connect_material_expressions(b, "", s, n) for n in ("Transmittance Color", "TransmittanceColor", "Transmittance")) and MEL.connect_material_property(s, "", P.MP_FRONT_MATERIAL)
+    else:
+        ok = MEL.connect_material_property(b, "", P.MP_EMISSIVE_COLOR)
+    if not ok:                                                                           # raději tvář bez špíny a krve než bílá maska
+        m.set_editor_property("blend_mode", E.BlendMode.BLEND_TRANSLUCENT)
+        MEL.connect_material_property(uzel(m, E.MaterialExpressionConstant, 0, 300, r=0.0), "", P.MP_OPACITY)
+        unreal.log_warning("M_Tvar: vrstva na kůži nejde připojit, je vypnutá")
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
     n = novy("M_Vousy")                                                                  # u = odstín chloupku a jeho podíl na pohybu čelisti, v = od kořínku ke špičce
