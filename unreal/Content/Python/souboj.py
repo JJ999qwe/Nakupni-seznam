@@ -214,7 +214,7 @@ def zaloz():
             t.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
         if jm == "BP_Hrac":
             r = soucast(b[jm], "Rameno", unreal.SpringArmComponent, _koren(b[jm]))
-            for k, v in dict(target_arm_length=255.0, socket_offset=unreal.Vector(0, 72, 16), relative_location=unreal.Vector(0, 0, 66), use_pawn_control_rotation=True, enable_camera_lag=True, camera_lag_speed=14.0, probe_size=10.0).items():
+            for k, v in dict(target_arm_length=255.0, socket_offset=unreal.Vector(0, 72, 16), relative_location=unreal.Vector(0, 0, 66), use_pawn_control_rotation=True, enable_camera_lag=True, camera_lag_speed=10.0, probe_size=10.0).items():
                 r.set_editor_property(k, v)
             k = soucast(b[jm], "Kamera", unreal.CameraComponent, "Rameno")
             k.set_editor_property("field_of_view", 76.0)
@@ -249,7 +249,7 @@ def hodnoty(b, vychozi):
             c.set_editor_property("capsule_half_height", 90.0)
             c.set_editor_property("capsule_radius", 46.0)
             p = cdo.get_editor_property("character_movement")
-            for k, v in dict(max_acceleration=1100.0, braking_deceleration_walking=700.0, ground_friction=6.0, max_walk_speed=210.0, use_controller_desired_rotation=False, orient_rotation_to_movement=False).items():
+            for k, v in dict(max_acceleration=800.0, braking_deceleration_walking=650.0, ground_friction=6.0, max_walk_speed=175.0, use_controller_desired_rotation=False, orient_rotation_to_movement=False).items():
                 p.set_editor_property(k, v)
             for k in ("use_controller_rotation_yaw", "use_controller_rotation_pitch", "use_controller_rotation_roll"):
                 cdo.set_editor_property(k, False)

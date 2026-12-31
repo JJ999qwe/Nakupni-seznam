@@ -1,7 +1,7 @@
 """Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
 
 py nasad.py                     všechno po řadě
-py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání barvy smer uloz vrstva_zkus info vykon pamet
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby obraz oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání barvy smer uloz vrstva_zkus info vykon pamet
 Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
 """
 import ctypes, glob, json, os, re, shutil, subprocess, sys, threading, time, urllib.request
@@ -93,7 +93,27 @@ def v_poradku(v):
 
 
 def pohyby():
-    return spust(modul("pohyby", 'pohyby.main(jen=["odstrc_ruka", "odstrc_mec", "odstrcen"] + [f"zaver_{d}_{k}" for d in ("sek_R", "sek_L", "shora", "bod") for k in ("vitez", "obet")])'))
+    return spust(modul("pohyby", "pohyby.main()"))
+
+
+def obraz():
+    """nastavení obrazu z atmosfera.py do otevřené arény, bez dotyku světel; jen změněné hodnoty"""
+    return spust('''import re
+svet = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+hodnota = float(re.search(r"motion_blur_amount=([0-9.]+)", open("C:/Klani/Content/Python/atmosfera.py", encoding="utf-8").read()).group(1))
+r = [svet.get_path_name()]
+for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
+    if isinstance(a, unreal.PostProcessVolume):
+        n = a.get_editor_property("settings")
+        r.append(f"{a.get_actor_label()}: rozmazání {n.get_editor_property('motion_blur_amount'):.2f} -> {hodnota}, hloubka ostrosti {n.get_editor_property('override_depth_of_field_focal_distance')}")
+        n.set_editor_property("override_motion_blur_amount", True)
+        n.set_editor_property("motion_blur_amount", hodnota)
+        a.set_editor_property("settings", n)
+if not svet.get_path_name().startswith("/Game/Klani/Arena"):
+    r.append("!! otevřená je jiná mapa")
+else:
+    r.append(str(unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()))
+"\\n".join(r)''')
 
 
 def oblicej():
@@ -168,20 +188,36 @@ def souboj():
 KLID = [["h", "Zkouska", True], ["s", "SancKryt", 0.0], ["s", "SancUhyb", 0.0], ["s", "SancKop", 0.0], ["s", "Cd", 99.0], ["s", "Odstup", -80.0], ["s", "StranaCas", 99.0], ["s", "Strana", 0.0]]
 K = [[0.0, "h", "=Vpred", [1.0]], [1.3, "h", "=Vpred", [0.0]]]
 ZKOUSKY = {
+    # kryt do rány ze strany: hráč drží kryt, soupeř seká zprava, zleva, shora a bodne; rána dopadne 1,13 s po povelu
+    "kryt": dict(cekej=1, delka=9.4, krok=0.1, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Odstup", 12.0], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]],
+                 foto=[1.0 + 2 * i + d for i in range(4) for d in (0.9, 1.05, 1.2, 1.45)],
+                 povely=[[0.1, "h", "!set_actor_location", [[-100, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[100, 0, 95], False, True]], [0.4, "g", "Portret", [0, 0.0]], [0.5, "k", "oba", [80, 330, 150, 60]], [0.6, "h", "Kryt", [True]]]
+                 + [[1.0 + 2 * i, "s", "Utok", [i, False, 0.8, False]] for i in range(4)]),
+    # totéž z pohledu hráče, kryt zmáčknutý až těsně před dopadem (dokonalý)
+    "krytd": dict(cekej=1, delka=9.4, krok=0.1, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Odstup", 12.0], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]],
+                  foto=[1.0 + 2 * i + d for i in range(4) for d in (0.9, 1.05, 1.2, 1.45)],
+                  povely=[[0.1, "h", "!set_actor_location", [[-100, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[100, 0, 95], False, True]]]
+                  + [p for i in range(4) for p in ([1.0 + 2 * i, "s", "Utok", [i, False, 0.8, False]], [1.86 + 2 * i, "h", "Kryt", [True]], [2.6 + 2 * i, "h", "Kryt", [False]])]),
+    # chůze ze strany: vpřed, stranou, dozadu, běh
+    "chuze": dict(cekej=1, delka=10.5, krok=0.25, nastav=KLID + [["s", "Tesno", 99.0]],
+                  foto=[1.6 + .15 * i for i in range(6)] + [4.0 + .15 * i for i in range(6)] + [6.2 + .15 * i for i in range(4)] + [8.4 + .13 * i for i in range(6)],
+                  povely=[[0.1, "h", "!set_actor_location", [[-700, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[600, 0, 95], False, True]], [0.1, "s", "!set_actor_tick_enabled", [False]], [0.4, "g", "Portret", [0, 0.0]], [0.5, "k", "h", [80, 330, 130, 50]],
+                          [0.8, "h", "=Vpred", [1.0]], [2.8, "h", "=Vpred", [0.0]], [3.0, "k", "h", [10, 330, 130, 50]], [3.2, "h", "=Vpravo", [1.0]], [5.0, "h", "=Vpravo", [0.0]], [5.1, "k", "h", [80, 330, 130, 50]], [5.2, "h", "=Vpred", [-1.0]], [7.0, "h", "=Vpred", [0.0]],
+                          [7.2, "h", "=Beh", [True]], [7.3, "h", "=Vpred", [1.0]]]),
     "strk": dict(cekej=1, delka=9, krok=0.15, nastav=KLID + [["s", "Tesno", 99.0]], foto=[2.9, 3.18, 3.5, 5.7, 5.98, 6.3],
                  povely=K + [[3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]]]),
     "oci": dict(cekej=1, delka=16, krok=0.5, nastav=KLID + [["s", "Tesno", 99.0], ["s", "ZivotMax", 900.0], ["s", "Zivot", 900.0]], foto=[0.8, 3.18, 5.98, 7.8, 7.95, 9.3, 9.45, 10.8, 10.95, 12.3, 12.45, 13.6],
-                povely=K + [[0.0, "h", "PrepniOci", []], [3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]], [7.5, "h", "Utok", [0, False, 0.3, False]], [9.0, "h", "Utok", [1, False, 0.3, False]],
-                            [10.5, "h", "Utok", [2, False, 0.3, False]], [12.0, "h", "Utok", [3, False, 0.3, False]], [13.2, "h", "Kryt", [True]]]),
+                povely=K + [[0.0, "h", "PrepniOci", []], [3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]], [7.5, "h", "Utok", [0, False, 0.36, False]], [9.0, "h", "Utok", [1, False, 0.36, False]],
+                            [10.5, "h", "Utok", [2, False, 0.36, False]], [12.0, "h", "Utok", [3, False, 0.36, False]], [13.2, "h", "Kryt", [True]]]),
     "souper": dict(cekej=1, delka=8, krok=0.15, nastav=KLID + [["s", "Tesno", 0.5]], foto=[], povely=K),
-    **{f"zaver{smer}": dict(cekej=1, delka=9, krok=0.4, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Zivot", 1.0]], foto=[2.75, 3.3, 3.7, 4.3, 5.2, 7.5], povely=K + [[2.2, "h", "Utok", [smer, False, 0.3, False]]]) for smer in (0, 2, 3)},
+    **{f"zaver{smer}": dict(cekej=1, delka=9, krok=0.4, nastav=KLID + [["s", "Tesno", 99.0], ["s", "Zivot", 1.0]], foto=[2.75, 3.3, 3.7, 4.3, 5.2, 7.5], povely=K + [[2.2, "h", "Utok", [smer, False, 0.36, False]]]) for smer in (0, 2, 3)},
     # všech deset soupeřů po sobě, každý se představí a přijde blíž
     "souperi": dict(cekej=1, delka=31, krok=1.0, nastav=[["h", "Zkouska", True], ["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]], foto=[2.6 + 3 * i for i in range(10)], povely=[[3.0 * i, "g", "DalsiKolo", []] for i in range(1, 10)]),
     # obličeje zblízka: hráč zepředu, z boku, při těžké ráně a po ztrátě krve (na místě soupeře, kde má slunce do tváře), pak všichni soupeři
     "tvar": dict(cekej=1, delka=26, krok=1.0, nastav=KLID + [["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]],
                  foto=[1.6, 2.6, 3.62, 4.6] + [7.35 + 1.9 * i for i in range(10)],
                  povely=[[0.1, "h", "!set_actor_location", [[330, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[-330, 0, 95], False, True]], [0.1, "s", "!set_actor_tick_enabled", [False]],
-                         [1.0, "g", "Portret", [0, 12.0]], [2.0, "g", "Portret", [0, 45.0]], [3.0, "g", "Portret", [0, 12.0]], [3.2, "h", "Utok", [0, True, 0.3, False]], [4.0, "h", "=Zivot", [3500.0]], [4.3, "g", "Portret", [0, 12.0]]]
+                         [1.0, "g", "Portret", [0, 12.0]], [2.0, "g", "Portret", [0, 45.0]], [3.0, "g", "Portret", [0, 12.0]], [3.2, "h", "Utok", [0, True, 0.36, False]], [4.0, "h", "=Zivot", [3500.0]], [4.3, "g", "Portret", [0, 12.0]]]
                  + [p for i in range(10) for p in ([6.0 + 1.9 * i, "g", "DalsiKolo", []], [6.35 + 1.9 * i, "s", "!set_actor_tick_enabled", [False]], [6.4 + 1.9 * i, "s", "=KoloOd", [-99.0]], [6.95 + 1.9 * i, "g", "Portret", [1, 15.0 - 30.0 * (i % 2)]])]),
     "prohra": dict(cekej=1, delka=9, krok=0.4, nastav=[["h", "Zkouska", True], ["h", "Zivot", 1.0], ["s", "Cd", 0.1]], foto=[4.5, 7.5], povely=K + [[6.0, "g", "DalsiKolo", []]]),
 }
@@ -248,7 +284,7 @@ def mereni():
     return v[:2500] + "\nVRAM " + g
 
 
-KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, barvy, foto, mereni, info, vykon, pamet, smer, uloz]
+KROKY = [pohyby, obraz, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, barvy, foto, mereni, info, vykon, pamet, smer, uloz]
 JEN_NA_PRANI = (barvy, smer, uloz, vrstva, vrstva_zkus, info, vykon, pamet)
 
 

@@ -7,7 +7,7 @@ D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D + '/../Cont
 import numpy as np, souboj_logika as L, souboj_zapis as Z
 
 POHYBY = json.load(open(D + '/../Content/Python/pohyby.json'))['pohyby']
-KOREN = {k: np.frombuffer(base64.b64decode(p['koren']), '<i2').reshape(-1, 3) / 100 for k, p in POHYBY.items() if k.startswith(('sek', 'silny', 'uskok'))}
+KOREN = {k: np.frombuffer(base64.b64decode(p['koren']), '<i2').reshape(-1, 3) / 100 for k, p in POHYBY.items() if k.startswith('uskok')}
 CAS = [0.0]
 REAL, DIL = [0.0], [1.0]                                                     # skutečný čas a zpomalení (jen scéna zakončení)
 SVET = {}
@@ -69,7 +69,7 @@ class Objekt:
         except Navrat as n: return n.args[0]
 class Boj(Objekt):
     def __init__(s, souper, x, yaw):
-        s.znicen = False; s.v = vychozi(L.BOJOVNIK_PROMENNE); s.v.update(Mec='mec', Mesh='mesh', CapsuleComponent='kapsle', CharacterMovement=s, PlnyVous='PlnyVous', **{'D_' + d: d for d in L.DILY}); s.tv = {}; s.pos = V(x, 0, 95); s.vel = V(0, 0, 0); s.vstup = V(0, 0, 0); s.yaw = yaw; s.maxv = 210; s.mont = None; s.jm = 'soupeř' if souper else 'hráč'; s.log = []; s.svet = None
+        s.znicen = False; s.v = vychozi(L.BOJOVNIK_PROMENNE); s.v.update(Mec='mec', Mesh='mesh', CapsuleComponent='kapsle', CharacterMovement=s, PlnyVous='PlnyVous', **{'D_' + d: d for d in L.DILY}); s.tv = {}; s.pos = V(x, 0, 95); s.vel = V(0, 0, 0); s.vstup = V(0, 0, 0); s.yaw = yaw; s.maxv = 210; s.dil = 1.0; s.mont = None; s.jm = 'soupeř' if souper else 'hráč'; s.log = []; s.svet = None
         s.v['JeHrac'] = not souper; s.trida = [BOJ]
         if souper: s.v.update(vychozi(L.SOUPER_PROMENNE)); s.trida.append(SOU)
         else: s.v.update(vychozi(L.HRAC_PROMENNE)); s.trida.append({'Udalost': HRA['Udalost'], 'Zastav': HRA['Zastav'], 'Ohlas': HRA['Ohlas'], 'Ozij': HRA['Ozij'], 'PrepniOci': HRA['PrepniOci'], 'Ovladani': HRA['Ovladani'], 'VolbaSmeru': HRA['VolbaSmeru'], 'PotvrdSmer': HRA['PotvrdSmer']})
@@ -82,13 +82,13 @@ class Boj(Objekt):
             m = s.pos - o.pos; m[2] = 0; n = np.linalg.norm(m)
             if n < 92: s.pos = s.pos + m / max(n, 1e-6) * (92 - n)
     def krok(s, dt):
-        s.vstup = V(0, 0, 0); s.volej('ReceiveTick', dt)
+        dt *= s.dil; s.vstup = V(0, 0, 0); s.volej('ReceiveTick', dt)
         if s.mont:
             k = s.mont; t0 = k['t']; k['t'] += dt * k['r']; K = KOREN.get(k['k'])
             if K is not None and k['kam'] == 'DefaultSlot':
                 g = lambda t: K[min(len(K) - 1, max(0, int(t * 30)))]; d = g(k['t']) - g(t0); s.posun(s.vpred() * d[1] - s.vpravo() * d[0])
             if k['t'] > POHYBY[k['k']]['n'] / 30: s.mont = None
-        c = s.vstup / max(1, np.linalg.norm(s.vstup)) * s.maxv; r = c - s.vel; m = (1100 if np.any(c) else 700 + 6 * np.linalg.norm(s.vel)) * dt; n = np.linalg.norm(r); s.vel = c if n <= m else s.vel + r / n * m; s.posun(s.vel * dt)
+        c = s.vstup / max(1, np.linalg.norm(s.vstup)) * s.maxv; r = c - s.vel; m = (800 if np.any(c) else 650 + 6 * np.linalg.norm(s.vel)) * dt; n = np.linalg.norm(r); s.vel = c if n <= m else s.vel + r / n * m; s.posun(s.vel * dt)
 
 def vyraz(o, jm):
     if o is None: varuj('čtení z neplatného objektu: ' + jm); return 0
@@ -169,7 +169,7 @@ class Ram:
         J = s.ja
         if h.startswith('K.'):
             f = h[2:]; F = {'FMax': max, 'FMin': min, 'Abs': abs, 'FClamp': lambda x, a, b: min(b, max(a, x)), 'RandomFloatInRange': random.uniform, 'RandomIntegerInRange': random.randint, 'RandomBoolWithWeight': lambda w: random.random() < w, 'RandomFloat': random.random, 'RandomBool': lambda: random.random() < .5,
-                 'Conv_IntToDouble': float, 'FTrunc': int, 'VSize': np.linalg.norm, 'Normal': lambda v: v / max(1e-6, np.linalg.norm(v)), 'MakeVector': V, 'MakeRotator': lambda r, pi, y: Rot(pi, y), 'FindLookAtRotation': lambda a, b: Rot(yaw=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), 'NormalizedDeltaRotator': lambda a, b: Rot(yaw=uhel(a.yaw - b.yaw)),
+                 'Conv_IntToDouble': float, 'Dot_VectorVector': lambda a, b: float(np.dot(a, b)), 'FTrunc': int, 'VSize': np.linalg.norm, 'Normal': lambda v: v / max(1e-6, np.linalg.norm(v)), 'MakeVector': V, 'MakeRotator': lambda r, pi, y: Rot(pi, y), 'FindLookAtRotation': lambda a, b: Rot(yaw=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), 'NormalizedDeltaRotator': lambda a, b: Rot(yaw=uhel(a.yaw - b.yaw)),
                  'FInterpTo': lambda c, t, dt, v: c + (t - c) * min(1, max(0, dt * v)), 'Lerp': lambda a, b, k: a + (b - a) * k, 'VLerp': lambda a, b, k: a + (b - a) * k, 'RLerp': lambda a, b, k, _: Rot(a.pitch + (b.pitch - a.pitch) * k, a.yaw + uhel(b.yaw - a.yaw) * k), 'MakeColor': lambda *a: a, 'Exp': math.exp, 'RotateAngleAxis': lambda v, u, osa: V(v[0] * math.cos(math.radians(u)) - v[1] * math.sin(math.radians(u)), v[0] * math.sin(math.radians(u)) + v[1] * math.cos(math.radians(u)), v[2]), 'MakeRotFromX': lambda v: Rot(yaw=math.degrees(math.atan2(v[1], v[0]))), 'Sin': math.sin, 'Cos': math.cos,
                  'RInterpTo': lambda a, b, dt, v: Rot(yaw=a.yaw + uhel(b.yaw - a.yaw) * min(1, dt * v))}
             return F[f](*p)
@@ -177,6 +177,7 @@ class Ram:
         if h in ('Actor.K2_SetActorLocationAndRotation', 'self.K2_SetActorLocationAndRotation'): o = p[0] if p else J; o.pos = np.array(j['NewLocation'], float); o.yaw = j['NewRotation'].yaw; return
         if h == 'Actor.K2_SetActorRotation': p[0].yaw = j['NewRotation'].yaw; return
         if h in ('self.K2_DestroyActor', 'Actor.K2_DestroyActor'): (p[0] if p else J).znicen = True; return
+        if h == 'GameplayStatics.GetWorldDeltaSeconds': return 1 / 60
         if h == 'GameplayStatics.GetPlayerPawn': return SVET['hrac']
         if h == 'GameplayStatics.GetPlayerController': return 'ovladani'
         if h == 'PlayerController.IsInputKeyDown': return False
@@ -226,6 +227,7 @@ def _set(s, n):
     if isinstance(n, list) and n[1] == 'set':
         c = s.cizi(n[2])
         if c: o = _e(s, n[3]); assert c in o.v, c; o.v[c] = _e(s, n[4]); return
+        if 'CustomTimeDilation' in n[2]: s.ja.dil = _e(s, n[4]); assert 0 < s.ja.dil <= 1; return
         if 'MaxWalkSpeed' in n[2]: s.ja.maxv = _e(s, n[4])
         else: assert 'SpringArm' in n[2], n[2]
         return
@@ -248,7 +250,7 @@ def bot(h, o, s):
     if CAS[0] > s.get('dal', 0):
         s['dal'] = CAS[0] + random.uniform(.25, .9); s['chce'] = random.choice(['blizko', 'dosah', 'dosah', 'dosah']); v['Smer'] = random.randint(0, 3)
         if d < 150 and random.random() < .5: h.volej('Odstrc', random.random() < .5)
-        elif d < 240 and random.random() < .55: h.volej('Utok', random.randint(0, 3), False, .3, False)
+        elif d < 240 and random.random() < .55: h.volej('Utok', random.randint(0, 3), False, .36, False)
     nebezpeci = o.v['Stav'] == 1 and o.v['Cas'] > o.v['Naprah'] - .25
     if nebezpeci != s.get('k') and (not nebezpeci or random.random() < .12): h.volej('Kryt', bool(nebezpeci)); s['k'] = nebezpeci
     v['Vpred'] = max(-1, min(1, (d - (100 if s['chce'] == 'blizko' else 185)) / 40))
@@ -279,13 +281,60 @@ def tvare():
     STAV = {}
     def vyrazy(h, o, s):
         o.trida = [BOJ]; t = CAS[0] - 10; h.v['Vpred'] = 1.0 if np.linalg.norm(h.pos - o.pos) > 190 else 0.0; s.setdefault('mrk', 0); s['mrk'] += h.tv.get('eyeBlinkLeft', 0) > .5 and s.get('drive', 0) <= .5; s['drive'] = h.tv.get('eyeBlinkLeft', 0)
-        if t > 9 and not s.get('u'): s['u'] = 1; h.volej('Utok', 0, True, .3, False)
+        if t > 9 and not s.get('u'): s['u'] = 1; h.volej('Utok', 0, True, .36, False)
         if h.v['Stav'] in (2, 3): s['zuby'] = max(s.get('zuby', 0), h.tv['mouthLowerDownLeft'])
         if o.v['Stav'] == 6: s['bol'] = max(s.get('bol', 0), o.tv['browInnerUp']); s['celist'] = max(s.get('celist', 0), o.tv['jawOpen'])
         STAV.update(s)
     h, o, vz = zapas(1, vyrazy, 14); assert 1 <= STAV['mrk'] <= 7 and STAV['zuby'] > .3 and STAV['bol'] > .5 and STAV['celist'] > .2 and o.tv['Miry'][2] > .02 and h.tv['Miry'][2] == 0, (STAV, o.tv.get('Miry'))
     print(f"výraz: mrknutí za 14 s {STAV['mrk']}, zuby při ráně {STAV['zuby']:.2f}, bolest {STAV['bol']:.2f}, krev soupeře {o.tv['Miry'][2]:.2f}")
     jm = ['Head_EyeBlink_L', 'Head_EyeBlink_R', 'JawOpen', 'browInnerUp', 'browDownLeft']; sr = L.srovnej_tvary(jm); assert sr['eyeBlinkLeft'] == jm[0] and sr['eyeBlinkRight'] == jm[1] and sr['jawOpen'] == 'JawOpen' and sr['browDownRight'] is None, sr
+
+def _kosti(jm, snimek):
+    """polohy kostí a meč v daném snímku pohybu (osy postavy: x vlevo, y dopředu, z nahoru)"""
+    import csv
+    d = _kosti.data = getattr(_kosti, 'data', None) or json.load(open(D + '/../Content/Python/pohyby.json')); p = d['pohyby'][jm]; o = {r[0]: r[1] for r in csv.reader(open(D + '/klid.csv'))}; n = p['n']; i = min(n - 1, max(0, int(round(snimek))))
+    q = np.frombuffer(base64.b64decode(p['q']), '<i2').reshape(n, -1, 4)[i] / 32767; Q = {int(j): v for j, v in p['stoji'].items()}; Q.update(zip(p['hybe'], q)); pan = np.frombuffer(base64.b64decode(p['panev']), '<i2').reshape(n, 3)[i] / 100; R, P = {'root': np.eye(3)}, {'root': np.zeros(3)}
+    for j, b in enumerate(d['kosti']):
+        x, y, z, w = np.array(Q[j]) / np.linalg.norm(Q[j]); m = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]]); a = o[b]; R[b] = R[a] @ m; P[b] = P[a] + R[a] @ (pan if b == 'pelvis' else np.array(d['mista'][b]))
+    a, b_, c = np.radians([-7.39, -175.126, -5.008]); sp, cp, sy, cy, sr, cr = math.sin(a), math.cos(a), math.sin(b_), math.cos(b_), math.sin(c), math.cos(c)       # meč v ruce: viz L.MEC
+    return P, P['hand_r'] + R['hand_r'] @ np.array([-12.079, 1.565, -2.388]), R['hand_r'] @ np.array([-(cr*sp*cy + sr*sy), cy*sr - cr*sp*sy, cr*cp])
+
+def kryty():
+    # 7) kryt jde do rány: při dopadu se čepele obou potkají, ať hráč kryje od začátku, nebo zmáčkne kryt na poslední chvíli
+    ven = []
+    for dokonale in (False, True):
+        for vzdal in (165, 230):
+            for smer in range(4):
+                for tezky in (False, True):
+                    z = {}
+                    def h1(h, o, s):
+                        o.trida = [BOJ]; h.v['Okno'] = .34                       # tolik má hráč ve hře (souboj.hodnoty)
+                        if CAS[0] < 10.6 and not s.get('u'):
+                            if not dokonale and not s.get('k'): s['k'] = 1; h.volej('Kryt', True)
+                            if CAS[0] > 10.4: s['u'] = 1; o.volej('Utok', smer, tezky, .7, False)
+                        if dokonale and s.get('u') and not s.get('k') and o.volej('Zbyva') < .22: s['k'] = 1; h.volej('Kryt', True)
+                        if o.v['Stav'] == 2 and h.mont and o.mont: z.update(u=dict(o.mont), k=dict(h.mont))
+                        if o.v['Stav'] in (3, 5) and 'd' not in z: z.update(d=float(np.linalg.norm(h.pos - o.pos)), po=h.mont and h.mont['k'], log=[e for _, e in h.log])
+                    h, o, vz = zapas(0, h1, 2.6, 1, vzdal / 2); jm = 'RLUD'[smer]; assert z.get('po') == ('vykryt_' if dokonale else 'parada_') + jm and ('dokonaly' if dokonale else 'kryt') in z['log'], (smer, tezky, dokonale, z)
+                    assert z['k']['k'] == 'parada_' + jm, z; kus = 30 / 60 * L.TEMPO; tu, tk = z['u']['t'] * 30 + kus * z['u']['r'], z['k']['t'] * 30 + kus * z['k']['r']; m = 99
+                    for zpet in (0, .25, .5, .75, 1):                                  # čepele se mezi dvěma snímky hry minou nebo protnou, počítá se nejbližší chvíle
+                        _, mo, ms = _kosti(z['u']['k'], tu - zpet * kus * z['u']['r']); _, ko, ks = _kosti(z['k']['k'], tk - zpet * kus * z['k']['r']); f = lambda v, d: np.array([-v[0], d - v[1], v[2]])
+                        A = f(mo, z['d']) + np.linspace(7, 101, 95)[:, None] * f(ms, 0); B = ko + np.linspace(7, 101, 95)[:, None] * ks; m = min(m, np.linalg.norm(A[:, None] - B[None], axis=2).min())
+                    ven.append(m); assert m < 10 and abs(tk - 18) < 3 and 150 < z['d'] < 185, (jm, tezky, dokonale, vzdal, m, tk, tu, z)
+    print(f'kryt: {len(ven)} ran, čepele se při dopadu minou průměrně o {np.mean(ven):.1f} cm, nejvíc o {max(ven):.1f} cm')
+    # soupeř ránu stáhne: meč se vrátí do vyčkávání
+    def h2(h, o, s):
+        o.trida = [BOJ]
+        if CAS[0] > 10.2 and not s.get('u'): s['u'] = 1; h.volej('Kryt', True); o.volej('Utok', 0, False, .5, False)
+        if o.v['Stav'] == 1 and o.volej('Zbyva') < .22: o.volej('Kryt', True); o.volej('Kryt', False); s['stazeno'] = 1; assert h.v['ParadaS'] >= 0
+        if s.get('stazeno') and o.v['Stav'] == 0: s['po'] = s.get('po', 0) + 1; assert s['po'] < 3 or h.v['ParadaS'] == -1 and h.mont is None
+    zapas(0, h2, 2, 1, 90); print('kryt: po klamu se meč vrátí')
+    # chůze: chodidlo na zemi při přehrání podle rychlosti nesmí klouzat
+    for jm, kx, ky in (('chuze_vpred', 0, 132), ('chuze_vzad', 0, -104), ('chuze_vlevo', 64, 0), ('chuze_vpravo', -64, 0), ('beh', 0, 215)):
+        assert abs(POHYBY[jm]['krok'] - abs(kx + ky)) < .1 and str(abs(kx + ky)) in L.ANIMACE, jm; K = [_kosti(jm, i)[0] for i in range(0, 61, 2)]
+        for s in 'lr':
+            b = np.array([k['ball_' + s] for k in K]) + np.outer(np.arange(31) / 30, [kx, ky, 0]); d = np.linalg.norm(np.diff(b, axis=0)[:, :2], axis=1)[(b[1:, 2] < 2.6) & (b[:-1, 2] < 2.6)]; assert len(d) > 6 and d.max() < .5, (jm, s, d)
+    print('chůze: chodidla na zemi stojí')
 
 def smery():
     # 6) volba směru: rovnou zdola nahoru, i křivým tahem myší nebo palcem po straně páčky; strany musí jít zvolit pořád
@@ -312,7 +361,7 @@ def zakonceni(*q):
         def bij(h, o, s):
             a, b = (h, o) if vyhra else (o, h); o.trida = [BOJ]; b.v['Zivot'] = 1.0
             a.v['Vpred'] = 1.0
-            if a.v['Stav'] == 0 and np.linalg.norm(h.pos - o.pos) < 200: a.volej('Utok', smer, False, .3, False)
+            if a.v['Stav'] == 0 and np.linalg.norm(h.pos - o.pos) < 200: a.volej('Utok', smer, False, .36, False)
         h, o, vz = zapas(2, bij, 12, 3); a, b = (h, o) if vyhra else (o, h); assert a.v['VZaveru'] and b.v['VZaveru'] and a.v['Stav'] == 11 and b.v['Stav'] == 10, (a.v['Stav'], b.v['Stav'])
         rez = Objekt(L.REZIM_PROMENNE, REZ); rez.v.update(Hrac=h, Souper=o); real0, kam, t_konec, mala, dopad = REAL[0], [], None, 1, None
         for _ in range(1200):
@@ -343,7 +392,7 @@ def pravidla():
         SVET.pop('zaver', None); rez.volej('Portret', kolo % 2, 25.0); assert SVET['pohled'] is SVET['zaver']; jm.append(o.v['Jmeno']); rez.volej('DalsiKolo')
     print('turnaj:', ', '.join(jm))
 
-ULOHY = [(zakonceni, q) for q in ((0, True), (1, False), (2, True), (3, True), (3, False), (0, True, True))] + [(tlacenice, ()), (tvare, ()), (smery, ()), (pravidla, ())] + [(turnaj, (i,)) for i in range(len(L.SOUPERI))]
+ULOHY = [(zakonceni, q) for q in ((0, True), (1, False), (2, True), (3, True), (3, False), (0, True, True))] + [(tlacenice, ()), (tvare, ()), (smery, ()), (kryty, ()), (pravidla, ())] + [(turnaj, (i,)) for i in range(len(L.SOUPERI))]
 def uloha(n):
     """jedna nezávislá část zkoušky; vrací vypsaný text, varování a dobu"""
     import io, contextlib, time

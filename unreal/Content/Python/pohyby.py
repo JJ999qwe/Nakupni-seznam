@@ -32,7 +32,7 @@ def vloz(jmeno, d, kosti, mista, kostra):
     if d["fps"] != 30:                             # na jiném počtu spadne převod na cílových 30 snímků za vteřinu
         raise ValueError(f"{jmeno}: pohyby musí mít 30 snímků za vteřinu")
     n, c = d["n"], seq.controller
-    ven = n + (90 if jmeno.startswith("zaver_") and jmeno.endswith("_obet") else 0)      # mrtvý zůstane na konci ležet; bez rezervy by ho dlouhý snímek vrátil do postoje
+    ven = n + (180 if jmeno.startswith("zaver_") and jmeno.endswith("_obet") else 0)      # mrtvý zůstane na konci ležet; bez rezervy by ho dlouhý snímek vrátil do postoje
     q, panev, koren = cisla(d["q"]), cisla(d["panev"]), cisla(d["koren"])
     jedna = [unreal.Vector(1, 1, 1)] * ven
     c.open_bracket("pohyby", False)
@@ -63,7 +63,7 @@ def vloz(jmeno, d, kosti, mista, kostra):
         m = [unreal.Vector(*(panev[i * 3 + k] / 100 for k in range(3))) for i in range(n)] if kosti[j] == "pelvis" else [unreal.Vector(*mista[kosti[j]])] * n
         stopa(kosti[j], m, [unreal.Quat(*r)] * n)
     c.close_bracket(False)
-    seq.set_editor_property("enable_root_motion", jmeno.startswith(("sek", "silny", "uskok")))
+    seq.set_editor_property("enable_root_motion", jmeno.startswith("uskok"))
     EAL.save_loaded_asset(seq)
     return seq
 

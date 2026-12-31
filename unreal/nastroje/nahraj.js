@@ -1,9 +1,9 @@
-// Nahraje pohyby rytíře s dlouhým mečem z webové hry: polohy a natočení kostí v prostoru postavy. POMOCNIK=cesta/t.js node nahraj.js (t.js otevře webovou hru v prohlížeči bez okna)
+// Nahraje pohyby rytíře s dlouhým mečem z webové hry: polohy a natočení kostí v prostoru postavy. POMOCNIK=cesta/t.js node nahraj.js [sek,silny,parada,odstrc,zaver] (t.js otevře webovou hru v prohlížeči bez okna)
 const fs = require('fs');
 (async () => {
   const { b, p } = await require(process.env.POMOCNIK || './t').open({ viewport: { width: 320, height: 240 } }), JEN = process.argv[2] || '', NAHLED = process.env.NAHLED; if (NAHLED) await p.setViewportSize({ width: 420, height: 520 });
   const out = await p.evaluate(([JEN, NAHLED]) => {
-    const kresli = Game.draw.bind(Game); Game.loop = () => {}; Game.draw = () => {}; let S = 12345; Math.random = () => (S = (S * 16807) % 2147483647) / 2147483647;
+    const ma = k => !JEN || JEN.split(',').includes(k), kresli = Game.draw.bind(Game); Game.loop = () => {}; Game.draw = () => {}; let S = 12345; Math.random = () => (S = (S * 16807) % 2147483647) / 2147483647;
     const KO = ['panev', 'bricho', 'hrud', 'krk', 'hlava', 'klicR', 'pazeR', 'loketR', 'rukaR', 'klicL', 'pazeL', 'loketL', 'rukaL', 'stehR', 'lytR', 'nohaR', 'spicR', 'stehL', 'lytL', 'nohaL', 'spicL'];
     const R = { kosti: KO, klid: Object.fromEntries(KO.map(k => [k, RYTIRI.klid[k]])), jilec: RYTIRI.jilec, zaznam: {}, obr: [] };
     const zacni = (d = 2.15) => { save.weapon = 'dlouhy'; save.armor = 2; Game.start('turnaj', 8); for (let i = 0; i < 125; i++) Game.frame(1 / 60); Game.ais = []; const f = Game.foes[0], m = Game.me; f.spec.inf = m.spec.inf = 1; m.pos.set(0, 0, d / 2); f.pos.set(0, 0, -d / 2); m.yaw = 0; f.yaw = Math.PI; f.vel.set(0, 0, 0); f.want.set(0, 0, 0); f.guard = 'R'; for (let i = 0; i < 90; i++) krok(); return [f, m]; };
@@ -11,12 +11,10 @@ const fs = require('fs');
     const snimek = (f, o) => { const B = f.view.body.b, r = f.view.root, r4 = v => Math.round(v * 1e4) / 1e4, s = Math.sin(o.yaw), c = Math.cos(o.yaw), dx = f.pos.x - o.x, dz = f.pos.z - o.z; return [r4(dx * c - dz * s), r4(dx * s + dz * c), r4(r.position.y), ...KO.flatMap(k => { const a = B[k].position, q = B[k].quaternion; return [r4(a.x), r4(a.y), r4(a.z), r4(q.x), r4(q.y), r4(q.z), r4(q.w)]; })]; };
     const film = (jm, f, m, n, each, extra = {}) => { const o = { x: f.pos.x, z: f.pos.z, yaw: f.yaw }, L = [], st = []; for (let i = 0; i < n; i++) { L.push(snimek(f, o)); st.push(f.state); if (NAHLED && i % +NAHLED === 0 && i < 56) for (const u of [1.35, 2.75]) { const C = Game.cam; m.view.root.visible = Game.caster.visible = false; document.getElementById('hud').style.opacity = 0; C.position.set(f.pos.x - Math.sin(f.yaw + u) * 2.6, 1.35, f.pos.z - Math.cos(f.yaw + u) * 2.6); C.fov = 42; C.aspect = 420 / 520; C.updateProjectionMatrix(); C.lookAt(f.pos.x, 1.05, f.pos.z); C.updateMatrixWorld(); kresli(); R.obr.push([jm, i, u, Game.r.domElement.toDataURL('image/jpeg', .85)]); } krok(each); } const zm = []; st.forEach((s, i) => { if (!i || st[i - 1] !== s) zm.push([i, s]); }); R.zaznam[jm] = { fps: 60, stavy: zm, snimky: L, ...extra }; };
     let f, m; const drz = () => { m.pos.set(0, 0, 1.1); m.hp = m.maxHp; m.state = 'idle'; f.hp = f.maxHp; };
+    if (ma('sek')) for (const z of 'RLUD') { [f, m] = zacni(2.2); f.attack(z, { wind: .56 }); f.atk.strike = .19; film('sek_' + z, f, m, 124, drz); }
+    if (ma('silny')) for (const z of 'RLUD') { [f, m] = zacni(2.2); f.attack(z, { wind: .8, heavy: true }); f.atk.strike = .2; film('silny_' + z, f, m, 156, drz); }
     if (!JEN) {
     [f, m] = zacni(3.2); film('klid', f, m, 330, () => { f.hp = f.maxHp; });
-    for (const [jm, x, z] of [['vpred', 0, -1], ['vzad', 0, 1], ['vlevo', -1, 0], ['vpravo', 1, 0]]) { [f, m] = zacni(3); f.spd = x ? 1.15 : .8; const s = Math.sin(f.yaw), c = Math.cos(f.yaw); f.pos.set((x * c + z * s) * -3, 0, (-x * s + z * c) * -3); m.pos.set(20, 0, 20); const e = () => { f.want.set(x, 0, z); f.yaw = Math.PI; f.hp = f.maxHp; }; for (let i = 0; i < 90; i++) krok(e); film('chuze_' + jm, f, m, 150, e); }
-    for (const z of 'RLUD') { [f, m] = zacni(2.2); f.attack(z, { wind: .5 }); film('sek_' + z, f, m, 112, drz); }
-    for (const z of 'RLUD') { [f, m] = zacni(2.2); f.attack(z, { wind: .72, heavy: true }); film('silny_' + z, f, m, 142, drz); }
-    for (const z of 'RLU') { [f, m] = zacni(2.6); f.guard = z; f.wantBlock = true; f.block(true); film('kryt_' + z, f, m, 80, drz); }
     { [f, m] = zacni(2.6); f.block(true); for (let i = 0; i < 40; i++) krok(drz); f.jolt(-.7, .1, 1.5, 1.2, 3); film('naraz', f, m, 45, drz); }
     for (const z of 'RLUD') { [f, m] = zacni(2.6); f.hz = z; const jx = { R: -1, L: 1, U: 0, D: 0 }[z]; f.jolt(jx, z === 'U' ? -1.4 : -.3, .9, 1, 4); f.go('hurt'); film('zasah_' + z, f, m, 66, drz); }
     { [f, m] = zacni(2.6); f.atk = null; f.go('recoil'); f.lock = 1; film('odraz', f, m, 84, drz); }
@@ -28,13 +26,28 @@ const fs = require('fs');
     }
     // odstrčení v těsném boji: pózy po klíčových snímcích, nohy a doznívání těla počítá webová hra sama. rz/ro/rh = levá zápěstí, osa palce a směr od středu dlaně k zápěstí
     const V = (...a) => new THREE.Vector3(...a), pz = (p, d, e) => { const Y = V(...d).normalize(), E = V(...e), X = E.addScaledVector(Y, -E.dot(Y)).normalize(), Z = V().crossVectors(X, Y); return { p: V(...p), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)) }; };
-    const klice = (f, m, jm, n, K, kazdy) => { const v = f.view, D = v.body, set = v.set, arm = D.arm; let i = -1, s = null; const T = K.map(k => k.t * 60);
+    const klice = (f, m, jm, n, K, kazdy, predem = 0) => { const v = f.view, D = v.body, set = v.set, arm = D.arm; let i = -1, s = null; const T = K.map(k => k.t * 60);
       const S = () => { let j = 0; while (j < K.length - 2 && i > T[j + 1]) j++; const a = K[j], b = K[j + 1], q = Math.min(1, Math.max(0, (i - T[j]) / (T[j + 1] - T[j]))), e = b.ease === 'in' ? q * q * (3 - 2 * q) * .4 + q * q * .6 : b.ease === 'out' ? 1 - (1 - q) ** 2.4 : q * q * (3 - 2 * q); return [a, b, e]; }, li = (n, d = 0) => { const [a, b, e] = s; return (a[n] ?? d) + ((b[n] ?? d) - (a[n] ?? d)) * e; }, lv = n => { const [a, b, e] = s, A = a[n] || b[n], B = b[n] || a[n]; return V(...A).lerp(V(...B), e); };
       v.set = function (P, sh, M, dt) { if (i < 0) return set.call(this, P, sh, M, dt); s = S(); const [a, b, e] = s, g = a.z ? pz(...a.z) : P, h = b.z ? pz(...b.z) : P, c = { p: g.p.clone().lerp(h.p, e), q: g.q.clone().slerp(h.q, e) }; set.call(this, c, sh, { ...M, hip: li('hip'), twist: li('tw'), lean: li('ln'), roll: li('rl'), crouch: li('cr', .04), shift: li('sh'), step: li('st'), rush: li('st') > .3, w: 34, lead: b.lead || 1 }, dt); };
       D.arm = function (k, W, Y, pole, lo, open) { const u = i < 0 || k !== 1 ? 0 : li('vol'); if (u > .001) { const cep = s[0].cepel || s[1].cepel, wm = v.weapon.matrix, wq = v.weapon.quaternion; let cil, Yc, Mc; if (cep) { Yc = V(0, -1, 0).applyQuaternion(wq); Mc = V(-.15, -.45, 1).addScaledVector(Yc, -Yc.dot(V(-.15, -.45, 1))).normalize(); cil = V(0, .56, 0).applyMatrix4(wm).addScaledVector(Mc, Telo.ARMS[1].rw).addScaledVector(Yc, Telo.ARMS[1].rl); } else { cil = lv('rz'); Yc = lv('ro').normalize(); Mc = lv('rh'); } W.lerp(cil, u); const Yn = Y ? Y.clone().lerp(Yc, u) : Yc; Yn.normalize(); this.M[1].lerp(Mc.normalize(), u).normalize(); pole.lerp(V(-1, -.55, .25), u); return arm.call(this, k, W, Yn, pole, 0, open); } return arm.call(this, k, W, Y, pole, lo, open); };
+      if (predem) { i = 0; for (let j = 0; j < predem; j++) krok(() => { f.state = 'idle'; drz(); m.pos.z = 1.6; }); i = -1; }
       film(jm, f, m, n, () => { i++; kazdy && kazdy(i); f.state = 'idle'; drz(); m.pos.z = 1.6; }); v.set = set; D.arm = arm; };
+    // poloha meče (levý/pravý, výš, dopředu), směr čepele, směr ostří; bp a bk = tělo při přípravě a při dotyku
+    const PARADY = {
+      R: { pred: [[.12, -.32, -.36], [.08, .97, -.2], [-.2, 0, -1]], styk: [[-.27, -.33, -.5], [-.24, .93, -.28], [-1, 0, -.45]], uhnul: [[-.2, -.24, -.36], [-.02, .98, -.16], [-1, 0, -.35]], odraz: [[-.36, -.2, -.56], [-.5, .8, -.36], [-1, -.3, -.3]], bp: { cr: .13, ln: -.03, tw: -.2, hip: -.12, sh: -.02 }, bk: { cr: .13, ln: -.15, tw: .34, hip: .16, sh: .05 }, lead: -1 },
+      L: { pred: [[-.02, -.32, -.36], [-.16, .96, -.2], [.5, 0, -1]], styk: [[.3, -.32, -.5], [.22, .94, -.26], [1, 0, -.4]], uhnul: [[.25, -.24, -.36], [.04, .98, -.16], [1, 0, -.35]], odraz: [[.38, -.2, -.56], [.48, .82, -.34], [1, -.3, -.3]], bp: { cr: .13, ln: -.03, tw: .16, hip: .1, sh: -.02 }, bk: { cr: .13, ln: -.14, tw: -.34, hip: -.18, sh: .05 }, lead: 1 },
+      U: { pred: [[.18, -.16, -.36], [-.6, .74, -.3], [.1, .5, -1]], styk: [[.35, .36, -.47], [-.95, .24, -.18], [0, .95, -.4]], uhnul: [[.27, .22, -.34], [-.95, .16, -.12], [0, .95, -.4]], odraz: [[.35, .34, -.54], [-.8, .42, -.46], [.2, .8, -.6]], bp: { cr: .2, ln: -.02, tw: -.08, hip: -.05, sh: -.02 }, bk: { cr: .04, ln: -.04, tw: -.1, hip: -.08, sh: .04 }, lead: 1 },
+      D: { pred: [[.24, -.3, -.36], [.16, .95, -.26], [-.3, 0, -1]], styk: [[-.1, -.42, -.5], [-.24, .92, -.33], [-1, 0, -.3]], uhnul: [[-.18, -.4, -.42], [-.26, .94, -.24], [-1, 0, -.3]], odraz: [[-.32, -.36, -.5], [-.44, .84, -.36], [-1, -.2, -.2]], bp: { cr: .1, ln: -.04, tw: -.26, hip: -.16, sh: -.02 }, bk: { cr: .13, ln: -.12, tw: .3, hip: .14, sh: .02 }, lead: -1 } };
     const G0 = { cr: .04, ln: -.05, tw: -.19, hip: -.09 };
-        if (!JEN || JEN === 'odstrc') {
+    if (ma('parada')) { // kryt: z vyčkávání (kryt_S) jde meč v čase KD do soupeřovy rány; parada = ránu utlumí, vykryt = odrazí ji stranou. Klíč = směr soupeřovy rány
+      const S0 = { z: [[.1, -.3, -.4], [-.06, .95, -.3], [.35, 0, -1]], cr: .1, ln: -.06, tw: -.06, hip: -.05 }, KD = .3, PAR = PARADY;
+      [f, m] = zacni(2.6); klice(f, m, 'kryt_S', 80, [{ t: 0, ...S0 }, { t: 5, ...S0 }], null, 50);
+      for (const z of 'RLUD') { const q = PAR[z], mix = (a, b, k) => a.map((c, i) => c.map((x, j) => x + (b[i][j] - x) * k));
+        const zac = [{ t: 0, ...S0 }, { t: .13, z: q.pred, ...q.bp }, { t: KD, ease: 'in', z: q.styk, ...q.bk, st: .8, lead: q.lead }];
+        [f, m] = zacni(2.6); klice(f, m, 'parada_' + z, 76, [...zac, { t: KD + .1, ease: 'out', z: q.uhnul, ...q.bk, cr: q.bk.cr + .05, sh: -.05, ln: q.bk.ln + .07 }, { t: KD + .28, z: mix(q.uhnul, S0.z, .45), cr: .12, ln: -.04, tw: q.bk.tw * .4, hip: q.bk.hip * .4, sh: -.03 }, { t: KD + .6, ...S0 }, { t: 5, ...S0 }], null, 50);
+        [f, m] = zacni(2.6); klice(f, m, 'vykryt_' + z, 76, [...zac, { t: KD + .14, ease: 'out', z: q.odraz, ...q.bk, tw: q.bk.tw * 1.5, hip: q.bk.hip * 1.3, cr: .08, ln: -.1, sh: .06 }, { t: KD + .3, z: mix(q.odraz, S0.z, .4), cr: .07, ln: -.08, tw: q.bk.tw * .5, hip: q.bk.hip * .5, sh: .02 }, { t: KD + .62, ...S0, ...G0 }, { t: 5, ...S0, ...G0 }], null, 50); }
+    }
+        if (ma('odstrc')) {
     { [f, m] = zacni(2.6); // levá dlaň do prsou, meč drží pravá stažený u ramene
       const dl = { ro: [1, .3, .1], rh: [.22, -.93, .3] };
       klice(f, m, 'odstrc_ruka', 60, [{ t: 0, ...G0 }, { t: .1, z: [[.29, -.19, -.17], [.4, .9, .16], [-.2, 0, -1]], vol: .85, rz: [-.17, 1.24, -.3], ...dl, tw: .24, hip: .1, ln: .03, cr: .09, sh: -.04 },
@@ -50,7 +63,7 @@ const fs = require('fs');
       klice(f, m, 'odstrcen', 60, [{ t: 0, ...G0 }, { t: .1, ease: 'out', z: [[.34, -.04, -.26], [.62, .74, .1], [-.2, .2, -1]], tw: .14, hip: -.12, ln: .3, rl: .05, cr: .09, sh: -.1, st: 1, lead: -1 },
         { t: .26, z: [[.36, -.1, -.3], [.6, .78, -.15], [-.2, .2, -1]], tw: .2, hip: -.05, ln: .2, rl: .04, cr: .13, sh: -.09, st: 1, lead: 1 }, { t: .46, z: [[.3, -.2, -.33], [.45, .88, -.2], [-.3, 0, -1]], tw: 0, hip: 0, ln: -.12, cr: .13, sh: .02 }, { t: .75, ...G0 }, { t: 1.2, ...G0 }], i => { if (!i) f.push.set(-Math.sin(f.yaw), 0, -Math.cos(f.yaw)).multiplyScalar(-6); }); }
     }
-    if (!JEN || JEN === 'zaver') { // zakončení souboje: vítěz a poražený současně. Vítěz stojí na místě (k oběti ho dovede hra), poražený má posun i otočení v kořeni
+    if (ma('zaver')) { // zakončení souboje: vítěz a poražený současně. Vítěz stojí na místě (k oběti ho dovede hra), poražený má posun i otočení v kořeni
       const landed = Final.landed; for (const [jm, z] of [['sek_R', 'R'], ['sek_L', 'L'], ['shora', 'U'], ['bod', 'D']]) {
         [f, m] = zacni(1.75); f.hp = 1; let lezi = 0, kopnul = 0, dopad = 0, vzdal = 0; Game.phase = 'final'; Final.landed = () => { Final.on.landS = Final.on.s; lezi ||= n; }; Final.plan = { v: f, by: m, z }; Final.cut(Game); const F = Final.on, A = F.A, V = F.V, oV = { x: V.pos.x, z: V.pos.z, yaw: V.yaw }, LA = [], LV = [], yV = []; let n = 0; if (F.spin) F.spin = -1;
         const kicked = A.resolveKick; A.resolveKick = () => { kopnul = n; kicked(); };
@@ -64,6 +77,6 @@ const fs = require('fs');
   }, [JEN, NAHLED]);
   for (const [jm, i, u, d] of out.obr) fs.writeFileSync(`${process.env.KAM || '.'}/n_${jm}_${u > 2 ? 'b' : 'a'}_${String(i).padStart(3, 0)}.jpg`, Buffer.from(d.split(',')[1], 'base64')); delete out.obr;
   for (const [k, v] of Object.entries(out.zaznam)) { const s = v.snimky, z = s[s.length - 1]; console.log(k.padEnd(20), v.udalosti ? JSON.stringify(v.udalosti) : '', s.length, 'posun', z[0], z[1], z[2], 'nan', s.some(r => r.some(x => x === null || Number.isNaN(x))), JSON.stringify(v.stavy)); }
-  if (JEN) { const st = JSON.parse(fs.readFileSync(__dirname + '/zaznam.json')); for (const k in out.zaznam) if (k.startsWith(JEN)) st.zaznam[k] = out.zaznam[k]; out.zaznam = st.zaznam; }
+  if (JEN) { const st = JSON.parse(fs.readFileSync(__dirname + '/zaznam.json')); for (const k in out.zaznam) if (JEN.split(',').some(j => k.startsWith(j) || j === 'parada' && /^(vykryt|kryt_S)/.test(k))) st.zaznam[k] = out.zaznam[k]; out.zaznam = st.zaznam; }
   fs.writeFileSync(__dirname + '/zaznam.json', JSON.stringify(out)); console.log(fs.statSync(__dirname + '/zaznam.json').size, 'chyb', p.errs.length); await b.close();
 })();

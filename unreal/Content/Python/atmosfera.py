@@ -24,7 +24,8 @@ OBRAZ = dict(
     white_temp=6100.0,                                                    # trochu chladnější
     color_saturation=unreal.Vector4(1, 1, 1, 0.9), color_contrast=unreal.Vector4(1, 1, 1, 1.0),
     bloom_intensity=0.35, vignette_intensity=0.2, film_grain_intensity=0.05,
-    motion_blur_amount=0.3, lumen_final_gather_quality=1.5, lumen_reflection_quality=1.5)
+    motion_blur_amount=0.0,                                               # rozmazání pohybem vypnuté, při otáčení kamery mazalo pozadí
+    lumen_final_gather_quality=1.5, lumen_reflection_quality=1.5)
 
 levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
