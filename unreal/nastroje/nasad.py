@@ -1,7 +1,7 @@
 """Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
 
 py nasad.py                     všechno po řadě
-py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání barvy uloz vrstva_zkus info vykon pamet
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání barvy smer uloz vrstva_zkus info vykon pamet
 Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
 """
 import ctypes, glob, json, os, re, shutil, subprocess, sys, threading, time, urllib.request
@@ -127,6 +127,10 @@ def barvy():
     return spust(modul("kolbiste", "kolbiste.main('barvy')"))
 
 
+def smer():
+    return spust(soubor("smer.py"))
+
+
 def uloz():
     """uloží všechno rozdělané, aby se editor dal bez otázek zavřít"""
     return spust("str(unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)) + ' zbývá ' + str(len(unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()))")
@@ -244,8 +248,8 @@ def mereni():
     return v[:2500] + "\nVRAM " + g
 
 
-KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, barvy, foto, mereni, info, vykon, pamet, uloz]
-JEN_NA_PRANI = (barvy, uloz, vrstva, vrstva_zkus, info, vykon, pamet)
+KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, barvy, foto, mereni, info, vykon, pamet, smer, uloz]
+JEN_NA_PRANI = (barvy, smer, uloz, vrstva, vrstva_zkus, info, vykon, pamet)
 
 
 def main():
