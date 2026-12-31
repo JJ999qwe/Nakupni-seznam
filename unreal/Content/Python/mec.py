@@ -113,7 +113,7 @@ def vloz():
     MEL = unreal.MaterialEditingLibrary
 
     def ocel(jmeno, odstin, **cisla):
-        """udržovaná ocel bez skvrn rzi, zblízka by na úzké čepeli rušily"""
+        """udržovaná ocel bez skvrn rzi, zblízka by na úzké čepeli rušily; čepel není čistý kov, jinak v ní odraz hlíny vypadá jako dřevo"""
         cesta = f"{mat}/{jmeno}"
         mi = EAL.load_asset(cesta) if EAL.does_asset_exist(cesta) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
             jmeno, mat, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
@@ -124,7 +124,7 @@ def vloz():
         MEL.update_material_instance(mi)
         EAL.save_loaded_asset(mi)
         return mi
-    druhy = {"Ocel": ocel("MI_Cepel", (0.60, 0.59, 0.57), Drsnost_lesk=0.31, Drsnost_mat=0.36), "Kuze": EAL.load_asset(f"{mat}/MI_Kuze"),
+    druhy = {"Ocel": ocel("MI_Cepel", (0.60, 0.62, 0.65), Drsnost_lesk=0.33, Drsnost_mat=0.40, Kovovost=0.55), "Kuze": EAL.load_asset(f"{mat}/MI_Kuze"),
              "Kov": ocel("MI_Zastita", (0.40, 0.39, 0.375), Drsnost_lesk=0.42, Drsnost_mat=0.48)}
     for i, s in enumerate(mesh.static_materials):
         for k, m in druhy.items():

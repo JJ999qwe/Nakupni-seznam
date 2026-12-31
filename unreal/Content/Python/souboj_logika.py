@@ -1039,8 +1039,8 @@ OBRAZ = r"""
   (if (and $Ja>VZaveru (not (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)) (not (`/Game/Klani/Souboj/BP_Hrac.Preskoc` _hrac)))
     (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` _hrac) :true "A přeskočit" :false "Mezerník přeskočit" :!type "String") (/ _sx 2.0) (* _sy 0.93) 0.32 (struct :R 0.82 :G 0.74 :B 0.58 :A 0.7) false))
   (if (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)
-    (!Napis (select bool (== $Ja>Stav 10) :true "Padli jste" :false "Vítězství" :!type "String") (/ _sx 2.0) (* _sy 0.3) 1.15 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
-    (!Napis (select bool (== $Ja>Stav 10) :true "R nebo A: znovu" :false "R nebo A: další soupeř" :!type "String") (/ _sx 2.0) (* _sy 0.44) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)))
+    (!Napis (select bool (== $Ja>Stav 10) :true "Padli jste" :false "Vítězství" :!type "String") (/ _sx 2.0) (* _sy 0.09) 1.15 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
+    (!Napis (select bool (== $Ja>Stav 10) :true "R nebo A: znovu" :false "R nebo A: další soupeř" :!type "String") (/ _sx 2.0) (* _sy 0.9) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)))
 """
 
 # ---------------------------------------------------------------- jiskry a krev

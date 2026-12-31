@@ -32,16 +32,17 @@ def vloz(jmeno, d, kosti, mista, kostra):
     if d["fps"] != 30:                             # na jiném počtu spadne převod na cílových 30 snímků za vteřinu
         raise ValueError(f"{jmeno}: pohyby musí mít 30 snímků za vteřinu")
     n, c = d["n"], seq.controller
+    ven = n + (90 if jmeno.startswith("zaver_") and jmeno.endswith("_obet") else 0)      # mrtvý zůstane na konci ležet; bez rezervy by ho dlouhý snímek vrátil do postoje
     q, panev, koren = cisla(d["q"]), cisla(d["panev"]), cisla(d["koren"])
-    jedna = [unreal.Vector(1, 1, 1)] * n
+    jedna = [unreal.Vector(1, 1, 1)] * ven
     c.open_bracket("pohyby", False)
     c.remove_all_bone_tracks(False)
     c.set_frame_rate(unreal.FrameRate(d["fps"], 1), False)
-    c.set_number_of_frames(unreal.FrameNumber(n - 1), False)
+    c.set_number_of_frames(unreal.FrameNumber(ven - 1), False)
 
     def stopa(kost, mista_, natoceni):
         c.add_bone_curve(kost, False)
-        c.set_bone_track_keys(kost, mista_, natoceni, jedna, False)
+        c.set_bone_track_keys(kost, mista_ + [mista_[-1]] * (ven - n), natoceni + [natoceni[-1]] * (ven - n), jedna, False)
 
     uhly = [math.radians(u) / 2 for u in d.get("natoc", [0.0] * n)]         # otočení celé postavy (jen poražený v zakončení)
     stopa("root", [unreal.Vector(*(koren[i * 3 + k] / 100 for k in range(3))) for i in range(n)], [unreal.Quat(0, 0, math.sin(u), math.cos(u)) for u in uhly])

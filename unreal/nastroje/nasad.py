@@ -1,7 +1,7 @@
 """Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
 
 py nasad.py                     všechno po řadě
-py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej souboj zkouska textury kolbiste foto mereni
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej mec souboj zkouska textury kolbiste foto mereni
 Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
 """
 import ctypes, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
@@ -100,6 +100,10 @@ def oblicej():
     return spust(modul("oblicej", "oblicej.main()"))
 
 
+def mec():
+    return spust(soubor("../../Content/Python/mec.py"))
+
+
 def souboj():
     v = spust(modul("souboj", "await souboj.main(call_tool)"))
     s = spust('"\\n".join(f"{n}: {unreal.EditorAssetLibrary.load_asset(\'/Game/Klani/Souboj/\' + n).get_editor_property(\'status\')}" for n in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "BP_Zaver", "ABP_Rytir"))')
@@ -127,9 +131,14 @@ ZKOUSKY = {
 }
 
 
+JEN = []                                                                       # zkouska=tvar,souperi vybere jen některé zkoušky
+
+
 def zkouska():
     ven = []
     for jm, z in ZKOUSKY.items():
+        if JEN and jm not in JEN:
+            continue
         with open(C + "/hra.json", "w", encoding="utf-8") as f:
             json.dump(z, f)
         v = spust(soubor("hra.py"))
@@ -171,11 +180,12 @@ def mereni():
     return v[:2500] + "\nVRAM " + g
 
 
-KROKY = [pohyby, oblicej, souboj, zkouska, textury, kolbiste, foto, mereni]
+KROKY = [pohyby, oblicej, mec, souboj, zkouska, textury, kolbiste, foto, mereni]
 
 
 def main():
-    chci = sys.argv[1:] or [k.__name__ for k in KROKY]
+    JEN.extend(x for a in sys.argv[1:] if a.startswith("zkouska=") for x in a[8:].split(","))
+    chci = [a.split("=")[0] for a in sys.argv[1:]] or [k.__name__ for k in KROKY]
     open(LOG, "w").close()
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)      # počítač neusne, dokud skript běží
     pripoj()
