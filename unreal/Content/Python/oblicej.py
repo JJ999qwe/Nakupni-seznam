@@ -273,7 +273,7 @@ float4 vrstva(float3 p, float3 V, float4 oko, float4 A, float3 B, float3 vlas, f
   if (B.x > 1.5 && B.x < 2.5) jz = usek(f, float2(0.0270, -0.0220), float2(0.0560, -0.0500));
   if (B.x > 2.5) jz = min(usek(f, float2(-0.0150, -0.0080), float2(0.0170, -0.0170)), usek(f, float2(0.0170, -0.0170), float2(0.0330, -0.0230)));
   if (p.z > -0.03) jz = 9.0;
-  o = pres(o, float3(0.150, 0.060, 0.045), 0.42 * ss(0.0034, 0.0012, jz)); o = pres(o, float3(0.560, 0.330, 0.270), 0.82 * ss(0.0014, 0.0005, jz));
+  o = pres(o, float3(0.130, 0.050, 0.038), 0.45 * ss(0.0034, 0.0010, jz)); o = pres(o, float3(0.300, 0.155, 0.120), (0.35 + 0.40 * sum(p * 260.0)) * ss(0.0013, 0.0002, jz));
   dr = lerp(dr, 0.42, ss(0.0014, 0.0005, jz));
   float st = hust(a, p.y, p.z, V) * A.x * (0.42 + 0.48 * ss(0.32, 0.68, jemne)) * (0.80 + 0.35 * hrube);
   float hl = ss(0.058 + 0.010 * ss(0.02, 0.05, a), 0.072 + 0.006 * sum(p * 60.0), p.y - 0.35 * max(0.0, p.z + 0.075) * 0.0);
@@ -281,7 +281,7 @@ float4 vrstva(float3 p, float3 V, float4 oko, float4 A, float3 B, float3 vlas, f
   st = max(st, hl * A.w * (0.80 + 0.18 * ss(0.32, 0.68, jemne)));
   o = pres(o, vlas * (0.45 + 0.6 * jemne), clamp(st, 0.0, 0.96)); dr = lerp(dr, 0.72, st);
   float po = B.y * (0.35 + 0.65 * ss(0.35, 0.95, 0.5 * sum(pr * 700.0) + 0.5 * sum(pr * 1300.0))) * ss(0.35, 0.65, hrube) * (1.0 - st); o = pres(o, float3(0.300, 0.170, 0.120), 0.22 * po * (1.0 - o.w)); dr = lerp(dr, 0.26, po);
-  float2 kr = zdroj(p, V, A.z); o = pres(o, lerp(float3(0.115, 0.006, 0.004), float3(0.040, 0.002, 0.002), clamp(0.5 + kr.y, 0.0, 1.0)), 0.93 * kr.x); dr = lerp(dr, 0.24, kr.x);
+  float2 kr = zdroj(p, V, A.z); o = pres(o, lerp(float3(0.062, 0.005, 0.004), float3(0.022, 0.002, 0.002), clamp(0.5 + kr.y, 0.0, 1.0)), 0.93 * kr.x); dr = lerp(dr, 0.24, kr.x);
   float d1 = length(p - float3(oko.x, oko.y, oko.z)); float d2 = length(p - float3(-oko.x, oko.y, oko.z)); o.w *= ss(oko.w * 1.02, oko.w * 1.10, min(d1, d2));
   o.w *= 1.0 - ss(0.030, 0.026, a) * ss(0.018, 0.012, abs(p.y - V.x)) * ss(-0.088, -0.083, p.z);
   if (co > 0.5) return float4(dr, dr, dr, dr);

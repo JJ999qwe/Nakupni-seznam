@@ -1,0 +1,65 @@
+# Zkušební souboj v editoru: podle hra.json provádí povely, zapisuje stav a fotí (snímky hra_N.png).
+# Povel [čas, kdo, co, [hodnoty]]: kdo = h hráč, s soupeř, g pravidla hry; co = funkce Blueprintu, "=Promenna" nebo "!metoda" z Unrealu; seznam tří čísel je vektor.
+import json, os, glob, traceback
+Z = json.load(open("C:/Klani/Saved/Claude/hra.json", encoding="utf-8"))
+SN = "C:/Klani/Saved/Screenshots/WindowsEditor/"
+for f in glob.glob("C:/Klani/Saved/Claude/hra_*.png") + glob.glob(SN + "ScreenShot*.png"):
+    os.remove(f)
+SL = unreal.SystemLibrary
+r = []
+await call_tool("EditorToolset.EditorAppToolset.StartPIE")
+try:
+    w = None
+    for i in range(60):
+        await asyncio.sleep(0.25)
+        w = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
+        if w and unreal.GameplayStatics.get_player_pawn(w, 0):
+            break
+    await asyncio.sleep(Z.get("cekej", 4))
+    h = unreal.GameplayStatics.get_player_pawn(w, 0)
+    g = lambda o, k: o.get_editor_property(k)
+    s = g(h, "Cil")
+    if Z.get("nastav"):
+        for kdo, k, v in Z["nastav"]:
+            (h if kdo == "h" else s).set_editor_property(k, v)
+    t0 = unreal.GameplayStatics.get_time_seconds(w)
+    povely = sorted(Z.get("povely", []), key=lambda x: x[0])
+    foto = list(Z.get("foto", []))
+    n = 0
+    posl = -1
+    while True:
+        t = unreal.GameplayStatics.get_time_seconds(w) - t0
+        if t > Z.get("delka", 6):
+            break
+        while povely and povely[0][0] <= t:
+            _, kdo, fce, arg = povely.pop(0)
+            s = g(h, "Cil") or s
+            o = h if kdo == "h" else unreal.GameplayStatics.get_game_mode(w) if kdo == "g" else s
+            arg = [unreal.Vector(*a) if isinstance(a, list) else h if a == "@h" else s if a == "@s" else a for a in arg]
+            if fce.startswith("="):
+                o.set_editor_property(fce[1:], arg[0])
+            elif fce.startswith("!"):
+                getattr(o, fce[1:])(*arg)
+            else:
+                o.call_method(fce, tuple(arg))
+        if foto and foto[0] <= t:
+            foto.pop(0)
+            SL.execute_console_command(w, "Shot", unreal.GameplayStatics.get_player_controller(w, 0))
+            r.append(f"  foto {n} v {t:.2f}")
+            n += 1
+        if t - posl > Z.get("krok", 0.2):
+            posl = t
+            s = g(h, "Cil") or s
+            p = lambda o: f"stav {g(o,'Stav')} cas {g(o,'Cas'):.2f} hp {g(o,'Zivot'):.0f} v {g(o,'Vydrz'):.0f} smer {g(o,'UtokSmer')} kryt {int(g(o,'Kryje'))}"
+            d = h.get_horizontal_distance_to(s)
+            r.append(f"{t:5.2f} H {p(h)} | S {p(s)} | d {d:.0f}")
+        await asyncio.sleep(0)
+    r.append(f"H {h.get_actor_location()} rot {h.get_actor_rotation().yaw:.0f}; S {s.get_name()} {s.get_actor_location()} rot {s.get_actor_rotation().yaw:.0f}")
+    await asyncio.sleep(0.5)
+except Exception as e:
+    r.append(traceback.format_exc()[-1500:])
+finally:
+    await call_tool("EditorToolset.EditorAppToolset.StopPIE")
+for i, f in enumerate(sorted(glob.glob(SN + "ScreenShot*.png"))):
+    os.replace(f, f"C:/Klani/Saved/Claude/hra_{i}.png")
+"\n".join(r)
