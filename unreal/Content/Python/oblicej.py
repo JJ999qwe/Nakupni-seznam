@@ -281,7 +281,7 @@ float4 vrstva(float3 p, float3 V, float4 oko, float4 A, float3 B, float3 vlas, f
   st = max(st, hl * A.w * (0.80 + 0.18 * ss(0.32, 0.68, jemne)));
   o = pres(o, vlas * (0.45 + 0.6 * jemne), clamp(st, 0.0, 0.96)); dr = lerp(dr, 0.72, st);
   float po = B.y * (0.35 + 0.65 * ss(0.35, 0.95, 0.5 * sum(pr * 700.0) + 0.5 * sum(pr * 1300.0))) * ss(0.35, 0.65, hrube) * (1.0 - st); o = pres(o, float3(0.300, 0.170, 0.120), 0.22 * po * (1.0 - o.w)); dr = lerp(dr, 0.26, po);
-  float2 kr = zdroj(p, V, A.z); o = pres(o, lerp(float3(0.062, 0.005, 0.004), float3(0.022, 0.002, 0.002), clamp(0.5 + kr.y, 0.0, 1.0)), 0.93 * kr.x); dr = lerp(dr, 0.24, kr.x);
+  float2 kr = zdroj(p, V, A.z); o = pres(o, lerp(float3(0.125, 0.007, 0.006), float3(0.050, 0.003, 0.003), clamp(0.5 + kr.y, 0.0, 1.0)), 0.93 * kr.x); dr = lerp(dr, 0.24, kr.x);
   float d1 = length(p - float3(oko.x, oko.y, oko.z)); float d2 = length(p - float3(-oko.x, oko.y, oko.z)); o.w *= ss(oko.w * 1.02, oko.w * 1.10, min(d1, d2));
   o.w *= 1.0 - ss(0.030, 0.026, a) * ss(0.018, 0.012, abs(p.y - V.x)) * ss(-0.088, -0.083, p.z);
   if (co > 0.5) return float4(dr, dr, dr, dr);
@@ -317,7 +317,7 @@ def vyvez(unreal, dil, cil):
     return f
 
 
-def materialy(unreal, druh="obtisk"):
+def materialy(unreal, druh="nasob"):
     """M_Tvar (vrstva na kůži) a M_Vousy; vrací [M_Tvar, M_Vousy]."""
     EAL, MEL, P = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
     AT = unreal.AssetToolsHelpers.get_asset_tools()
@@ -362,7 +362,8 @@ def materialy(unreal, druh="obtisk"):
     poloha = custom(0, T.CMOT_FLOAT3, f"return float3(X.x * S.w, (X.z - S.z) * S.w + {OCI[0]}, (S.y - X.y) * S.w + {OCI[1]});", ("X", "S"))
     MEL.connect_material_expressions(prenos, "PS", poloha, "X")
     MEL.connect_material_expressions(par["Stred"], "RGBA", poloha, "S")
-    # obtisk mění barvu a lesk pleti ještě před osvětlením, takže na špínu, jizvu i krev platí stíny; "nasob" a "svetlo" jsou záložní způsoby
+    # "nasob": vrstva ztmaví a zabarví už osvětlenou pleť, takže na špínu, jizvu i krev platí stíny (musí se kreslit před rozostřením, jinak je tvář bílá);
+    # "svetlo" ve stínu svítí a "obtisk" se bez r.DBuffer nevykreslí, zůstávají jen na zkoušku
     maska = lambda y, **k: uzel(m, E.MaterialExpressionComponentMask, -100, y, **dict(dict(r=False, g=False, b=False, a=False), **k))
     rgb = dict(r=True, g=True, b=True)
     for co, y, piny in ((2, 0, ((rgb, P.MP_EMISSIVE_COLOR),)),) if druh == "nasob" else ((0, 0, ((rgb, P.MP_BASE_COLOR), (dict(a=True), P.MP_OPACITY))), (1, 400, ((dict(r=True), P.MP_ROUGHNESS),))):

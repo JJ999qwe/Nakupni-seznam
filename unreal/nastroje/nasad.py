@@ -1,7 +1,7 @@
 """Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
 
 py nasad.py                     všechno po řadě
-py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání vrstva_zkus info vykon
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání vrstva_zkus info vykon pamet
 Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
 """
 import ctypes, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
@@ -123,6 +123,10 @@ def info():
     return spust(soubor("info.py"))
 
 
+def pamet():
+    return spust(soubor("pamet.py"))
+
+
 def vykon():
     g = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
     return spust(soubor("vykon.py")) + "\nVRAM před hrou " + g
@@ -209,8 +213,8 @@ def mereni():
     return v[:2500] + "\nVRAM " + g
 
 
-KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, foto, mereni, info, vykon]
-JEN_NA_PRANI = (vrstva, vrstva_zkus, info, vykon)
+KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, foto, mereni, info, vykon, pamet]
+JEN_NA_PRANI = (vrstva, vrstva_zkus, info, vykon, pamet)
 
 
 def main():
