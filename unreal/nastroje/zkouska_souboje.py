@@ -11,6 +11,7 @@ KOREN = {k: np.frombuffer(base64.b64decode(p['koren']), '<i2').reshape(-1, 3) / 
 CAS = [0.0]
 REAL, DIL = [0.0], [1.0]                                                     # skutečný čas a zpomalení (jen scéna zakončení)
 SVET = {}
+VSTUP = {}                                                                     # myš a páčky pro zkoušku volby směru
 BEZ = set()                                                                    # funkce, které se zrovna přeskakují (výraz obličeje v zápasech, na souboj nemá vliv a brzdí)
 VAROVANI = {}
 def varuj(x): VAROVANI[x] = VAROVANI.get(x, 0) + 1
@@ -56,7 +57,7 @@ class Boj(Objekt):
         s.znicen = False; s.v = vychozi(L.BOJOVNIK_PROMENNE); s.v.update(Mec='mec', Mesh='mesh', CapsuleComponent='kapsle', CharacterMovement=s, PlnyVous='PlnyVous', **{'D_' + d: d for d in L.DILY}); s.tv = {}; s.pos = V(x, 0, 95); s.vel = V(0, 0, 0); s.vstup = V(0, 0, 0); s.yaw = yaw; s.maxv = 210; s.mont = None; s.jm = 'soupeř' if souper else 'hráč'; s.log = []; s.svet = None
         s.v['JeHrac'] = not souper; s.trida = [BOJ]
         if souper: s.v.update(vychozi(L.SOUPER_PROMENNE)); s.trida.append(SOU)
-        else: s.v.update(vychozi(L.HRAC_PROMENNE)); s.trida.append({'Udalost': HRA['Udalost'], 'Zastav': HRA['Zastav'], 'Ohlas': HRA['Ohlas'], 'Ozij': HRA['Ozij'], 'PrepniOci': HRA['PrepniOci']})
+        else: s.v.update(vychozi(L.HRAC_PROMENNE)); s.trida.append({'Udalost': HRA['Udalost'], 'Zastav': HRA['Zastav'], 'Ohlas': HRA['Ohlas'], 'Ozij': HRA['Ozij'], 'PrepniOci': HRA['PrepniOci'], 'Ovladani': HRA['Ovladani'], 'VolbaSmeru': HRA['VolbaSmeru'], 'PotvrdSmer': HRA['PotvrdSmer']})
     vpred = lambda s: V(math.cos(math.radians(s.yaw)), math.sin(math.radians(s.yaw)), 0)
     vpravo = lambda s: V(-math.sin(math.radians(s.yaw)), math.cos(math.radians(s.yaw)), 0)
     def posun(s, d):
@@ -154,7 +155,7 @@ class Ram:
         if h.startswith('K.'):
             f = h[2:]; F = {'FMax': max, 'FMin': min, 'Abs': abs, 'FClamp': lambda x, a, b: min(b, max(a, x)), 'RandomFloatInRange': random.uniform, 'RandomIntegerInRange': random.randint, 'RandomBoolWithWeight': lambda w: random.random() < w, 'RandomFloat': random.random, 'RandomBool': lambda: random.random() < .5,
                  'Conv_IntToDouble': float, 'FTrunc': int, 'VSize': np.linalg.norm, 'Normal': lambda v: v / max(1e-6, np.linalg.norm(v)), 'MakeVector': V, 'MakeRotator': lambda r, pi, y: Rot(pi, y), 'FindLookAtRotation': lambda a, b: Rot(yaw=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), 'NormalizedDeltaRotator': lambda a, b: Rot(yaw=uhel(a.yaw - b.yaw)),
-                 'FInterpTo': lambda c, t, dt, v: c + (t - c) * min(1, max(0, dt * v)), 'Lerp': lambda a, b, k: a + (b - a) * k, 'VLerp': lambda a, b, k: a + (b - a) * k, 'RLerp': lambda a, b, k, _: Rot(a.pitch + (b.pitch - a.pitch) * k, a.yaw + uhel(b.yaw - a.yaw) * k), 'MakeColor': lambda *a: a, 'RotateAngleAxis': lambda v, u, osa: V(v[0] * math.cos(math.radians(u)) - v[1] * math.sin(math.radians(u)), v[0] * math.sin(math.radians(u)) + v[1] * math.cos(math.radians(u)), v[2]), 'MakeRotFromX': lambda v: Rot(yaw=math.degrees(math.atan2(v[1], v[0]))), 'Sin': math.sin, 'Cos': math.cos,
+                 'FInterpTo': lambda c, t, dt, v: c + (t - c) * min(1, max(0, dt * v)), 'Lerp': lambda a, b, k: a + (b - a) * k, 'VLerp': lambda a, b, k: a + (b - a) * k, 'RLerp': lambda a, b, k, _: Rot(a.pitch + (b.pitch - a.pitch) * k, a.yaw + uhel(b.yaw - a.yaw) * k), 'MakeColor': lambda *a: a, 'Exp': math.exp, 'RotateAngleAxis': lambda v, u, osa: V(v[0] * math.cos(math.radians(u)) - v[1] * math.sin(math.radians(u)), v[0] * math.sin(math.radians(u)) + v[1] * math.cos(math.radians(u)), v[2]), 'MakeRotFromX': lambda v: Rot(yaw=math.degrees(math.atan2(v[1], v[0]))), 'Sin': math.sin, 'Cos': math.cos,
                  'RInterpTo': lambda a, b, dt, v: Rot(yaw=a.yaw + uhel(b.yaw - a.yaw) * min(1, dt * v))}
             return F[f](*p)
         if h == 'Actor.SetActorScale3D': return
@@ -163,6 +164,9 @@ class Ram:
         if h in ('self.K2_DestroyActor', 'Actor.K2_DestroyActor'): (p[0] if p else J).znicen = True; return
         if h == 'GameplayStatics.GetPlayerPawn': return SVET['hrac']
         if h == 'GameplayStatics.GetPlayerController': return 'ovladani'
+        if h == 'PlayerController.IsInputKeyDown': return False
+        if h == 'PlayerController.GetInputAnalogKeyState': return VSTUP.get(p[1], 0.0)
+        if h == 'PlayerController.GetInputMouseDelta': return VSTUP.get('mys', (0.0, 0.0))
         if h == 'PlayerController.SetViewTargetWithBlend': SVET['pohled'] = j['NewViewTarget']; return
         if h == 'SceneComponent.GetSocketLocation': x = SVET.get('zaver') and SVET['zaver'].v['Obet']; return x.pos.copy() if x else V(-330, 0, 165)
         if h == 'SceneComponent.K2_GetComponentLocation': return J.pos + V(0, 0, 30)
@@ -263,7 +267,24 @@ if __name__ == '__main__':
     STAV = {}; h, o, vz = zapas(1, vyrazy, 14); assert 1 <= STAV['mrk'] <= 7 and STAV['zuby'] > .3 and STAV['bol'] > .5 and STAV['celist'] > .2 and o.tv['Miry'][2] > .02 and h.tv['Miry'][2] == 0, (STAV, o.tv.get('Miry'))
     print(f"výraz: mrknutí za 14 s {STAV['mrk']}, zuby při ráně {STAV['zuby']:.2f}, bolest {STAV['bol']:.2f}, krev soupeře {o.tv['Miry'][2]:.2f}")
     jm = ['Head_EyeBlink_L', 'Head_EyeBlink_R', 'JawOpen', 'browInnerUp', 'browDownLeft']; sr = L.srovnej_tvary(jm); assert sr['eyeBlinkLeft'] == jm[0] and sr['eyeBlinkRight'] == jm[1] and sr['jawOpen'] == 'JawOpen' and sr['browDownRight'] is None, sr
-    # 6) celé zápasy proti umělé inteligenci: hráč útočí, kryje, občas se natlačí
+    # 6) volba směru: rovnou zdola nahoru, i křivým tahem myší nebo palcem po straně páčky; strany musí jít zvolit pořád
+    h = Boj(False, -165, 0); h.v['Cil'] = Boj(True, 165, 180); jm_ = 'RLUD'
+    def tah(od, kroky, dt=1 / 60):
+        h.v.update(Smer=jm_.index(od), Kandidat=-1, MysX=0.0, MysY=0.0); cesta = od
+        for k in kroky:
+            VSTUP.clear(); VSTUP.update(k); REAL[0] += dt; CAS[0] += dt; h.volej('Ovladani', dt); c = jm_[h.v['Smer']]; cesta += c if c != cesta[-1] else ''
+        VSTUP.clear(); return cesta
+    def mys(dx, dy, oblouk, n=10): return [dict(mys=(dx / n + oblouk * math.cos(math.pi * (i + .5) / n), dy / n + abs(oblouk) * 0)) for i in range(n)]
+    def packa(a, b, strana, n=9): return [dict(Gamepad_RightX=strana * math.sin(math.pi * i / n), Gamepad_RightY=(a + (b - a) * i / n)) for i in range(n + 1)] + [dict(Gamepad_RightX=0.0, Gamepad_RightY=float(b))] * 8
+    r = {}
+    for ob in (-.8, -.5, 0, .5, .8): r[f'myš nahoru {ob}'] = tah('D', mys(0, 8, ob)); r[f'myš dolů {ob}'] = tah('U', mys(0, -8, ob))
+    for st in (-.9, -.6, 0, .6, .9): r[f'páčka nahoru {st}'] = tah('D', packa(-1, 1, st)); r[f'páčka dolů {st}'] = tah('U', packa(1, -1, st))
+    assert all(c == ('DU' if 'nahoru' in k else 'UD') for k, c in r.items()), r
+    for od in 'RLUD':
+        for i, (x, y) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+            for n, kr in (('myš', mys(x * 7, y * 7, 0)), ('páčka', [dict(Gamepad_RightX=float(x), Gamepad_RightY=float(y))] * 8)): c = tah(od, kr); assert c[-1] == jm_[i] and len(c) <= 2, (n, od, jm_[i], c)
+    print('směr: zdola nahoru i shora dolů rovnou, všechny ostatní přechody fungují'); BEZ.clear()
+    # 7) celé zápasy proti umělé inteligenci: hráč útočí, kryje, občas se natlačí
     # 3) zakončení: poslední rána -> scéna -> vítězství -> další kolo; jednou vyhraje hráč, jednou soupeř, a každý druh rány
     def scena(smer, vyhra, preskoc=False):
         def bij(h, o, s):

@@ -696,9 +696,9 @@ SOUPER = r"""
 
 # ---------------------------------------------------------------- hráč
 HRAC_PROMENNE = """
-MysX F 0 | MysY F 0 | PohledX F 0 | PohledY F 0 | Otres F 0 | StojDo F -9 | ZOci B 0 | Ovladac B 0 | Zkouska B 0 | Konec B 0 | KonecCas F 0 | OciPosun VEK | Preskoc B 0
+MysX F 0 | MysY F 0 | PohledX F 0 | PohledY F 0 | Otres F 0 | StojDo F -9 | ZOci B 0 | Ovladac B 0 | Zkouska B 0 | Konec B 0 | KonecCas F 0 | OciPosun VEK | Preskoc B 0 | Kandidat I -1 | KandidatOd F 0
 """
-HRAC_FUNKCE = ["Ovladani", "Kamerovani", "Zastav", "Ohlas", "PrepniOci"]
+HRAC_FUNKCE = ["Ovladani", "Kamerovani", "Zastav", "Ohlas", "PrepniOci", "VolbaSmeru", "PotvrdSmer"]
 HRAC_PREPSANE = ["Udalost", "Ozij"]
 PC = "(GameplayStatics.GetPlayerController 0)"
 HRAC = r"""
@@ -743,7 +743,7 @@ HRAC = r"""
   (parent.ReceiveTick DeltaSeconds)
   (!Kamerovani DeltaSeconds))
 
-(fn Ovladani (params (Dt :type <F>)) (locals (X :type <F>) (Y :type <F>) (RX :type <F>) (RY :type <F>))
+(fn Ovladani (params (Dt :type <F>)) (locals (Utlum :type <F>) (X :type <F>) (Y :type <F>) (RX :type <F>) (RY :type <F>))
   (% X (- (? (PlayerController.IsInputKeyDown @PC@ "D") 1.0 0.0) (? (PlayerController.IsInputKeyDown @PC@ "A") 1.0 0.0)))
   (% Y (- (? (PlayerController.IsInputKeyDown @PC@ "W") 1.0 0.0) (? (PlayerController.IsInputKeyDown @PC@ "S") 1.0 0.0)))
   (= Beh (or (PlayerController.IsInputKeyDown @PC@ "LeftShift") (and $Beh $Ovladac)))
@@ -761,18 +761,34 @@ HRAC = r"""
     (self.AddControllerYawInput (+ _mx (* %RX Dt 60.0)))
     (self.AddControllerPitchInput (* -1.0 (+ _my (* %RY Dt 40.0))))
    (else
-    (= MysX (+ (* $MysX 0.86) _mx))
-    (= MysY (+ (* $MysY 0.86) _my))
+    (% Utlum (K.Exp (* -9.0 Dt)))
+    (= MysX (+ (* $MysX %Utlum) _mx))
+    (= MysY (+ (* $MysY %Utlum) _my))
     (= PohledX (K.FClamp (+ $PohledX (* _mx 0.35)) -7.0 7.0))
     (= PohledY (K.FClamp (+ $PohledY (* _my 0.3)) -5.0 5.0))
-    (if (> (+ (K.Abs $MysX) (K.Abs $MysY)) 1.3)
-      (if (> (K.Abs $MysX) (K.Abs $MysY)) (= Smer (select bool (> $MysX 0.0) :true 0 :false 1))
-       (else (= Smer (select bool (> $MysY 0.0) :true 2 :false 3))))
+    (if (> (+ (K.Abs $MysX) (K.Abs $MysY)) 2.2)
+      (bind _novy (!VolbaSmeru $MysX $MysY))
+      (= Smer _novy) (= Kandidat -1)
       (= MysX 0.0) (= MysY 0.0))
+    ; páčka cestou zdola nahoru mine strany: opačný směr platí hned, vedlejší až po chvilce nebo se stiskem útoku
     (if (> (+ (K.Abs %RX) (K.Abs %RY)) 0.55)
       (= Ovladac true)
-      (if (> (K.Abs %RX) (K.Abs %RY)) (= Smer (select bool (> %RX 0.0) :true 0 :false 1))
-       (else (= Smer (select bool (> %RY 0.0) :true 2 :false 3))))))))
+      (bind _kam (!VolbaSmeru %RX %RY))
+      (if (== _kam $Smer) (= Kandidat -1)
+       (elif (== _kam (select int $Smer :0 1 :1 0 :2 3 :3 2)) (= Smer _kam) (= Kandidat -1))
+       (elif (!= _kam $Kandidat) (= Kandidat _kam) (= KandidatOd (GameplayStatics.GetRealTimeSeconds)))
+       (elif (> (- (GameplayStatics.GetRealTimeSeconds) $KandidatOd) 0.08) (!PotvrdSmer)))
+     (else (!PotvrdSmer))))))
+
+; ze dvou os vybere směr; protilehlý k současnému má přednost, aby šlo rovnou zdola nahoru nebo zprava doleva i mírně křivým tahem
+(fn VolbaSmeru (params (X :type <F>) (Y :type <F>)) (returns (Kam :type <I>)) (locals (Sv :type <F>) (Vo :type <F>))
+  (% Vo (* (K.Abs X) (? (or (and (== $Smer 0) (< X 0.0)) (and (== $Smer 1) (> X 0.0))) 1.8 1.0)))
+  (% Sv (* (K.Abs Y) (? (or (and (== $Smer 2) (< Y 0.0)) (and (== $Smer 3) (> Y 0.0))) 1.8 1.0)))
+  (return (select bool (> %Vo %Sv) :true (select bool (> X 0.0) :true 0 :false 1) :false (select bool (> Y 0.0) :true 2 :false 3))))
+
+; vedlejší směr, na který páčka právě míří, začne platit
+(fn PotvrdSmer
+  (if (>= $Kandidat 0) (= Smer $Kandidat) (= Kandidat -1)))
 
 (fn PrepniOci
   (= ZOci (not $ZOci))
@@ -821,7 +837,7 @@ HRAC = r"""
 (event `Key|Up` (:Pressed (!Utok 2 false 0.3 true)) (:Released (= Drzi false)))
 (event `Key|Down` (:Pressed (!Utok 3 false 0.3 true)) (:Released (= Drzi false)))
 ; ovladač Xbox jako v KCD2: RT útok, LT kryt, B úskok, X kop, Y odstrčit (s LT mečem), L3 běh, R3 navázat soupeře, RB odpoutat se, křížek dolů pohled z očí
-(event `Key|Gamepad_RightTrigger` (:Pressed (= Ovladac true) (!Utok $Smer false 0.3 true)) (:Released (= Drzi false)))
+(event `Key|Gamepad_RightTrigger` (:Pressed (= Ovladac true) (!PotvrdSmer) (!Utok $Smer false 0.3 true)) (:Released (= Drzi false)))
 (event `Key|Gamepad_LeftTrigger` (:Pressed (= Ovladac true) (!Kryt true)) (:Released (!Kryt false)))
 (event `Key|Gamepad_FaceButton_Right` (:Pressed (!Uskok $Vpravo $Vpred)))
 (event `Key|Gamepad_FaceButton_Left` (:Pressed (!Kop)))
