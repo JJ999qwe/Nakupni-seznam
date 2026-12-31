@@ -580,7 +580,7 @@ SOUPER = r"""
   (if (< (self.GetHorizontalDistanceTo Kdo) (* #Kdo.Dosah 1.35))
     (% Pis (select int #Kdo.UtokSmer :0 "R" :1 "L" :2 "U" :3 "D" :!type "String"))
     (= Videl (KismetStringLibrary.Right (KismetStringLibrary.Concat_StrStr $Videl %Pis) 4))
-    (% Zna (? $Uci (K.FMax 0.0 (K.Conv_IntToDouble (- (- (KismetStringLibrary.Len $Videl) (KismetStringLibrary.Len (KismetStringLibrary.Replace $Videl %Pis "" true))) 2))) 0.0))
+    (% Zna (? $Uci (K.FMax 0.0 (K.Conv_IntToDouble (- (- (KismetStringLibrary.Len $Videl) (KismetStringLibrary.Len (KismetStringLibrary.Replace $Videl %Pis "" "IgnoreCase"))) 2))) 0.0))
     (if (and VOLNY (> $SancKryt 0.0))
       (% Sance (+ $SancKryt (* $Tlak 0.13) (* %Zna 0.17) (? $Zuri -0.25 0.0) (? (< NOW $Nalakan) -0.55 0.0) (? #Kdo.Riposta -0.5 0.0) (? (< $Vydrz 20.0) -0.25 0.0)
         (? (== $Smer (select int #Kdo.UtokSmer :0 1 :1 0 :2 2 :3 3)) 0.22 -0.08)))
