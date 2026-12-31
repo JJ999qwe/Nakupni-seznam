@@ -1148,16 +1148,16 @@ ZAVER = r"""
       (!Film %Re)))))
 
 ; čas: před dopadem zpomalí, při dopadu se skoro zastaví a pak se plynule rozběhne; přeskočení ho naopak zrychlí
-(fn Tempo (locals (Kr :type <F>) (Q :type <F>))
-  (% Kr 1.0)
+(fn Tempo (locals (Krat :type <F>) (Q :type <F>))
+  (% Krat 1.0)
   (if (== $Faze 1)
-    (if (and (`/Game/Klani/Souboj/BP_Hrac.Preskoc` (cast `/Game/Klani/Souboj/BP_Hrac` (GameplayStatics.GetPlayerPawn 0) :!pure true)) (> $Realne 0.7)) (% Kr 3.5)
+    (if (and (`/Game/Klani/Souboj/BP_Hrac.Preskoc` (cast `/Game/Klani/Souboj/BP_Hrac` (GameplayStatics.GetPlayerPawn 0) :!pure true)) (> $Realne 0.7)) (% Krat 3.5)
      (elif (>= $DopadV 0.0)
       (% Q (- $Realne $DopadV))
-      (% Kr (? (< %Q 0.09) 0.04 (? (< %Q 0.55) 0.22 (+ 0.22 (* 0.78 (K.FClamp (/ (- %Q 0.55) 0.7) 0.0 1.0))))))
-      (if (== $Druh 3) (% Kr (K.FMin %Kr 0.8))))
-     (elif (> $T (- $Dopad 0.23)) (% Kr 0.55))))
-  (GameplayStatics.SetGlobalTimeDilation :TimeDilation %Kr))
+      (% Krat (? (< %Q 0.09) 0.04 (? (< %Q 0.55) 0.22 (+ 0.22 (* 0.78 (K.FClamp (/ (- %Q 0.55) 0.7) 0.0 1.0))))))
+      (if (== $Druh 3) (% Krat (K.FMin %Krat 0.8))))
+     (elif (> $T (- $Dopad 0.23)) (% Krat 0.55))))
+  (GameplayStatics.SetGlobalTimeDilation :TimeDilation %Krat))
 
 ; plynulý přejezd všech hodnot kamery: úhel, vzdálenost, výška, výška cíle, poměr mezi oběma, zorné pole
 (fn Dojed (params (Re :type <F>) (V :type <F>) (Nu :type <F>) (Nr :type <F>) (Nh :type <F>) (Ny :type <F>) (Np :type <F>) (Nf :type <F>))

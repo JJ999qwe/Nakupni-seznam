@@ -47,6 +47,14 @@ def prepinace(n):                                                               
         for x in n: prepinace(x)
 for t_ in (L.BOJOVNIK, L.SOUPER, L.HRAC, L.REZIM, L.ZAVER, L.OBRAZ, L.CASTICE, L.ANIMACE):
     for n_ in Z.rozber(L.hotovo(t_)): prepinace(n_)
+def jmena(texty, promenne):                                                     # Unreal nerozlišuje velikost písmen: místní jména se nesmí krýt s proměnnými třídy ani navzájem
+    tr = {x.split()[0].lower() for q in promenne for x in q.replace('\n', '|').split('|') if x.split()}
+    for n in Z.rozber(L.hotovo(texty)):
+        if isinstance(n, list) and n[1] == 'fn':
+            m = [x[1].lower() for h in n[3:] if isinstance(h, list) and h[1] in ('params', 'returns', 'locals') for x in h[2:]]
+            assert len(m) == len(set(m)) and not set(m) & tr, ('jméno se kryje', n[2], [x for x in m if m.count(x) > 1 or x in tr])
+for t_, q_ in ((L.BOJOVNIK, [L.BOJOVNIK_PROMENNE]), (L.SOUPER, [L.BOJOVNIK_PROMENNE, L.SOUPER_PROMENNE]), (L.HRAC, [L.BOJOVNIK_PROMENNE, L.HRAC_PROMENNE]), (L.REZIM, [L.REZIM_PROMENNE]), (L.ZAVER, [L.ZAVER_PROMENNE]), (L.OBRAZ, [L.OBRAZ_PROMENNE]), (L.CASTICE, [L.CASTICE_PROMENNE])):
+    jmena(t_, q_)
 BOJ, SOU, HRA, REZ, ZAV = nacti(L.BOJOVNIK), nacti(L.SOUPER), nacti(L.HRAC), nacti(L.REZIM), nacti(L.ZAVER)
 
 class Objekt:
