@@ -260,7 +260,8 @@ def turnaj(i):
         for _, e in h.log + o.log: ud[e] = ud.get(e, 0) + 1
     return f"{L.SOUPERI[i]['jmeno']}: hráč vyhrál {sum(v[1] for v in vys)}, prohrál {sum(v[0] for v in vys)} z {len(vys)}, průměrně {np.mean([v[2] for v in vys]):.0f} s; na tělo {blizko/n:.0%} času; odstrčení hráčem {strk[0]}, soupeřem {strk[1]} " + str({k: v for k, v in sorted(ud.items(), key=lambda x: -x[1]) if k != 'krok'}), VAROVANI
 
-if __name__ == '__main__':
+
+def tlacenice():
     # 1) hráč přijde na tělo a odstrčí rukou / mečem; soupeř jen stojí, nebo drží kryt
     for mecem in (False, True):
         for kryje in (False, True):
@@ -272,16 +273,21 @@ if __name__ == '__main__':
     # 2) z dálky se nic nestane
     def h2(h, o, s): o.trida = [BOJ]; h.volej('Odstrc', False); assert h.v['Stav'] == 0
     zapas(0, h2, 1); print('z dálky: nic')
+
+def tvare():
     # 5) výraz obličeje: v klidu mrká, při ráně zatne zuby, po zásahu bolest, ke konci krev
+    STAV = {}
     def vyrazy(h, o, s):
         o.trida = [BOJ]; t = CAS[0] - 10; h.v['Vpred'] = 1.0 if np.linalg.norm(h.pos - o.pos) > 190 else 0.0; s.setdefault('mrk', 0); s['mrk'] += h.tv.get('eyeBlinkLeft', 0) > .5 and s.get('drive', 0) <= .5; s['drive'] = h.tv.get('eyeBlinkLeft', 0)
         if t > 9 and not s.get('u'): s['u'] = 1; h.volej('Utok', 0, True, .3, False)
         if h.v['Stav'] in (2, 3): s['zuby'] = max(s.get('zuby', 0), h.tv['mouthLowerDownLeft'])
         if o.v['Stav'] == 6: s['bol'] = max(s.get('bol', 0), o.tv['browInnerUp']); s['celist'] = max(s.get('celist', 0), o.tv['jawOpen'])
         STAV.update(s)
-    STAV = {}; h, o, vz = zapas(1, vyrazy, 14); assert 1 <= STAV['mrk'] <= 7 and STAV['zuby'] > .3 and STAV['bol'] > .5 and STAV['celist'] > .2 and o.tv['Miry'][2] > .02 and h.tv['Miry'][2] == 0, (STAV, o.tv.get('Miry'))
+    h, o, vz = zapas(1, vyrazy, 14); assert 1 <= STAV['mrk'] <= 7 and STAV['zuby'] > .3 and STAV['bol'] > .5 and STAV['celist'] > .2 and o.tv['Miry'][2] > .02 and h.tv['Miry'][2] == 0, (STAV, o.tv.get('Miry'))
     print(f"výraz: mrknutí za 14 s {STAV['mrk']}, zuby při ráně {STAV['zuby']:.2f}, bolest {STAV['bol']:.2f}, krev soupeře {o.tv['Miry'][2]:.2f}")
     jm = ['Head_EyeBlink_L', 'Head_EyeBlink_R', 'JawOpen', 'browInnerUp', 'browDownLeft']; sr = L.srovnej_tvary(jm); assert sr['eyeBlinkLeft'] == jm[0] and sr['eyeBlinkRight'] == jm[1] and sr['jawOpen'] == 'JawOpen' and sr['browDownRight'] is None, sr
+
+def smery():
     # 6) volba směru: rovnou zdola nahoru, i křivým tahem myší nebo palcem po straně páčky; strany musí jít zvolit pořád
     h = Boj(False, -165, 0); h.v['Cil'] = Boj(True, 165, 180); jm_ = 'RLUD'
     def tah(od, kroky, dt=1 / 60):
@@ -299,7 +305,8 @@ if __name__ == '__main__':
         for i, (x, y) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
             for n, kr in (('myš', mys(x * 7, y * 7, 0)), ('páčka', [dict(Gamepad_RightX=float(x), Gamepad_RightY=float(y))] * 8)): c = tah(od, kr); assert c[-1] == jm_[i] and len(c) <= 2, (n, od, jm_[i], c)
     print('směr: zdola nahoru i shora dolů rovnou, všechny ostatní přechody fungují'); BEZ.clear()
-    # 7) celé zápasy proti umělé inteligenci: hráč útočí, kryje, občas se natlačí
+
+def zakonceni(*q):
     # 3) zakončení: poslední rána -> scéna -> vítězství -> další kolo; jednou vyhraje hráč, jednou soupeř, a každý druh rány
     def scena(smer, vyhra, preskoc=False):
         def bij(h, o, s):
@@ -323,7 +330,9 @@ if __name__ == '__main__':
         assert max(r_) < 1045 and min(d_) > 90, 'kamera mimo arénu nebo v těle'
         zv, kolo = rez.v['Zaver'], rez.v['Kolo']; rez.volej('DalsiKolo'); assert rez.v['Kolo'] == kolo + vyhra and o.znicen and rez.v['Souper'] is h.v['Cil'] is not o and h.v['Zivot'] == h.v['ZivotMax']; assert h.v['Stav'] == 0 and not h.v['VZaveru'] and not h.v['Konec'] and DIL[0] == 1 and SVET['pohled'] is h and zv.znicen
         return f"{'RLUD'[smer]} {'vyhrál hráč' if vyhra else 'vyhrál soupeř'}{', přeskočeno' if preskoc else ''}: konec za {t_konec:.1f} s, při dopadu {dopad:.0f} cm od sebe, nejpomalejší čas {mala:.2f}, kamera výška {min(z_):.0f}-{max(z_):.0f}, od oběti {min(d_):.0f}-{max(d_):.0f} cm"
-    for q in ((0, True), (1, False), (2, True), (3, True), (3, False), (0, True, True)): print('zakončení', scena(*q))
+    print('zakončení', scena(*q))
+
+def pravidla():
     # 4) celý turnaj skutečnými pravidly kola: každý soupeř dostane své vlastnosti a výstroj z existujících dílů, druhé kolečko je tužší
     h = Boj(False, -330, 0); h.v['Vystroj'] = L.HRAC_VYSTROJ; SVET.clear(); SVET['hrac'] = h; rez = Objekt(L.REZIM_PROMENNE, REZ); rez.volej('Postav'); jm = []
     for kolo in range(len(L.SOUPERI) + 1):
@@ -333,9 +342,24 @@ if __name__ == '__main__':
         assert set(v['Vystroj'].split()) <= set(L.DILY) and set(v['Smery']) <= set('ULRD') and ('Head ' in v['Vystroj']) != ('Head_2 ' in v['Vystroj']), v['Vystroj']
         SVET.pop('zaver', None); rez.volej('Portret', kolo % 2, 25.0); assert SVET['pohled'] is SVET['zaver']; jm.append(o.v['Jmeno']); rez.volej('DalsiKolo')
     print('turnaj:', ', '.join(jm))
+
+ULOHY = [(zakonceni, q) for q in ((0, True), (1, False), (2, True), (3, True), (3, False), (0, True, True))] + [(tlacenice, ()), (tvare, ()), (smery, ()), (pravidla, ())] + [(turnaj, (i,)) for i in range(len(L.SOUPERI))]
+def uloha(n):
+    """jedna nezávislá část zkoušky; vrací vypsaný text, varování a dobu"""
+    import io, contextlib, time
+    f, arg = ULOHY[n]; VAROVANI.clear(); BEZ.clear(); DIL[0] = 1.0; SVET.clear(); t = time.time(); ven = io.StringIO()
+    with contextlib.redirect_stdout(ven):
+        v = f(*arg)
+        if v: print(v[0])
+    return ven.getvalue(), dict(v[1] if v else VAROVANI), time.time() - t
+
+if __name__ == '__main__':
     from multiprocessing import Pool
-    with Pool(4) as p:
-        for text, var in p.imap(turnaj, range(len(L.SOUPERI))):
-            print(text)
-            for k, n in var.items(): VAROVANI[k] = VAROVANI.get(k, 0) + n
-    print('varování:', VAROVANI or 'žádná')
+    celkem = dict(VAROVANI); casy = []
+    with Pool(4) as p:                                                          # nejdelší části napřed, výpis zůstává v pevném pořadí
+        beh = [p.apply_async(uloha, (n,)) for n in sorted(range(len(ULOHY)), key=lambda n: ULOHY[n][0] is not turnaj)]
+        poradi = sorted(range(len(ULOHY)), key=lambda n: ULOHY[n][0] is not turnaj); hotove = dict(zip(poradi, (b.get(170) for b in beh)))
+    for n in range(len(ULOHY)):
+        text, var, cas = hotove[n]; print(text, end=''); casy.append((round(cas), ULOHY[n][0].__name__))
+        for k, m in var.items(): celkem[k] = celkem.get(k, 0) + m
+    print('nejdelší části:', sorted(casy, reverse=True)[:4]); print('varování:', celkem or 'žádná')

@@ -359,22 +359,15 @@ def materialy(unreal):
     poloha = custom(0, T.CMOT_FLOAT3, f"return float3(X.x * S.w, (X.z - S.z) * S.w + {OCI[0]}, (S.y - X.y) * S.w + {OCI[1]});", ("X", "S"))
     MEL.connect_material_expressions(prenos, "PS", poloha, "X")
     MEL.connect_material_expressions(par["Stred"], "RGBA", poloha, "S")
-    for i, (co, y) in enumerate(((0, 0), (1, 400))):
-        c = custom(y + 200, T.CMOT_FLOAT4, "struct Tvar {" + VRSTVA + f"}}; Tvar t; return t.vrstva(P, V.xyz, Oko, A, B.xyz, Vlas.xyz, {co}.0);", VSTUPY)
-        MEL.connect_material_expressions(poloha, "", c, "P")
-        for n in VSTUPY[1:]:
-            MEL.connect_material_expressions(par[n], "RGBA", c, n)
-        maska = lambda y, **k: uzel(m, E.MaterialExpressionComponentMask, -100, y, **dict(dict(r=False, g=False, b=False, a=False), **k))
-        if co:
-            q = maska(y, r=True)
-            MEL.connect_material_expressions(c, "", q, "")
-            MEL.connect_material_property(q, "", P.MP_ROUGHNESS)
-        else:
-            b, k = maska(y, r=True, g=True, b=True), maska(y + 100, a=True)
-            MEL.connect_material_expressions(c, "", b, "")
-            MEL.connect_material_expressions(c, "", k, "")
-            MEL.connect_material_property(b, "", P.MP_BASE_COLOR)
-            MEL.connect_material_property(k, "", P.MP_OPACITY)
+    # vrstva násobí hotovou osvětlenou pleť (2 = čím ji vynásobit), stíny proto platí i pro špínu, jizvu a krev
+    c = custom(200, T.CMOT_FLOAT4, "struct Tvar {" + VRSTVA + "}; Tvar t; return t.vrstva(P, V.xyz, Oko, A, B.xyz, Vlas.xyz, 2.0);", VSTUPY)
+    MEL.connect_material_expressions(poloha, "", c, "P")
+    for n in VSTUPY[1:]:
+        MEL.connect_material_expressions(par[n], "RGBA", c, n)
+    b = uzel(m, E.MaterialExpressionComponentMask, -100, 0, r=True, g=True, b=True, a=False)
+    MEL.connect_material_expressions(c, "", b, "")
+    if not MEL.connect_material_property(b, "", P.MP_EMISSIVE_COLOR):
+        raise RuntimeError("vrstva na kůži nejde připojit")
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
     n = novy("M_Vousy")                                                                  # u = odstín chloupku a jeho podíl na pohybu čelisti, v = od kořínku ke špičce

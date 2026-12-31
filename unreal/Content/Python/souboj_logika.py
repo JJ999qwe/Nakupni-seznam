@@ -862,7 +862,7 @@ ZBROJE = {"latka": (.1, .06, .22), "krouzky": (.38, .2, .16), "platy": (.47, .33
 SOUPERI = [
     dict(jmeno="Vávra z Podlesí", VousyBarva=2, Strniste=.12, Spina=.25, Vlasy=.9, PletJas=.95, titul="Zbrojnoš", tip="Po zásahu couvne, nenechte ho vydechnout.", zivot=70, zbroj="latka", dily="Head_2 Hend cloak boots belt_1 belt_3", odstin=0, syt=.45, jas=.55,
          NaprahAI=.82, Cd=(1., 1.9), Kryt=.22, Dokonaly=.02, Uhyb=.04, Klam=0., Silny=.1, Kop=.05, RetezMax=1, Smery="UUURL", Odstup=(30, 90), Krouzeni=.4, SancTela=.04, Couva=True),
-    dict(jmeno="Ota Kovář", Vousy=True, VousyBarva=3, Strniste=.6, Spina=.9, Vlasy=.35, PletJas=.8, titul="Měšťan", tip="Tlačí se na tělo. Odstrčte ho, nebo ustupte stranou.", zivot=95, zbroj="latka", dily="Head Hend_short gloves cloak boots belt_2 bag", odstin=.55, syt=.7, jas=.3,
+    dict(jmeno="Ota Kovář", Vousy=True, VousyBarva=3, Strniste=.6, Spina=.6, Vlasy=.35, PletJas=.8, titul="Měšťan", tip="Tlačí se na tělo. Odstrčte ho, nebo ustupte stranou.", zivot=95, zbroj="latka", dily="Head Hend_short gloves cloak boots belt_2 bag", odstin=.55, syt=.7, jas=.3,
          NaprahAI=.8, Cd=(.8, 1.7), Kryt=.3, Dokonaly=.04, Uhyb=.02, Klam=0., Silny=.35, Kop=.15, RetezMax=2, Smery="UURL", Odstup=(0, 12), Krouzeni=.2, SancTela=.4, Tlaci=True, Meritko=1.03),
     dict(jmeno="Jindra Sokol", Strniste=.35, Spina=.25, titul="Zeman", tip="Bodne a odskočí. Zaútočte, když odskok skončí.", zivot=85, zbroj="krouzky", dily="Head_2 Hend helmet hauberk boots shield_down strap_2 belt_3",
          NaprahAI=.66, Cd=(.6, 1.4), Kryt=.36, Dokonaly=.08, Uhyb=.22, Klam=.08, Silny=.1, Kop=.05, RetezMax=2, Smery="DDLR", Odstup=(55, 100), Krouzeni=1., SancTela=.03, Odskok=.75, Pohyblivost=1.12, Meritko=.97),
