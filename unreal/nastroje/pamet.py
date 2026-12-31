@@ -1,5 +1,5 @@
 # Zjistí, co ve hře zabírá paměť grafiky, a postupně přidává úspory (každá další platí spolu s předchozími). Nakonec vše vrátí.
-import os, re, statistics, subprocess, traceback
+import os, re, statistics, time, traceback
 SL, r = unreal.SystemLibrary, []
 LOG = "C:/Klani/Saved/Logs/Klani.log"
 await call_tool("EditorToolset.EditorAppToolset.StartPIE")
@@ -23,8 +23,7 @@ try:
         for _ in range(16):
             v.append(await call_tool("PerfToolset.StatsToolset.GetFrameTimings"))
             await asyncio.sleep(0.03)
-        g = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader"], capture_output=True, text=True, creationflags=0x08000000).stdout.strip()
-        r.append(f"{jm}: grafika {statistics.median(float(x['gpuMs']) for x in v):.1f} ms, snímek {statistics.median(float(x['frameMs']) for x in v):.1f} ms, paměť {g}")
+        r.append(f"{jm}: grafika {statistics.median(float(x['gpuMs']) for x in v):.1f} ms, snímek {statistics.median(float(x['frameMs']) for x in v):.1f} ms, v čase {time.time():.0f}")
     await mer("teď")
     od = os.path.getsize(LOG)
     for p in ("rhi.DumpResourceMemory summary", "rhi.DumpResourceMemory 45"):

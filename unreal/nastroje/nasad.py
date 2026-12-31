@@ -1,10 +1,10 @@
 """Nasadí připravené věci do otevřeného editoru Klani a rovnou je vyzkouší. Běží na PC s Unrealem, výsledky píše do Saved/Claude/nasad.log.
 
 py nasad.py                     všechno po řadě
-py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání vrstva_zkus info vykon pamet
+py nasad.py souboj zkouska      jen vybrané kroky: pohyby oblicej (vrstva = jen materiály obličeje) mec souboj zkouska textury kolbiste foto mereni; na přání barvy uloz vrstva_zkus info vykon pamet
 Po dobu běhu nenechá počítač usnout. Editor ovládá přes jeho vlastní MCP server (127.0.0.1:8000).
 """
-import ctypes, glob, json, os, re, shutil, subprocess, sys, time, urllib.request
+import ctypes, glob, json, os, re, shutil, subprocess, sys, threading, time, urllib.request
 
 P = "C:/Klani"
 C = P + "/Saved/Claude"
@@ -123,8 +123,27 @@ def info():
     return spust(soubor("info.py"))
 
 
+def barvy():
+    return spust(modul("kolbiste", "kolbiste.main('barvy')"))
+
+
+def uloz():
+    """uloží všechno rozdělané, aby se editor dal bez otázek zavřít"""
+    return spust("str(unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)) + ' zbývá ' + str(len(unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()))")
+
+
 def pamet():
-    return spust(soubor("pamet.py"))
+    """paměť grafiky se čte tady, uvnitř editoru by čekání na nvidia-smi zastavilo hru"""
+    cteni, bezi = {}, [True]
+
+    def cti():
+        while bezi:
+            cteni[int(time.time())] = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
+            time.sleep(0.4)
+    threading.Thread(target=cti, daemon=True).start()
+    v = spust(soubor("pamet.py"))
+    bezi.clear()
+    return re.sub(r"v čase (\d+)", lambda m: "paměť " + next((cteni[int(m[1]) - d] for d in range(5) if int(m[1]) - d in cteni), "?"), v)
 
 
 def vykon():
@@ -213,8 +232,8 @@ def mereni():
     return v[:2500] + "\nVRAM " + g
 
 
-KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, foto, mereni, info, vykon, pamet]
-JEN_NA_PRANI = (vrstva, vrstva_zkus, info, vykon, pamet)
+KROKY = [pohyby, oblicej, vrstva, vrstva_zkus, mec, souboj, zkouska, textury, kolbiste, barvy, foto, mereni, info, vykon, pamet, uloz]
+JEN_NA_PRANI = (barvy, uloz, vrstva, vrstva_zkus, info, vykon, pamet)
 
 
 def main():

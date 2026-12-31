@@ -58,6 +58,8 @@ POROST = [
     ([f"{MG}/MossyStonesPack/SM_MossyStonesPack_0{i}" for i in (0, 1, 2, 3)], 340, 1060, 3600, 0.6, 1.8, 0),
 ]
 SMRKY = ("/Game/ThirdParty/PN_interactiveSpruceForest/Meshes/", ("full/high/spruce_full_01", "full/high/spruce_full_02", "half/low/spruce_half_01_low"), 260, 5600, 15000)
+ZEM_BARVY = {"Odstin_hlina": (0.60, 0.56, 0.58), "Odstin_blato": (0.46, 0.42, 0.42), "Odstin_trava": (0.80, 0.86, 0.66), "Lesk": 0.14}
+SMRK_BARVA = (0.22, 0.52, 0.85)           # stažené smrky jsou rezavé, tohle je vrátí do tmavě zelené
 
 
 # ---------------------------------------------------------------- výpočty bez Unrealu
@@ -403,6 +405,48 @@ class Stavba:
                     k.set_material(s, self.EAL.load_asset(mat))
         return len(data)
 
+    # ------------------------------------------------ barvy
+    def barvy(self):
+        """sladí barvy arény: tmavší udusaná zem, zelené smrky a listí bez černých skvrn; jde spustit samostatně"""
+        nastroje, MEL, MIC = unreal.AssetToolsHelpers.get_asset_tools(), unreal.MaterialEditingLibrary, unreal.MaterialInstanceConstant
+        zem = self.EAL.load_asset(f"{CIL}/MI_Zem")
+        for k, h in ZEM_BARVY.items():
+            if isinstance(h, tuple):
+                MEL.set_material_instance_vector_parameter_value(zem, k, unreal.LinearColor(*h, 1))
+            else:
+                MEL.set_material_instance_scalar_parameter_value(zem, k, h)
+        MEL.update_material_instance(zem)
+        self.EAL.save_loaded_asset(zem)
+        hotove = {}
+        for a in self.akteri.get_all_level_actors():
+            jmeno = a.get_actor_label()
+            if not jmeno.startswith(("Les_", "Porost_")):
+                continue
+            for k in a.get_components_by_class(unreal.InstancedStaticMeshComponent):
+                for i, m in enumerate(k.get_materials()):
+                    if not isinstance(m, MIC) or m.get_path_name().startswith(CIL):
+                        continue
+                    klic = m.get_path_name()
+                    if klic not in hotove:
+                        barva = {"Leaf Tint", "Branch Tint", "Tint"} & {str(n) for n in MEL.get_vector_parameter_names(m)} if jmeno.startswith("Les_") else set()
+                        rvt = "Enable RVT Blend" in [str(n) for n in MEL.get_static_switch_parameter_names(m)] and MEL.get_material_instance_static_switch_parameter_value(m, "Enable RVT Blend")
+                        hotove[klic] = None
+                        if barva or rvt:                     # vlastní odvozený materiál, stažený balíček zůstává beze změny
+                            jm = "MI_K_" + m.get_name()
+                            n = self.EAL.load_asset(f"{CIL}/{jm}") if self.EAL.does_asset_exist(f"{CIL}/{jm}") else nastroje.create_asset(jm, CIL, MIC, unreal.MaterialInstanceConstantFactoryNew())
+                            MEL.set_material_instance_parent(n, m)
+                            for b in barva:
+                                MEL.set_material_instance_vector_parameter_value(n, b, unreal.LinearColor(*SMRK_BARVA, 1))
+                            if rvt:                          # míchání se zemí potřebuje podklad z původní mapy, tady by listí zčernalo
+                                MEL.set_material_instance_static_switch_parameter_value(n, "Enable RVT Blend", False)
+                            MEL.update_material_instance(n)
+                            self.EAL.save_loaded_asset(n)
+                            hotove[klic] = n
+                    if hotove[klic]:
+                        k.modify()
+                        k.set_material(i, hotove[klic])
+        return len([m for m in hotove.values() if m])
+
     def odsun_buky(self, zakazy):
         """buky, které by rostly v domě nebo na cestě, posune dál od kolbiště"""
         n = 0
@@ -421,8 +465,12 @@ class Stavba:
         return n
 
 
-def main(kroky="zem plot domy vybaveni porost dalka hory"):
+def main(kroky="zem plot domy vybaveni porost dalka hory barvy"):
     s = Stavba()
+    if kroky == "barvy":
+        n = s.barvy()
+        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+        return f"přebarvených materiálů {n}; chyby: " + (", ".join(sorted(set(map(str, s.chyby)))) or "žádné")
     s.uklid()
     r, kroky = [], kroky.split()
     if "zem" in kroky:
@@ -438,6 +486,8 @@ def main(kroky="zem plot domy vybaveni porost dalka hory"):
         s.dalka(zakazy)
     if "hory" in kroky:
         r.append(f"hor {s.hory()}")
+    if "barvy" in kroky:
+        r.append(f"přebarvených materiálů {s.barvy()}")
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     r.append("chyby: " + (", ".join(sorted(set(map(str, s.chyby)))[:20]) or "žádné"))
     return "; ".join(r)
