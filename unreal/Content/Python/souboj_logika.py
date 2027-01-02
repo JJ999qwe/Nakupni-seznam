@@ -55,7 +55,7 @@ Bafr I -1 | BafrCas F -9 | JeHrac B 0 | Dosah F 235 | SilaRany F 1 | ZbrojSek F 
 Vpred F 0 | Vpravo F 0 | Beh B 0 | Volne B 0 | KopHotov B 0 | KrokDraha F 0 | PadVpred B 0 | Jmeno S  | Titul S  | Tempo F 0
 ParadaS I -1 | ParadaDo F -9 | BrzdaDo F -9 | Vykrok F 0
 KrytCena F 1 | Oddech F 1
-RychV F 0 | RychS F 0 | NaklonV F 0 | NaklonS F 0 | Uder I 0 | Vravora F 0.4 | StrcV F 0 | StrcSmer VEK
+PoRane F -9 | PoRaneS I 0 | StrehS I 0 | StrehOd F -9 | RychV F 0 | RychS F 0 | NaklonV F 0 | NaklonS F 0 | Uder I 0 | Vravora F 0.4 | StrcV F 0 | StrcSmer VEK
 Zuri B 0 | Pohyblivost F 1 | Tip S  | KoloOd F -99 | VZaveru B 0 | ZaverSmer I 0 | PustZa F 0.35 | MecPusten B 0 | MecCas F 0 | MecOd VEK | MecRot ROT
 Vystroj S  | LatkaOdstin F 0 | LatkaSyt F 0.45 | LatkaJas F 0.55 | KovJas F 0.55 | SpodJas F 0.5 | MatLatka MID | MatVrch MID | MatSpod MID
 Vousy B 0 | VousyBarva I 0 | Strniste F 0.5 | Jizva I 0 | Spina F 0.35 | Vlasy F 0.8 | PletJas F 0.88 | PletSyt F 0.22 | MatPlet MID | MatTelo MID | MatTvar MID | MatVousy MID
@@ -64,7 +64,7 @@ Cil BOJ | Montaz MON | Zprava S  | ZpravaCas F -9 | ZpravaBarva I 0
 ZvSvih ZV | ZvTezky ZV | ZvCink ZV | ZvDokonaly ZV | ZvZbroj ZV | ZvTelo ZV | ZvHlas ZV | ZvKrok ZV | ZvCinkani ZV | ZvPad ZV | ZvKop ZV | ZvDech ZV | ZvJasot ZV
 """
 
-BOJOVNIK_FUNKCE = "Nakloneni Oblec Barvi Dil Tvar Krvavy Tvare Vyraz SkryjHlavu Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Parada Narazil Brzdi Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Dokonci Znehybni Zmraz PadMece Pohyb Natoc Krok".split()
+BOJOVNIK_FUNKCE = "ZmenStreh Nakloneni Oblec Barvi Dil Tvar Krvavy Tvare Vyraz SkryjHlavu Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Parada Narazil Brzdi Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Dokonci Znehybni Zmraz PadMece Pohyb Natoc Krok".split()
 
 # meč do pravé ruky
 MEC = """(SceneComponent.K2_AttachToComponent $Mec :Parent $Mesh :SocketName "hand_r" :LocationRule "KeepRelative" :RotationRule "KeepRelative" :ScaleRule "KeepRelative" :bWeldSimulatedBodies false)
@@ -294,7 +294,10 @@ BOJOVNIK = r"""
     (!Prejdi 1)
     ; rychlost pohybu se dopočítá, aby čepel vyrazila přesně na konci nápřahu
     (if Tezky (!Zahraj (klip silny S) (/ @SILNY@ $Naprah) 0.0 0.2 "DefaultSlot")
+     ; konec minulé rány je začátek další: meč se nevrací do střehu, jde obloukem nebo kruhem rovnou do nápřahu (Meyer)
+     (elif (< (- NOW $PoRane) 0.85) (% Od 0.05) (switch int $PoRaneS (:0 (!Zahraj (klip nav_R S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot")) (:1 (!Zahraj (klip nav_L S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot")) (:2 (!Zahraj (klip nav_U S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot")) (:3 (!Zahraj (klip nav_D S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot"))))
      (else (% Od (? $JeHrac 0.1 0.0)) (!Zahraj (klip sek S) (/ (- @SEK@ %Od) $Naprah) %Od (? $JeHrac 0.13 0.2) "DefaultSlot")))
+    (= PoRane -9.0)
     (!Udalost "utok")
     (if (ok $Cil) (!> $Cil Hrozba self))))
 
@@ -548,6 +551,16 @@ BOJOVNIK = r"""
   (if (and (ok $Cil) (not $Volne) (< $Stav 10) (!= $Stav 2) (!= $Stav 3))
     (self.K2_SetActorRotation :NewRotation (K.RInterpTo (self.K2_GetActorRotation) (K.MakeRotator 0.0 0.0 (.yaw (K.FindLookAtRotation KDE (Actor.K2_GetActorLocation $Cil)))) Dt (? (== $Stav 0) 9.0 5.0)))))
 
+; změna střehu ve stoji a v chůzi: krátký pohyb přes skutečnou cestu meče, obě ruce drží jílec. Jindy se střeh prolne v grafu animace
+(fn ZmenStreh (locals (S :type <I>))
+  (if (!= $StrehS $Smer)
+    (% S $Smer)
+    (if (and (== $Stav 0) (not $Kryje) (< $ParadaS 0) (> (- NOW $StrehOd) 0.12) (> (- NOW $PoRane) 0.9) (not $VZaveru))
+      (switch int $StrehS (:0 (!Zahraj (klip zm_R %S) 1.0 0.02 0.1 "Horni")) (:1 (!Zahraj (klip zm_L %S) 1.0 0.02 0.1 "Horni")) (:2 (!Zahraj (klip zm_U %S) 1.0 0.02 0.1 "Horni")) (:3 (!Zahraj (klip zm_D %S) 1.0 0.02 0.1 "Horni"))))
+    (= StrehS %S) (= StrehOd NOW)
+   ; kryt má přednost: rozběhnutá změna střehu hned uvolní ruce
+   (elif (and $Kryje (< $ParadaS 0) (< (- NOW $StrehOd) 0.5)) (= StrehOd -9.0) (AnimInstance.Montage_Stop ANIM :InBlendOutTime 0.08 :Montage $Montaz))))
+
 ; váha těla: do rozjezdu se předkloní, při zastavení zakloní a do strany přenese váhu (jen pár stupňů kolem chodidel)
 (fn Nakloneni (params (Dt :type <F>)) (locals (V :type <F>) (S :type <F>) (A :type <F>) (B :type <F>))
   (% V (K.Dot_VectorVector (self.GetVelocity) (self.GetActorForwardVector)))
@@ -586,7 +599,7 @@ BOJOVNIK = r"""
           (AnimInstance.Montage_SetPlayRate ANIM :Montage $Montaz :NewPlayRate (/ (* @DOPAD@ @HUST@) $Rana))
           (!Udalost "svih")))
       (:2 (if (>= $Cas $Rana) (!Prejdi 3) (!Vyhodnot)))
-      (:3 (if (>= $Cas 0.22) (!Prejdi 4) (= Mistr false)))
+      (:3 (if (>= $Cas 0.22) (!Prejdi 4) (= Mistr false) (= PoRane NOW) (= PoRaneS $UtokSmer)))
       (:4 (if (>= $Cas (? $JeHrac 0.32 0.4)) (!Klid 0.4)))
       (:5 (if (>= $Cas (? $OdrazDlouhy 0.75 0.6)) (!Klid 0.35)))
       (:6 (if (>= $Cas $Vravora) (!Klid 0.35)))
@@ -602,6 +615,7 @@ BOJOVNIK = r"""
       (if (< (- NOW $BafrCas) 0.5) (!Utok %B false 0.36 $Drzi)))
     (if (and $ChceKryt VOLNY (not $Kryje)) (!Kryt true))
     (!Parada Dt)
+    (!ZmenStreh)
     (!Natoc Dt)
     (!Pohyb Dt)))
 """

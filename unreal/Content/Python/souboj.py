@@ -275,6 +275,20 @@ async def zapis(call_tool, jmeno, text, nastroj="BlueprintToolsets.BlueprintDslT
     return f"{jmeno}: zapsáno"
 
 
+def casy_prolnuti(anim):
+    """Zápis grafu nastaví jen pole BlendTime, za běhu ale platí vstupy BlendTime_N s výchozí 0,1 s; přepíše do nich časy z pole."""
+    n = 0
+    for uzel in unreal.BlueprintToolset.find_nodes(BEL.find_graph(anim, "AnimGraph"), ""):
+        if uzel.get_name() in ("AnimGraphNode_StrehB", "AnimGraphNode_StrehO", "AnimGraphNode_Strehy", "AnimGraphNode_Pady", "AnimGraphNode_Vse"):
+            casy = uzel.get_editor_property("node").get_editor_property("blend_time")
+            for vstup in uzel.list_input_pins():
+                jm = str(vstup.get_pin_name())
+                if jm.startswith("BlendTime_"):
+                    vstup.set_pin_value(f"{casy[int(jm[10:])]:.3f}")
+                    n += abs(float(vstup.get_pin_value()) - casy[int(jm[10:])]) < 0.001
+    return f"{'' if n == 10 else '!! '}časy prolnutí: {n} z 10"
+
+
 def arena():
     """Nastaví arénu: pravidla kola, místo hráče a značku u rytířů na ukázku (při hře zmizí)."""
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Klani/Arena")
@@ -328,6 +342,7 @@ async def main(call_tool, jen=None):
         BEL.compile_blueprint(anim)
         r.append(await zapis(call_tool, "ABP_Rytir", Z.preloz(L.hotovo(L.ANIMACE))))
         r.append(await zapis(call_tool, "ABP_Rytir", L.ANIMACE_GRAF, "AnimBlueprintToolset.AnimBlueprintDslToolset"))
+        r.append(casy_prolnuti(anim))
         BEL.compile_blueprint(anim)
         nastav(anim, nastav_a)
         EAL.save_loaded_asset(anim)

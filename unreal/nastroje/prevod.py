@@ -97,7 +97,7 @@ def uhlad(L, presne):
         q[:, j] /= np.linalg.norm(q[:, j], axis=-1, keepdims=True)
     return S.tolist()
 def pohyb(jm, L, fps, smycka):
-    F = [snimek(r) for r in uhlad(L, jm.startswith(('sek', 'silny', 'parada', 'vykryt', 'zaver')))]; n = len(F); loc = np.zeros((n, len(STOPA), 4)); pel = np.zeros((n, 3)); kor = np.array([f[2] for f in F]) - F[0][2]
+    F = [snimek(r) for r in uhlad(L, jm.startswith(('sek', 'silny', 'nav', 'zm', 'parada', 'vykryt', 'zaver')))]; n = len(F); loc = np.zeros((n, len(STOPA), 4)); pel = np.zeros((n, 3)); kor = np.array([f[2] for f in F]) - F[0][2]
     for i, (R, P, *_ ) in enumerate(F):
         pel[i] = P['pelvis']
         for j, b in enumerate(STOPA):
@@ -129,7 +129,7 @@ if __name__ == '__main__':
         if jm == 'klid' or jm.startswith('streh'): loc, pel = smyc(loc, 45, 240, 40), smyc(pel, 45, 240, 40); kor = np.zeros((241, 3))
         elif jm.startswith('kryt'): loc, pel = smyc(loc, 48, 30, 12), smyc(pel, 48, 30, 12); kor = np.zeros((31, 3))
         natoc = None
-        if jm.startswith(('odstrcen', 'sek', 'silny')) or jm.endswith('_vitez'): kor = np.zeros_like(kor)                     # posun dělá hra
+        if jm.startswith(('odstrcen', 'sek', 'silny', 'nav')) or jm.endswith('_vitez'): kor = np.zeros_like(kor)                     # posun dělá hra
         if 'yaw' in v: # otočení poraženého kolem svislé osy, přepočtené do os Unrealu
             c = np.cos(v['yaw']); s = np.sin(v['yaw']); natoc = np.unwrap([(lambda R: np.arctan2(R[1, 0], R[0, 0]))(M @ np.array([[a, 0, b], [0, 1, 0], [-b, 0, a]]) @ M.T) for a, b in zip(c, s)])[:, None]
         fps = 30 # Unreal převádí vše na 30 snímků za vteřinu a na necelém snímku spadne

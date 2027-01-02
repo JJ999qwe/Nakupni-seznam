@@ -69,12 +69,30 @@ const fs = require('fs');
       for (let t = 0; t <= 5.6; t += .1) { const a = Math.sin(w * t + f), b = Math.sin(2 * w * t + f * 1.9 + .6), c = Math.sin(3 * w * t + f * 2.7), [p, d, e] = g.z;
         L.push({ t, z: [[p[0] + (.007 * a + .003 * c) * mi, p[1] + .006 * b + .002 * c, p[2] + .009 * a * mi + .003 * b], [d[0] + (.035 * a + .016 * c) * mi, d[1] + .012 * b, d[2] + (.03 * b + .014 * a) * mi], e], tw: g.tw + .035 * a + .01 * c, hip: g.hip + .045 * Math.sin(w * t + f + .5), ln: g.ln + .012 * b, rl: .016 * Math.sin(w * t + f + .3), cr: g.cr + .012 * b + .006 * a, sh: g.sh + .022 * Math.sin(w * t + f + .8), st: 0 }); } return L; };
     if (ma('streh')) for (const z of 'RLUD') { const g = STREHY[z]; [f, m] = zacni(2.6); klice(f, m, 'streh_' + z, 330, zivy(g, z), null, 50, true); }
-    const sek = (jm, z, tezky) => { const g = STREHY[z], q = SEKY[z], D = z === 'D', N = tezky ? 1.095 : .56, H = N + .19 /* dopad; čepel krytu potká o kousek dřív, než se úplně natáhne */, n0 = { ln: .03, cr: .12, sh: -.07, tw: q.tn * (tezky ? 1.15 : 1), hip: q.tn * (tezky ? .75 : .6) }; // N = vyrazí, H = dopad
-      const K = [{ t: 0, ...g }, ...(tezky ? [{ t: .5, z: q.nap, ...n0, tw: q.tn }, { t: N - .12, z: q.hl, ...n0 }] : [{ t: N - .14, z: q.nap, ...n0 }]),
+    // Silné rány podle Joachima Meyera (1570): z boku ze střehu Zornhut (jílec u ramene, čepel visí za záda), bod z pravého Ochs (jílec u spánku, hrot na tvář soupeře)
+    const SILNE = {
+      R: { hl: [[.3, 0, -.05], [.42, -.2, .88], [.1, .97, .2]] }, L: { hl: [[-.25, -.01, -.1], [-.46, -.16, .87], [-.1, .97, .2]] }, U: {},
+      D: { nap: [[.24, .08, -.1], [-.16, -.02, -.98], [1, .15, 0]], hl: [[.27, .1, 0], [-.17, -.06, -.98], [1, .15, 0]], roz: [[.17, .03, -.44], [-.1, -.02, -.99], [1, 0, 0]], styk: [[.08, -.08, -.78], [.01, .1, -1], [1, -.1, 0]], doj: [[.03, -.1, -.74], [-.02, .1, -1], [1, -.3, 0]], kon: [[.08, -.24, -.5], [-.06, .2, -.98], [.6, -.8, 0]] } };
+    // Meyer: rána nekončí zastavením, její konec je začátek další. MEZI[odkud][kam] = poloha mezi dolním střehem (Wechsel), kde skončila minulá rána, a nápřahem příští:
+    // na druhou stranu obloukem přes zem dozadu (Wechselhau), na stejnou stranu kruhem přes hlavu (Umbschlagen), shora přes visící hrot (Hangetort)
+    const MEZI = {
+      R: { R: [[-.02, .3, -.34], [-.75, -.25, .35]], L: [[-.25, -.27, -.28], [-.68, -.12, .42]], U: [[-.08, .12, -.38], [-.72, .05, .2]], D: [[-.02, -.42, -.3], [-.3, .15, -.93]] },
+      L: { R: [[.29, -.27, -.25], [.68, -.12, .42]], L: [[.06, .3, -.34], [.75, -.25, .35]], U: [[.2, .12, -.38], [.72, .05, .2]], D: [[.28, -.38, -.22], [.2, .1, -.95]] },
+      U: { R: [[.22, -.3, -.3], [.66, -.05, .1]], L: [[-.18, -.3, -.32], [-.66, -.05, .1]], U: [[.24, -.06, -.34], [.62, .35, .15]], D: [[.14, -.42, -.28], [0, .1, -.99]] },
+      D: { R: [[.22, -.2, -.3], [.3, .88, -.2]], L: [[-.12, -.2, -.32], [-.34, .88, -.2]], U: [[.1, .1, -.4], [.05, .95, -.2]], D: [[.16, -.3, -.28], [-.05, .2, -.98]] } };
+    const ostri = (a, b, d) => { const D1 = V(...d).normalize(), p = ([, d0, e0]) => { const d1 = V(...d0).normalize(), e1 = V(...e0); e1.addScaledVector(d1, -e1.dot(d1)).normalize(); return e1.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(d1, D1)); }, x = p(a), y = p(b), s = x.clone().add(y); return (s.length() > .35 ? s : y).normalize().toArray(); };  // natočení ostří mezi dvěma polohami nejkratší cestou
+    // změna střehu: obě ruce zůstávají na jílci a meč jde obloukem před tělem (shora do pluhu přes prodloužení, Langort)
+    const KUDY = { RL: [[.02, -.17, -.36], [0, .99, -.12]], RU: [[.14, .09, -.33], [.13, .96, .1]], LU: [[-.05, .09, -.33], [-.11, .96, .1]], RD: [[.24, -.3, -.3], [.08, .85, -.5]], LD: [[.05, -.32, -.34], [-.06, .85, -.5]], UD: [[.1, -.02, -.46], [0, .6, -.8]] };
+    if (ma('zm')) for (const a of 'RLUD') for (const z of 'RLUD') if (a !== z) { const A = STREHY[a], B = STREHY[z], k = KUDY[a + z] || KUDY[z + a], pr = n => (A[n] + B[n]) / 2;
+      const K = [{ t: 0, ...A }, { t: .2, z: [...k, ostri(A.z, B.z, k[1])], tw: pr('tw'), hip: pr('hip') + (B.hip - A.hip) * .25, ln: pr('ln') - .03, cr: pr('cr') + .03, sh: .02 }, { t: .44, ...B }, { t: 9, ...B }]; K.zpozd = 1; [f, m] = zacni(2.6); klice(f, m, `zm_${a}_${z}`, 44, K, null, 50, true); }
+    const sek = (jm, z, tezky, po) => { const g = STREHY[z], q = { ...SEKY[z], ...(tezky ? SILNE[z] : {}) }, D = z === 'D', N = tezky ? 1.095 : .56, H = N + .19 /* dopad; čepel krytu potká o kousek dřív, než se úplně natáhne */, n0 = { ln: .03, cr: .12, sh: -.07, tw: q.tn * (tezky ? 1.15 : 1), hip: q.tn * (tezky ? .75 : .6) }; // N = vyrazí, H = dopad
+      const o = po && SEKY[po], mz = po && MEZI[po][z];
+      const K = [po ? { t: 0, z: o.kon, tw: o.tk, hip: o.tk * .6, ln: -.13, cr: .15, sh: .06 } : { t: 0, ...g }, ...(po ? [{ t: .24, z: [...mz, ostri(o.kon, q.nap, mz[1])], tw: o.tk * .3 + q.tn * .4, hip: q.tn * .4, ln: -.06, cr: .13, sh: .02 }, { t: N - .1, z: q.nap, ...n0 }] : tezky ? [{ t: .5, z: q.nap, ...n0, tw: q.tn }, { t: N - (z === 'U' ? .12 : .17), z: q.hl, ...n0 }] : [{ t: N - .14, z: q.nap, ...n0 }]),
         { t: N + .03, z: q.roz, tw: q.tn * .35, hip: q.ts * .3, ln: -.08, cr: .13, sh: .02, st: .5, lead: q.lead, rush: 1 }, { t: H + (D ? .03 : .022), z: q.styk, tw: q.ts, hip: q.ts * .9, ln: D ? -.2 : -.17, cr: .15, sh: .1, st: 1, lead: q.lead, rush: 1 },
         { t: H + .11, z: q.doj, tw: q.tk, hip: q.tk * .8, ln: D ? -.2 : -.19, cr: .16, sh: .1, st: 1, lead: q.lead, rush: 1 }, { t: H + .27, z: q.kon, tw: q.tk, hip: q.tk * .6, ln: -.13, cr: .15, sh: .06, st: .8, lead: q.lead }, { t: H + .62, z: q.zpet, tw: g.tw * .3, hip: g.hip * .3, ln: -.06, cr: .1, sh: .02, st: 0, lead: 1 }, { t: H + 1.0, ...g }, { t: 9, ...g }];
       K.zpozd = 1; [f, m] = zacni(3.1); const z0 = f.pos.z, od = .3 * H; klice(f, m, jm, tezky ? 156 : 124, K, i => { const u = Math.min(1, Math.max(0, (i / 60 - od) / (H - od))); f.pos.z = z0 + .5 * u * u * (3 - 2 * u); m.pos.z = 3; }, 50, true); };
     if (ma('sek')) for (const z of 'RLUD') sek('sek_' + z, z, false);
+    if (ma('nav')) for (const a of 'RLUD') for (const z of 'RLUD') sek('nav_' + a + '_' + z, z, false, a);
     if (ma('silny')) for (const z of 'RLUD') sek('silny_' + z, z, true);
     if (ma('odstrc')) {
     { [f, m] = zacni(2.6); // levá dlaň do prsou, meč drží pravá stažený u ramene
