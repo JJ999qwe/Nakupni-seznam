@@ -41,6 +41,7 @@ try:
             for k in ("Kolo", "Obtiznost"):
                 rez.set_editor_property(k, 0)
             rez.call_method("Nacti", ())
+            rez.set_editor_property("Kolo", int(Z.get("kolo", 0)))             # zkouška dál běží na své úrovni
             r.append(f"uložení: soubor {GS.does_save_game_exist('Klani', 0)}, načtená obtížnost {g(rez, 'Obtiznost')} (má být 1)")
     t0 = unreal.GameplayStatics.get_time_seconds(w)
     povely = sorted(Z.get("povely", []), key=lambda x: x[0])
