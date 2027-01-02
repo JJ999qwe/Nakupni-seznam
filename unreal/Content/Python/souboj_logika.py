@@ -17,10 +17,12 @@ TYPY = {"<F>": '"Float (double-precision)"', "<I>": '"Integer"', "<B>": '"Boolea
         "<ZV>": '"Array of SoundBase Object Reference"', "<SKM>": '"SkeletalMeshComponent Object Reference"'}
 
 # díly zbroje z balíku Knight 2 (/Game/Knight2/Mesh/Parts/SK_*); kalhoty nese hlavní Mesh, ostatní díly se pohybují s ním
-DILY = "Head Head_2 helmet hood mask Hend Hend_short gloves cloak hauberk hauberk_short boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag".split()
-DILY_HLAVY = DILY[:5]                                                            # v pohledu z očí je hráč nevidí, stín ale vrhají
+DILY = "Head Head_2 helmet hood mask Hend Hend_short gloves cloak hauberk hauberk_short boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag Milan_telo Milan_prilba".split()          # Milan_* = vlastní zbroj ze zbroj.py, nahrazuje celé tělo kromě hlavy
+DILY_HLAVY = DILY[:5] + ["Milan_prilba"]                                                            # v pohledu z očí je hráč nevidí, stín ale vrhají
 HRAC_TVAR = dict(Vousy=True, Strniste=.8, Jizva=1, Spina=.5, Vlasy=.85, PletJas=.86, PletSyt=.22)       # ostřílený chlap: krátké tmavé vousy a jizva přes obočí
-HRAC_VYSTROJ = " Head_2 helmet hood gloves hauberk_short cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag "     # vzhled 3 z balíku bez masky, ať je vidět obličej
+HRAC_PUVODNI = " Head_2 helmet hood gloves hauberk_short cloak boots shield_down shield_top strap_1 strap_2 belt_1 belt_2 belt_3 bag "     # vzhled 3 z balíku bez masky, ať je vidět obličej
+HRAC_VYSTROJ = " Head_2 Milan_telo Milan_prilba "                                  # milánská zbroj; HRAC_PUVODNI vrátí předchozí
+HRAC_ZBROJ = dict(zip(("ZbrojSek", "ZbrojBod", "ZbrojTup", "Oddech"), (.47, .33, .18, .85)))     # pláty: víc chrání, ale výdrž se vrací o 15 % pomaleji
 
 # Výrazy obličeje: tvar hlavy z balíku -> jak moc (0 až 1); * = levá i pravá strana. Jména odpovídají obvyklé sadě 52 tvarů (ARKit),
 # souboj.py si je před zápisem srovná se skutečnými jmény v modelu a co chybí, vynechá.
@@ -52,7 +54,7 @@ Kryje B 0 | ChceKryt B 0 | KrytOd F -9 | OkDokonaly B 1 | Okno F 0.2 | PosledniS
 Bafr I -1 | BafrCas F -9 | JeHrac B 0 | Dosah F 235 | SilaRany F 1 | ZbrojSek F 0.38 | ZbrojBod F 0.2 | ZbrojTup F 0.16
 Vpred F 0 | Vpravo F 0 | Beh B 0 | Volne B 0 | KopHotov B 0 | KrokDraha F 0 | PadVpred B 0 | Jmeno S  | Titul S  | Tempo F 0
 ParadaS I -1 | ParadaDo F -9 | BrzdaDo F -9 | Vykrok F 0
-KrytCena F 1
+KrytCena F 1 | Oddech F 1
 Uder I 0 | Vravora F 0.4 | StrcV F 0 | StrcSmer VEK
 Zuri B 0 | Pohyblivost F 1 | Tip S  | KoloOd F -99 | VZaveru B 0 | ZaverSmer I 0 | PustZa F 0.35 | MecPusten B 0 | MecCas F 0 | MecOd VEK | MecRot ROT
 Vystroj S  | LatkaOdstin F 0 | LatkaSyt F 0.45 | LatkaJas F 0.55 | KovJas F 0.55 | SpodJas F 0.5 | MatLatka MID | MatVrch MID | MatSpod MID
@@ -101,7 +103,8 @@ BOJOVNIK = r"""
   (MaterialInstanceDynamic.SetScalarParameterValue $MatSpod :ParameterName "Base_color_multiply" :Value $SpodJas)
   (!Barvi $Mesh false)
   (!Tvar)
-@DILY@)
+@DILY@
+  (SceneComponent.SetVisibility $Mesh :bNewVisibility (not (KismetStringLibrary.Contains $Vystroj " Milan_telo " true false)) :bPropagateToChildren false))   ; pod celou zbrojí kalhoty nejsou, kosti se hýbou dál
 
 ; pleť bez oranžové, vrstva se strništěm, jizvou, špínou a krví (oblicej.py) a vousy zavěšené na kosti hlavy
 (fn Tvar (locals (Druha :type <B>) (Kapuce :type <B>) (Vlas :type "LinearColor Structure"))
@@ -551,7 +554,7 @@ BOJOVNIK = r"""
   (= Cas (+ $Cas Dt))
   (if (== $Stav 10) (!PadMece Dt))
   (if (< $Stav 10)
-    (if (> (- NOW $PosledniSila) 0.7) (= Vydrz (+ $Vydrz (* Dt (? $Kryje 6.0 19.0)))))
+    (if (> (- NOW $PosledniSila) 0.7) (= Vydrz (+ $Vydrz (* Dt $Oddech (? $Kryje 6.0 19.0)))))
     (= Vydrz (K.FMin $Vydrz (+ 45.0 (* 55.0 (/ (K.FMax $Zivot 0.0) $ZivotMax)))))
     (if (> $Krvaceni 0.0)
       (= Zivot (- $Zivot (* Dt (K.FMin $Krvaceni 2.2))))

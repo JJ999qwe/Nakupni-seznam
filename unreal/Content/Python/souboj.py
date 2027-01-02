@@ -201,7 +201,7 @@ def zaloz():
             m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
             for d in L.DILY:                                                    # díly zbroje visí na těle a přebírají jeho pohyb (Oblec)
                 m = soucast(b[jm], "D_" + d, unreal.SkeletalMeshComponent, _koren(b[jm], unreal.SkeletalMeshComponent))
-                m.set_editor_property("skeletal_mesh_asset", EAL.load_asset("/Game/Knight2/Mesh/Parts/SK_" + d))
+                m.set_editor_property("skeletal_mesh_asset", EAL.load_asset(("/Game/Klani/Rytir/Zbroj/SK_" if d.startswith("Milan_") else "/Game/Knight2/Mesh/Parts/SK_") + d))
                 m.set_editor_property("receives_decals", False)
                 m.set_editor_property("cast_hidden_shadow", d in L.DILY_HLAVY)
                 m.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
@@ -258,7 +258,9 @@ def hodnoty(b, vychozi):
         if jm == "BP_Souper":
             cdo.set_editor_property("auto_possess_ai", unreal.AutoPossessAI.PLACED_IN_WORLD_OR_SPAWNED)
         if jm == "BP_Hrac":
-            nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy", "Vystroj": L.HRAC_VYSTROJ, **L.HRAC_TVAR})
+            milan = all(EAL.does_asset_exist(f"/Game/Klani/Rytir/Zbroj/SK_{d}") for d in ("Milan_telo", "Milan_prilba"))
+            vystroj = {"Vystroj": L.HRAC_VYSTROJ, **L.HRAC_ZBROJ} if milan else {"Vystroj": L.HRAC_PUVODNI}
+            nastav(b[jm], {"JeHrac": True, "Okno": 0.34, "Jmeno": "Vy", **vystroj, **L.HRAC_TVAR})
         if jm == "BP_Rezim":
             nastav(b[jm], {"default_pawn_class": BEL.generated_class(b["BP_Hrac"]), "hud_class": BEL.generated_class(b["BP_Obraz"])})
         BEL.compile_blueprint(b[jm])                                            # bez překladu by se zděděné hodnoty do hry nepropsaly
