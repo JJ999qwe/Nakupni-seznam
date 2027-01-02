@@ -1107,7 +1107,7 @@ REZIM = r"""
 """
 
 # ---------------------------------------------------------------- obrazovka
-OBRAZ_PROMENNE = "Obtiznost I 1 | Uroven I 1 | Ja HRA | On BOJ | M F 1 | UkazVydrz F 100 | UkazZivot F 100 | UkazOn F 100 | RuzeX F 960 | RuzeY F 540"
+OBRAZ_PROMENNE = "Obtiznost I 1 | Uroven I 1 | Ja HRA | On BOJ | M F 1 | UkazVydrz F 100 | UkazZivot F 100 | UkazOn F 100 | RuzeX F 960 | RuzeY F 540 | ZpravaY F 0.2"
 OBRAZ_FUNKCE = ["Pruh", "Napis", "Klin", "Ukazatele"]
 OBRAZ = r"""
 ; ukazatel: tmavý podklad, doběh ztráty a vlastní hodnota
@@ -1158,10 +1158,13 @@ OBRAZ = r"""
   (if (and (ok $On) (not $Ja>Volne) (< $Ja>Stav 10))
     (if (and (< $On>Stav 10) (< (Actor.GetHorizontalDistanceTo $Ja $On) 155.0))
       (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` $Ja) :true "Y odstrčit rukou     LT + Y mečem" :false "F odstrčit rukou     G mečem" :!type "String") (/ Sx 2.0) (* Sy 0.86) 0.34 (struct :R 0.82 :G 0.74 :B 0.58 :A 0.9) false)))
+  (= ZpravaY 0.2)
   (if (ok $On)
     (if (< (- NOW $On>KoloOd) 6.0)
+      (= ZpravaY 0.48)
+      (self.DrawRect :RectColor (struct :R 0.0 :G 0.0 :B 0.0 :A 0.45) :ScreenX (- (/ Sx 2.0) (* 330.0 $M)) :ScreenY (- (* Sy 0.42) (* 4.0 $M)) :ScreenW (* 660.0 $M) :ScreenH (* 40.0 $M))
       (!Napis (KismetStringLibrary.Concat_StrStr (KismetStringLibrary.Concat_StrStr "Úroveň " (KismetStringLibrary.Conv_IntToString $Uroven)) (select int $Obtiznost @STUPNE@ :!type "String")) (/ Sx 2.0) (* Sy 0.16) 0.44 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
-      (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` $Ja) :true "křížek nahoru obtížnost     křížek do stran úroveň" :false "O obtížnost     Page Up / Page Down úroveň" :!type "String") (/ Sx 2.0) (* Sy 0.41) 0.32 (struct :R 0.82 :G 0.74 :B 0.58 :A 0.75) false)
+      (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` $Ja) :true "křížek nahoru obtížnost     křížek do stran úroveň" :false "O obtížnost     Page Up / Page Down úroveň" :!type "String") (/ Sx 2.0) (* Sy 0.42) 0.4 (struct :R 0.92 :G 0.86 :B 0.72 :A 1.0) false)
       (!Napis $On>Jmeno (/ Sx 2.0) (* Sy 0.2) 0.95 (struct :R 0.92 :G 0.74 :B 0.42 :A 1.0) true)
       (!Napis $On>Titul (/ Sx 2.0) (* Sy 0.31) 0.42 (struct :R 0.82 :G 0.74 :B 0.58 :A 1.0) false)
       (!Napis $On>Tip (/ Sx 2.0) (* Sy 0.36) 0.36 (struct :R 0.82 :G 0.79 :B 0.7 :A 1.0) false))))
@@ -1179,7 +1182,7 @@ OBRAZ = r"""
   (= UkazZivot (K.FInterpTo $UkazZivot $Ja>Zivot (GameplayStatics.GetWorldDeltaSeconds) 2.5))
   (if (not $Ja>VZaveru) (!Ukazatele _sx _sy))
   (if (< (- NOW $Ja>ZpravaCas) 1.3)
-    (!Napis $Ja>Zprava (/ _sx 2.0) (* _sy 0.2) 0.5 (K.SelectColor (struct :R 0.95 :G 0.62 :B 0.2 :A 1.0) (struct :R 0.8 :G 0.12 :B 0.07 :A 1.0) (== $Ja>ZpravaBarva 1)) true))
+    (!Napis $Ja>Zprava (/ _sx 2.0) (* _sy $ZpravaY) 0.5 (K.SelectColor (struct :R 0.95 :G 0.62 :B 0.2 :A 1.0) (struct :R 0.8 :G 0.12 :B 0.07 :A 1.0) (== $Ja>ZpravaBarva 1)) true))
   (if (and $Ja>VZaveru (not (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)) (not (`/Game/Klani/Souboj/BP_Hrac.Preskoc` _hrac)))
     (!Napis (select bool (`/Game/Klani/Souboj/BP_Hrac.Ovladac` _hrac) :true "A přeskočit" :false "Mezerník přeskočit" :!type "String") (/ _sx 2.0) (* _sy 0.93) 0.32 (struct :R 0.82 :G 0.74 :B 0.58 :A 0.7) false))
   (if (`/Game/Klani/Souboj/BP_Hrac.Konec` _hrac)
