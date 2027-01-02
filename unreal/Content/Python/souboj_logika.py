@@ -215,7 +215,7 @@ BOJOVNIK = r"""
   (= Cas 0.0))
 
 (fn Zahraj (params (Klip :type <ANI>) (Rychlost :type <F>) (Od :type <F>) (Nabeh :type <F>) (Kam :type <N>))
-  (bind _m (AnimInstance.PlaySlotAnimationAsDynamicMontage ANIM :Asset Klip :SlotNodeName Kam :BlendInTime Nabeh :BlendOutTime 0.3 :InPlayRate (* Rychlost @HUST@) :LoopCount 1 :BlendOutTriggerTime -1.0 :InTimeToStartMontageAt (* Od @HUST@)))
+  (bind _m (AnimInstance.PlaySlotAnimationAsDynamicMontage ANIM :Asset Klip :SlotNodeName Kam :BlendInTime Nabeh :BlendOutTime (? (== Kam "Horni") 0.15 0.3) :InPlayRate (* Rychlost @HUST@) :LoopCount 1 :BlendOutTriggerTime -1.0 :InTimeToStartMontageAt (* Od @HUST@)))
   (= Montaz _m))
 
 ; zpět do střehu, doznívající pohyb se plynule prolne
@@ -295,7 +295,7 @@ BOJOVNIK = r"""
     ; rychlost pohybu se dopočítá, aby čepel vyrazila přesně na konci nápřahu
     (if Tezky (!Zahraj (klip silny S) (/ @SILNY@ $Naprah) 0.0 0.2 "DefaultSlot")
      ; konec minulé rány je začátek další: meč se nevrací do střehu, jde obloukem nebo kruhem rovnou do nápřahu (Meyer)
-     (elif (< (- NOW $PoRane) 0.85) (% Od 0.05) (switch int $PoRaneS (:0 (!Zahraj (klip nav_R S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot")) (:1 (!Zahraj (klip nav_L S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot")) (:2 (!Zahraj (klip nav_U S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot")) (:3 (!Zahraj (klip nav_D S) (/ (- @SEK@ %Od) $Naprah) %Od 0.16 "DefaultSlot"))))
+     (elif (< (- NOW $PoRane) 0.85) (% Od 0.05) (switch int $PoRaneS (:0 (!Zahraj (klip nav_R S) (/ (- @SEK@ %Od) $Naprah) %Od 0.12 "DefaultSlot")) (:1 (!Zahraj (klip nav_L S) (/ (- @SEK@ %Od) $Naprah) %Od 0.12 "DefaultSlot")) (:2 (!Zahraj (klip nav_U S) (/ (- @SEK@ %Od) $Naprah) %Od 0.12 "DefaultSlot")) (:3 (!Zahraj (klip nav_D S) (/ (- @SEK@ %Od) $Naprah) %Od 0.12 "DefaultSlot"))))
      (else (% Od (? $JeHrac 0.1 0.0)) (!Zahraj (klip sek S) (/ (- @SEK@ %Od) $Naprah) %Od (? $JeHrac 0.13 0.2) "DefaultSlot")))
     (= PoRane -9.0)
     (!Udalost "utok")
@@ -556,7 +556,7 @@ BOJOVNIK = r"""
   (if (!= $StrehS $Smer)
     (% S $Smer)
     (if (and (== $Stav 0) (not $Kryje) (< $ParadaS 0) (> (- NOW $StrehOd) 0.12) (> (- NOW $PoRane) 0.9) (not $VZaveru))
-      (switch int $StrehS (:0 (!Zahraj (klip zm_R %S) 1.0 0.02 0.1 "Horni")) (:1 (!Zahraj (klip zm_L %S) 1.0 0.02 0.1 "Horni")) (:2 (!Zahraj (klip zm_U %S) 1.0 0.02 0.1 "Horni")) (:3 (!Zahraj (klip zm_D %S) 1.0 0.02 0.1 "Horni"))))
+      (switch int $StrehS (:0 (!Zahraj (klip zm_R %S) 1.0 0.02 0.05 "Horni")) (:1 (!Zahraj (klip zm_L %S) 1.0 0.02 0.05 "Horni")) (:2 (!Zahraj (klip zm_U %S) 1.0 0.02 0.05 "Horni")) (:3 (!Zahraj (klip zm_D %S) 1.0 0.02 0.05 "Horni"))))
     (= StrehS %S) (= StrehOd NOW)
    ; kryt má přednost: rozběhnutá změna střehu hned uvolní ruce
    (elif (and $Kryje (< $ParadaS 0) (< (- NOW $StrehOd) 0.5)) (= StrehOd -9.0) (AnimInstance.Montage_Stop ANIM :InBlendOutTime 0.08 :Montage $Montaz))))
