@@ -33,6 +33,7 @@ try:
         if GS.does_save_game_exist("Klani", 0):
             r.append("uložený postup už existuje, zkouška ho nemění")
         else:
+            rez.set_editor_property("Kolo", 0)                                # jinak by hra začala na úrovni ze zkoušky
             h.set_editor_property("Zkouska", False)
             rez.set_editor_property("Obtiznost", 1)
             rez.call_method("Uloz", ())
