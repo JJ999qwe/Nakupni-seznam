@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Rytířské klání</title>
+<meta name="claude:search" content="Rytířské klání is a 3D first-person medieval sword fighting game in Czech, set in a muddy tournament arena and a stone castle courtyard, with a crowd, banners, rain and torch-lit night fights. The player picks attack directions, times perfect blocks and master strikes, chains combos, manages stamina, climbs a ladder of ten knights, each with a different fighting style, survives waves and buys weapons and armour. Plays with mouse and keyboard, an Xbox gamepad or touch. Knight duel, melee combat, directional swordplay, arena fighter.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1b1210">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,500;0,800;1,500&family=Grenze+Gotisch:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<p id="load">Připravuji arénu…</p>
+
+<div id="hud" hidden>
+  <div id="vig"></div>
+  <div id="foes"></div>
+  <svg id="star" viewBox="-80 -80 160 160" width="160" height="160" aria-hidden="true">
+    <circle id="ring" r="30"/>
+    <path id="pU" d="M0-66 17-42 0-33-17-42Z"/><path id="pD" d="M0 66 17 42 0 33-17 42Z"/><path id="pL" d="M-66 0-42-17-33 0-42 17Z"/><path id="pR" d="M66 0 42-17 33 0 42 17Z"/>
+    <path id="green" d="M-17-20H17V-1C17 11 8 18 0 23-8 18-17 11-17-1Z"/>
+  </svg>
+  <div id="skip"></div><div id="loose" hidden>Volný pohled <span><kbd class="gb st">R</kbd> stisknutím navážete soupeře</span></div>
+  <div id="big"></div><div id="say" role="status"></div>
+  <div id="tip" hidden></div>
+  <div id="combos"></div>
+  <div id="me"><div id="hp"><s></s><i></i></div><div id="st"><s></s><i></i></div></div>
+  <div id="joy" hidden><i></i></div>
+  <button id="bPause" aria-label="Pauza"><svg viewBox="0 0 24 24"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg></button>
+  <button id="bSwap" hidden>Jiný soupeř</button>
+  <div id="pad"><button id="bKick">Kop</button><button id="bDodge">Úskok</button><button id="bBlock">Kryt</button></div>
+</div>
+
+<section id="menu" class="screen" hidden><div class="flag">
+  <h1>Rytířské klání</h1>
+  <nav>
+    <button data-go="show:ladder" class="main"><b>Turnaj</b><span id="mNext"></span></button>
+    <button data-go="start:preziti"><b>Přežití</b><span id="mBest"></span></button>
+    <button data-go="start:cvik"><b>Cvičiště</b><span id="mTrain"></span></button>
+    <button data-go="show:armory"><b>Zbrojnice</b><span id="mGros"></span></button>
+    <button data-go="show:help"><b>Ovládání</b><span>Klávesy, ovladač, obraz, zvuk</span></button>
+  </nav>
+  <div id="diffs" role="group" aria-label="Obtížnost"></div>
+</div></section>
+
+<section id="ladder" class="screen side" hidden><div class="panel">
+  <header><button data-go="show:menu">Zpět</button><h2>Turnaj</h2></header>
+  <div id="foelist"></div>
+</div></section>
+
+<section id="armory" class="screen side" hidden><div class="panel">
+  <header><button data-go="show:menu">Zpět</button><h2>Zbrojnice</h2><strong id="aGros"></strong></header>
+  <div id="wlist" class="cards"></div><h2>Zbroj</h2><div id="alist" class="cards"></div>
+</div></section>
+
+<section id="help" class="screen side" hidden><div class="panel">
+  <header><button data-go="show:menu">Zpět</button><h2>Ovládání</h2></header>
+  <h2 id="kH"></h2><dl id="keys"></dl>
+  <div id="hPad"><h2>Ovladač Xbox</h2><p id="padState"></p><div id="padMap"></div><dl id="keysPad"></dl>
+    <div class="set"><label for="look">Citlivost pohledu</label><output id="lookV" for="look"></output><input type="range" id="look" min="0" max="100" step="5">
+    <label for="dzL">Mrtvá zóna levé páčky</label><output id="dzLV" for="dzL"></output><input type="range" id="dzL" min="5" max="60" step="5">
+    <label for="dzR">Mrtvá zóna pravé páčky</label><output id="dzRV" for="dzR"></output><input type="range" id="dzR" min="5" max="60" step="5"></div>
+    <label class="chk"><input type="checkbox" id="inv">Obrátit svislou osu pohledu</label>
+    <label class="chk"><input type="checkbox" id="vib">Vibrace ovladače</label></div>
+  <h2>Jak vyhrát</h2>
+  <ul><li>Červený směr ukazuje, odkud přijde rána.</li><li>Zelený štít je okamžik pro dokonalý kryt. Nestojí výdrž a otevře soupeře.</li><li>Útok z opačné strany v tu samou chvíli je mistrovský úder. Nedá se vykrýt.</li><li>Útočte tam, kde soupeř zrovna nedrží zbraň.</li><li>Bez výdrže se kryt prolomí. Občas ustupte a vydechněte.</li><li>Na pláty berte palcát nebo kladivo, na kroužky bodejte.</li></ul>
+  <div id="gfx"><h2>Obraz</h2><p>Automaticky ubírá rozlišení, když grafika nestíhá.</p><div id="quals" role="group" aria-label="Kvalita obrazu"></div>
+    <p id="gWarn" hidden></p><label class="chk"><input type="checkbox" id="fps">Ukazovat počet snímků za sekundu</label><p id="gName"></p></div>
+  <h2>Zvuk</h2>
+  <label for="vol">Hlasitost</label><input type="range" id="vol" min="0" max="100">
+</div></section>
+
+<section id="pause" class="screen mid" hidden><div class="box"><h2>Pauza</h2><p id="pNote" hidden>Ovladač se odpojil. Zapněte ho znovu, nebo pokračujte jinak.</p><div class="btns"><button class="main" data-go="resume">Pokračovat</button><button data-go="again">Začít znovu</button><button data-go="menu">Vzdát souboj</button></div></div></section>
+<section id="result" class="screen mid" hidden><div class="box"><h2 id="rT"></h2><p id="rD"></p><div id="rS"></div><div class="btns" id="rB"></div></div></section>
+
+<div id="padbar"></div>
+<div id="veil">Připravuji arénu…</div><div id="fpsBox" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/zvuky.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/povrchy.js"></script>
+<script src="js/hlavy.js"></script>
+<script src="js/tex.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/post.js"></script>
+<script src="js/face.js"></script>
+<script src="js/lide.js"></script>
+<script src="js/crowd.js"></script>
+<script src="js/world.js"></script>
+<script src="js/krajina.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/yard.js"></script>
+<script src="js/rytiri.js"></script>
+<script src="js/kostra.js"></script>
+<script src="js/anim.js"></script>
+<script src="js/knight.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/final.js"></script>
+<script src="js/ovladac.js"></script>
+<script src="js/vykon.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

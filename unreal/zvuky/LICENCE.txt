@@ -1,0 +1,7 @@
+Zvuky ve hře (zvuky.mp3) jsou složené z nahrávek s licencí CC0 1.0 (volné dílo, bez povinnosti uvádět autora):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Zdroj: npm balík game-sound-effects 0.2.6, který sbírá nahrávky od Kenney (kenney.nl),
+autorů z OpenGameArt (opengameart.org) a Freesound (freesound.org, sada FSD50K).
+Licenci CC0 u všech zvuků uvádí README a LICENSE toho balíku.
+Složení a úpravy: hra/nastroje/zvuky.py

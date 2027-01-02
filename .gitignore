@@ -1,1 +1,5 @@
 node_modules
+unreal/Content/Python/mec.obj
+unreal/nastroje/zaznam.json
+__pycache__
+unreal/Content/Python/vesnice.json
