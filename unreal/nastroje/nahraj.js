@@ -2,7 +2,7 @@
 const fs = require('fs');
 (async () => {
   const { b, p } = await require(process.env.POMOCNIK || './t').open({ viewport: { width: 320, height: 240 } }), JEN = process.argv[2] || '', NAHLED = process.env.NAHLED; if (NAHLED) await p.setViewportSize({ width: 420, height: 520 });
-  const out = await p.evaluate(([JEN, NAHLED]) => {
+  const out = await p.evaluate(([JEN, NAHLED, PHI]) => {
     const ma = k => !JEN || JEN.split(',').includes(k), kresli = Game.draw.bind(Game); Game.loop = () => {}; Game.draw = () => {}; let S = 12345; Math.random = () => (S = (S * 16807) % 2147483647) / 2147483647;
     const KO = ['panev', 'bricho', 'hrud', 'krk', 'hlava', 'klicR', 'pazeR', 'loketR', 'rukaR', 'klicL', 'pazeL', 'loketL', 'rukaL', 'stehR', 'lytR', 'nohaR', 'spicR', 'stehL', 'lytL', 'nohaL', 'spicL'];
     const R = { kosti: KO, klid: Object.fromEntries(KO.map(k => [k, RYTIRI.klid[k]])), jilec: RYTIRI.jilec, zaznam: {}, obr: [] };
@@ -72,12 +72,12 @@ const fs = require('fs');
     // Silné rány podle Joachima Meyera (1570): z boku ze střehu Zornhut (jílec u ramene, čepel visí za záda), bod z pravého Ochs (jílec u spánku, hrot na tvář soupeře)
     const SILNE = {
       R: { hl: [[.3, 0, -.05], [.42, -.2, .88], [.1, .97, .2]] }, L: { hl: [[-.25, -.01, -.1], [-.46, -.16, .87], [-.1, .97, .2]] }, U: {},
-      D: { nap: [[.24, .08, -.1], [-.16, -.02, -.98], [1, .15, 0]], hl: [[.27, .1, 0], [-.17, -.06, -.98], [1, .15, 0]], roz: [[.17, .03, -.44], [-.1, -.02, -.99], [1, 0, 0]], styk: [[.08, -.08, -.78], [.01, .1, -1], [1, -.1, 0]], doj: [[.03, -.1, -.74], [-.02, .1, -1], [1, -.3, 0]], kon: [[.08, -.24, -.5], [-.06, .2, -.98], [.6, -.8, 0]] } };
+      D: { nap: [[.24, .08, -.1], [-.16, -.02, -.98], [-.5, -1, 0]], hl: [[.27, .1, 0], [-.17, -.06, -.98], [-.6, -1, 0]], roz: [[.17, .03, -.44], [-.1, -.02, -.99], [-.5, -1, 0]] } };
     // Meyer: rána nekončí zastavením, její konec je začátek další. MEZI[odkud][kam] = poloha mezi dolním střehem (Wechsel), kde skončila minulá rána, a nápřahem příští:
     // na druhou stranu obloukem přes zem dozadu (Wechselhau), na stejnou stranu kruhem přes hlavu (Umbschlagen), shora přes visící hrot (Hangetort)
     const MEZI = {
-      R: { R: [[-.02, .3, -.34], [-.75, -.25, .35]], L: [[-.25, -.27, -.28], [-.68, -.12, .42]], U: [[-.08, .12, -.38], [-.72, .05, .2]], D: [[-.02, -.42, -.3], [-.3, .15, -.93]] },
-      L: { R: [[.29, -.27, -.25], [.68, -.12, .42]], L: [[.06, .3, -.34], [.75, -.25, .35]], U: [[.2, .12, -.38], [.72, .05, .2]], D: [[.28, -.38, -.22], [.2, .1, -.95]] },
+      R: { R: [[-.1, .3, -.4], [-.9, -.3, .2], [.08, .36, -.33], [-.3, .24, .92]], L: [[-.25, -.27, -.28], [-.68, -.12, .42]], U: [[-.1, .16, -.42], [-.85, .1, .1]], D: [[-.02, -.42, -.3], [-.3, .15, -.93]] },
+      L: { R: [[.29, -.27, -.25], [.68, -.12, .42]], L: [[.16, .3, -.4], [.9, -.3, .2], [.03, .36, -.38], [.36, .24, .9]], U: [[.2, .12, -.38], [.72, .05, .2]], D: [[.28, -.38, -.22], [.2, .1, -.95]] },
       U: { R: [[.22, -.3, -.3], [.66, -.05, .1]], L: [[-.18, -.3, -.32], [-.66, -.05, .1]], U: [[.24, -.06, -.34], [.62, .35, .15]], D: [[.14, -.42, -.28], [0, .1, -.99]] },
       D: { R: [[.22, -.2, -.3], [.3, .88, -.2]], L: [[-.12, -.2, -.32], [-.34, .88, -.2]], U: [[.1, .1, -.4], [.05, .95, -.2]], D: [[.16, -.3, -.28], [-.05, .2, -.98]] } };
     const ostri = (a, b, d) => { const D1 = V(...d).normalize(), p = ([, d0, e0]) => { const d1 = V(...d0).normalize(), e1 = V(...e0); e1.addScaledVector(d1, -e1.dot(d1)).normalize(); return e1.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(d1, D1)); }, x = p(a), y = p(b), s = x.clone().add(y); return (s.length() > .35 ? s : y).normalize().toArray(); };  // natočení ostří mezi dvěma polohami nejkratší cestou
@@ -85,9 +85,10 @@ const fs = require('fs');
     const KUDY = { RL: [[.02, -.17, -.36], [0, .99, -.12]], RU: [[.14, .09, -.33], [.13, .96, .1]], LU: [[-.05, .09, -.33], [-.11, .96, .1]], RD: [[.24, -.3, -.3], [.08, .85, -.5]], LD: [[.05, -.32, -.34], [-.06, .85, -.5]], UD: [[.1, -.02, -.46], [0, .6, -.8]] };
     if (ma('zm')) for (const a of 'RLUD') for (const z of 'RLUD') if (a !== z) { const A = STREHY[a], B = STREHY[z], k = KUDY[a + z] || KUDY[z + a], pr = n => (A[n] + B[n]) / 2;
       const K = [{ t: 0, ...A }, { t: .2, z: [...k, ostri(A.z, B.z, k[1])], tw: pr('tw'), hip: pr('hip') + (B.hip - A.hip) * .25, ln: pr('ln') - .03, cr: pr('cr') + .03, sh: .02 }, { t: .44, ...B }, { t: 9, ...B }]; K.zpozd = 1; [f, m] = zacni(2.6); klice(f, m, `zm_${a}_${z}`, 44, K, null, 50, true); }
+    const otoc = (e, d, u) => V(...e).applyAxisAngle(V(...d).normalize(), u * Math.PI / 180).toArray(), OTOC = { R: { R: 0, L: 180, U: 0, D: 0 }, L: { R: 0, L: 0, U: 0, D: 0 }, U: { R: 0, L: 0, U: 0, D: 0 }, D: { R: 0, L: 0, U: 0, D: 0 } }; // pootočení ostří, aby se zápěstí nemuselo přetočit
     const sek = (jm, z, tezky, po) => { const g = STREHY[z], q = { ...SEKY[z], ...(tezky ? SILNE[z] : {}) }, D = z === 'D', N = tezky ? 1.095 : .56, H = N + .19 /* dopad; čepel krytu potká o kousek dřív, než se úplně natáhne */, n0 = { ln: .03, cr: .12, sh: -.07, tw: q.tn * (tezky ? 1.15 : 1), hip: q.tn * (tezky ? .75 : .6) }; // N = vyrazí, H = dopad
       const o = po && SEKY[po], mz = po && MEZI[po][z];
-      const K = [po ? { t: 0, z: o.kon, tw: o.tk, hip: o.tk * .6, ln: -.13, cr: .15, sh: .06 } : { t: 0, ...g }, ...(po ? [{ t: .24, z: [...mz, ostri(o.kon, q.nap, mz[1])], tw: o.tk * .3 + q.tn * .4, hip: q.tn * .4, ln: -.06, cr: .13, sh: .02 }, { t: N - .1, z: q.nap, ...n0 }] : tezky ? [{ t: .5, z: q.nap, ...n0, tw: q.tn }, { t: N - (z === 'U' ? .12 : .17), z: q.hl, ...n0 }] : [{ t: N - .14, z: q.nap, ...n0 }]),
+      const K = [po ? { t: 0, z: o.kon, tw: o.tk, hip: o.tk * .6, ln: -.13, cr: .15, sh: .06 } : { t: 0, ...g }, ...(po ? [{ t: mz[2] ? .19 : .24, z: [mz[0], mz[1], otoc(ostri(o.kon, q.nap, mz[1]), mz[1], PHI ?? OTOC[po][z])], tw: o.tk * .3 + q.tn * .4, hip: q.tn * .4, ln: -.06, cr: .13, sh: .02 }, ...(mz[2] ? [{ t: .33, z: [mz[2], mz[3], ostri(o.kon, q.nap, mz[3])], tw: q.tn * .6, hip: q.tn * .5, ln: -.02, cr: .11, sh: -.02 }] : []), { t: N - .1, z: q.nap, ...n0 }] : tezky ? [{ t: .5, z: q.nap, ...n0, tw: q.tn }, { t: N - (z === 'U' ? .12 : .17), z: q.hl, ...n0 }] : [{ t: N - .14, z: q.nap, ...n0 }]),
         { t: N + .03, z: q.roz, tw: q.tn * .35, hip: q.ts * .3, ln: -.08, cr: .13, sh: .02, st: .5, lead: q.lead, rush: 1 }, { t: H + (D ? .03 : .022), z: q.styk, tw: q.ts, hip: q.ts * .9, ln: D ? -.2 : -.17, cr: .15, sh: .1, st: 1, lead: q.lead, rush: 1 },
         { t: H + .11, z: q.doj, tw: q.tk, hip: q.tk * .8, ln: D ? -.2 : -.19, cr: .16, sh: .1, st: 1, lead: q.lead, rush: 1 }, { t: H + .27, z: q.kon, tw: q.tk, hip: q.tk * .6, ln: -.13, cr: .15, sh: .06, st: .8, lead: q.lead }, { t: H + .62, z: q.zpet, tw: g.tw * .3, hip: g.hip * .3, ln: -.06, cr: .1, sh: .02, st: 0, lead: 1 }, { t: H + 1.0, ...g }, { t: 9, ...g }];
       K.zpozd = 1; [f, m] = zacni(3.1); const z0 = f.pos.z, od = .3 * H; klice(f, m, jm, tezky ? 156 : 124, K, i => { const u = Math.min(1, Math.max(0, (i / 60 - od) / (H - od))); f.pos.z = z0 + .5 * u * u * (3 - 2 * u); m.pos.z = 3; }, 50, true); };
@@ -121,7 +122,7 @@ const fs = require('fs');
         const u = { dopad: dopad / 60, kop: kopnul / 60, lezi: lezi / 60, vzdal }; R.zaznam[`zaver_${jm}_vitez`] = { fps: 60, stavy: [[0, 'zaver']], snimky: LA, udalosti: u }; R.zaznam[`zaver_${jm}_obet`] = { fps: 60, stavy: [[0, 'zaver']], snimky: LV, yaw: yV, udalosti: u }; Final.stop(Game); }
       Final.landed = landed; }
     return R;
-  }, [JEN, NAHLED]);
+  }, [JEN, NAHLED, process.env.PHI ? +process.env.PHI : null]);
   for (const [jm, i, u, d] of out.obr) fs.writeFileSync(`${process.env.KAM || '.'}/n_${jm}_${u > 2 ? 'b' : 'a'}_${String(i).padStart(3, 0)}.jpg`, Buffer.from(d.split(',')[1], 'base64')); delete out.obr;
   for (const [k, v] of Object.entries(out.zaznam)) { const s = v.snimky, z = s[s.length - 1]; console.log(k.padEnd(20), v.udalosti ? JSON.stringify(v.udalosti) : '', s.length, 'posun', z[0], z[1], z[2], 'nan', s.some(r => r.some(x => x === null || Number.isNaN(x))), JSON.stringify(v.stavy)); }
   if (JEN) { const st = JSON.parse(fs.readFileSync(__dirname + '/zaznam.json')); for (const k in out.zaznam) if (JEN.split(',').some(j => k.startsWith(j) || j === 'parada' && /^(vykryt|kryt_S)/.test(k))) st.zaznam[k] = out.zaznam[k]; out.zaznam = st.zaznam; }

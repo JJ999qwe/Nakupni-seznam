@@ -60,7 +60,11 @@ Předlohou je německá škola dlouhého meče (Liechtenauer, popis: hema101.com
 
 Seky (`STREHY` a `SEKY` v `nastroje/nahraj.js`): nejdřív vyrazí ruce a čepel, pak tělo a krok, chodidlo na straně seku dopadne zároveň s ranou, rána projde prodloužením a dojede do protějšího střehu. Posun těla počítá `Pohyb` stejnou křivkou jako nahrávka. `chuze.py` k tomu dělá `krok_*`, chůzi s mečem v každém střehu (hra z ní bere trup a ruce).
 
+Podle Joachima Meyera (1570, hema101.com) rána nekončí zastavením: když další přijde do 0,85 s, hra pustí `nav_odkud_kam`, kde meč pokračuje z dolního střehu (Wechsel) obloukem na druhou stranu, nebo kruhem přes hlavu na stejnou (`MEZI` v `nahraj.js`). Silné rány z boku vycházejí ze Zornhutu (čepel visí za záda) a silný bod z Ochsu (jílec u spánku), viz `SILNE`. Změnu střehu přehrává `zm_odkud_kam` ve slotu `Horni` (`ZmenStreh`), obě ruce drží jílec; kryt ji hned přeruší. Z boloňské školy platí pro dlouhý meč stejná zásada, rána vede ze střehu do střehu.
+
 Přirozenost: stání ve střehu se pomalu přelévá z nohy na nohu a hrot se hýbe (`zivy` v `nahraj.js`), v seku vedou boky a předklon s koleny doznívá (`zpozd`), chodidla se neotáčejí trhnutím (`uhlad` v `prevod.py`). Ve hře se tělo do rozjezdu předkloní a při zastavení zakloní (`Nakloneni`), při otáčení na místě nohy přešlapují (`Otaceni` v `ABP_Rytir`).
+
+Jen některé pohyby: `node nahraj.js nav,zm` a `python3 prevod.py cesta/pohyby.json nav,zm`.
 
 Pády, omráčení, zakončení, odstrčení a `vitez` jsou s hrou vyladěné z dřívějšího nahrání. Při novém `prevod_vse.sh` se přepíšou, proto je pak vraťte z gitu; skoky v nich hladí `uhlad.py pad,omracen,zaver`.
 

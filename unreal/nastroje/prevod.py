@@ -49,6 +49,7 @@ def sevri(s):
         ven[f] = (poloz(x)[0], x, c, [round(float(od(q)), 1) for q in poloz(x)[1]])
     return ven
 for s in 'rl': RUKA[s]['prsty'] = sevri(s)
+KRUT = {}                                                             # předloktí se kroutí plynule i přes půl otáčky, jinak by se zápěstí v jednom snímku přetočilo
 def snimek(r):
     r = np.array(r); B = r[3:].reshape(-1, 7); pw = {k: M @ B[i, :3] * 100 for k, i in IW.items()}; dw = {k: M @ mat(nrm(B[i, 3:])) @ M.T for k, i in IW.items()}
     R, P = {'root': np.eye(3)}, {'root': np.zeros(3)}
@@ -67,7 +68,7 @@ def snimek(r):
         rh = ram(Y[s], dw['ruka' + w] @ H['wp']) @ H['F0'].T; W = cil + rh @ (P0['hand_' + s] - H['g']); S = P['upperarm_' + s]
         W, E = ik(S, W, pw['loket' + w] - (pw['paze' + w] + pw['ruka' + w]) / 2, P0['upperarm_' + s], P0['lowerarm_' + s], P0['hand_' + s]); n0 = P0['lowerarm_' + s] - (P0['upperarm_' + s] + P0['hand_' + s]) / 2; n = E - (S + W) / 2
         dej('upperarm_' + s, ram(E - S, n) @ ram(P0['lowerarm_' + s] - P0['upperarm_' + s], n0).T @ M0['upperarm_' + s]); dej('lowerarm_' + s, ram(W - E, n) @ ram(P0['hand_' + s] - P0['lowerarm_' + s], n0).T @ M0['lowerarm_' + s]); dej('hand_' + s, rh @ M0['hand_' + s])
-        o = nrm(W - E); dp = R['lowerarm_' + s] @ M0['lowerarm_' + s].T; X = rh @ dp.T; q = quat(X); tw = 2 * np.arctan2(q[:3] @ o, q[3]); tw = np.arctan2(np.sin(tw), np.cos(tw)); dej('lowerarm_twist_01_' + s, osa(o, tw * .55) @ dp @ M0['lowerarm_twist_01_' + s])
+        o = nrm(W - E); dp = R['lowerarm_' + s] @ M0['lowerarm_' + s].T; X = rh @ dp.T; q = quat(X); tw = 2 * np.arctan2(q[:3] @ o, q[3]); tw = np.arctan2(np.sin(tw), np.cos(tw)); tw += 2 * np.pi * np.round((KRUT.get(s, 0) - tw) / (2 * np.pi)); KRUT[s] = tw; dej('lowerarm_twist_01_' + s, osa(o, tw * .55) @ dp @ M0['lowerarm_twist_01_' + s])
         if s == 'r': mecG = P['hand_r'] + rh @ (H['g'] - P0['hand_r']); mecY = Y['r']
         volna = s == 'l' and not obe and not cep
         for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
@@ -88,6 +89,7 @@ def uhlad(L, presne):
     S = np.array(L, float); n = len(S); B = S[:, 3:].reshape(n, -1, 7); q = B[:, :, 3:]; q /= np.linalg.norm(q, axis=-1, keepdims=True)
     for i in range(1, n): q[i] *= np.where((q[i] * q[i-1]).sum(-1, keepdims=True) < 0, -1, 1)
     def hl(x, r): h = np.hanning(2 * r + 3)[1:-1]; h /= h.sum(); y = np.pad(x, ((r, r), (0, 0)), 'edge'); return sum(w * y[k:k+n] for k, w in enumerate(h))
+    for k in ('loketR', 'loketL'): B[:, IW[k], :3] = hl(B[:, IW[k], :3], 4)                                  # loket jen ukazuje, kam se paže ohne; ruce a meč zůstanou přesně
     for k, j in IW.items():
         noha = k.startswith(('noha', 'spic'))
         if noha: q[:, j] = hl(q[:, j], 5)
@@ -97,7 +99,13 @@ def uhlad(L, presne):
         q[:, j] /= np.linalg.norm(q[:, j], axis=-1, keepdims=True)
     return S.tolist()
 def pohyb(jm, L, fps, smycka):
-    F = [snimek(r) for r in uhlad(L, jm.startswith(('sek', 'silny', 'nav', 'zm', 'parada', 'vykryt', 'zaver')))]; n = len(F); loc = np.zeros((n, len(STOPA), 4)); pel = np.zeros((n, 3)); kor = np.array([f[2] for f in F]) - F[0][2]
+    KRUT.clear(); F, KR_ = [], []
+    for r in uhlad(L, jm.startswith(('sek', 'silny', 'nav', 'zm', 'parada', 'vykryt', 'zaver'))): F.append(snimek(r)); KR_.append(dict(KRUT))
+    n = len(F); loc = np.zeros((n, len(STOPA), 4)); pel = np.zeros((n, 3)); kor = np.array([f[2] for f in F]) - F[0][2]
+    for s in 'rl': # kruh mečem nad hlavou protočí předloktí o celou otáčku; rozmotá se pomalu během pohybu, ať konec sedí na střeh
+        k = np.round((KR_[-1][s] - np.arctan2(np.sin(KR_[-1][s]), np.cos(KR_[-1][s]))) / (2 * np.pi))
+        if k:
+            for i, f in enumerate(F): q = np.clip((i - 3) / 38, 0, 1); b = 'lowerarm_twist_01_' + s; f[0][b] = osa(f[1]['hand_' + s] - f[1]['lowerarm_' + s], -2 * np.pi * k * .55 * q * q * (3 - 2 * q)) @ f[0][b]
     for i, (R, P, *_ ) in enumerate(F):
         pel[i] = P['pelvis']
         for j, b in enumerate(STOPA):

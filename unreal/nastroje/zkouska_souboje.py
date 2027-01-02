@@ -347,6 +347,17 @@ def kryty():
                         A = f(mo, z['d']) + np.linspace(7, 101, 95)[:, None] * f(ms, 0); B = ko + np.linspace(7, 101, 95)[:, None] * ks; m = min(m, np.linalg.norm(A[:, None] - B[None], axis=2).min())
                     ven.append(m); assert m < 10 and abs(tk - 18) < 3 and 150 < z['d'] < 185, (jm, tezky, dokonale, vzdal, m, tk, tu, z)
     print(f'kryt: {len(ven)} ran, čepele se při dopadu minou průměrně o {np.mean(ven):.1f} cm, nejvíc o {max(ven):.1f} cm')
+    # navazující rána (nav_*) musí dopadnout stejně jako ta ze střehu, jinak by ji kryt minul
+    odch = max(float(np.linalg.norm(a[1] + t * a[2] - b[1] - t * b[2])) for z in 'RLUD' for b in [_kosti('sek_' + z, 43)] for p in 'RLUD' for a in [_kosti(f'nav_{p}_{z}', 43)] for t in (20, 60, 100)); assert odch < 5, odch
+    def h3(h, o, s):
+        o.trida = [BOJ]; o.v['Zivot'] = 100.0
+        for n, (kdy, sm) in enumerate(((10.2, 0), (11.0, 1), (11.95, 1))):
+            if CAS[0] > kdy and s.get('n', 0) == n: s['n'] = n + 1; h.volej('Utok', sm, False, .36, False)
+        if h.mont and h.v['Stav'] in (1, 2): s.setdefault('k', []).append(h.mont['k'])
+        if CAS[0] > 14.2 and not s.get('konec'): s['konec'] = 1; assert list(dict.fromkeys(s['k'])) == ['sek_R', 'nav_R_L', 'nav_L_L'], list(dict.fromkeys(s['k'])); h.v['Smer'] = 2; h.v['PoRane'] = -9.0
+        if s.get('konec') and h.mont and h.mont['k'] == 'zm_L_U': s['zm'] = 1
+        if CAS[0] > 14.7: assert s.get('zm'), h.mont
+    zapas(0, h3, 5, 1, 90); print(f'navazující rány: dopad se od rány ze střehu liší nejvýš o {odch:.1f} cm, změna střehu se přehraje')
     # soupeř ránu stáhne: meč se vrátí do vyčkávání
     def h2(h, o, s):
         o.trida = [BOJ]
