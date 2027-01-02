@@ -19,7 +19,7 @@ MATERIALY = {
     "Milan_Mosaz": (dict(PLECH, Drsnost_lesk=0.3, Drsnost_mat=0.45), (0.52, 0.33, 0.12), {}),
     "Milan_Krouzky": (dict(Rez=0.0, Drsnost_lesk=0.4, Drsnost_mat=0.6, Vyska_blata=14.0), (0.5, 0.5, 0.52), dict(T_Barva="T_Milan_Krouzky_B", T_Normaly="T_Milan_Krouzky_N", T_ORM="T_Milan_Krouzky_ORM")),
     "Milan_Kuze": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.5, Drsnost_mat=0.8), (0.085, 0.045, 0.025), {}),
-    "Milan_Popruhy": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.5, Drsnost_mat=0.8), (0.03, 0.018, 0.011), {}),
+    "Milan_Popruhy": (dict(Kovovost=0.0, Rez=0.0, Drsnost_lesk=0.5, Drsnost_mat=0.8), (0.16, 0.085, 0.04), {}),
 }
 
 
