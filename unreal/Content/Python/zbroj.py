@@ -4,11 +4,13 @@ Zdroje hledá v C:/Klani/Zbroj (nebo ve složce z main(slozka)). Když kosti nes
 bez těchto modelů si hráč v souboj.py nechá původní výstroj. Model vyrábí nastroje/zbroj_milan.py.
 """
 import os
+import re
 
 CIL = "/Game/Klani/Rytir/Zbroj"
 VZOR = "/Game/Knight2/Mesh/Parts/SK_pants"
 M_ZBROJ = "/Game/Klani/Materialy/M_Zbroj"
 MODELY = ("SK_Milan_telo", "SK_Milan_prilba")
+POMOCNE = re.compile(r"(ik_|c_|eyelid_)|(?!lowerarm).*_twist_\d+_[lr]$")               # tyhle kosti zbroj nepoužívá a mít je nemusí: vedoucí kostra se s dílem páruje podle jmen
 PLECH = dict(Rez=0.04, Hustota_rzi=14.0, Drsnost_lesk=0.2, Drsnost_mat=0.36, Vyska_blata=14.0)
 # slot v modelu: (čísla, barva, textury)
 MATERIALY = {
@@ -93,10 +95,10 @@ def main(slozka=None):
                 continue
             s.set_editor_property("material_interface", mi[n])
         mesh.set_editor_property("materials", sloty)
-        K1, posun, uhel = klid(mesh), (0.0, ""), (0.0, "")
+        K1, posun, uhel, vynechane = klid(mesh), (0.0, ""), (0.0, ""), []
         for b, t in K0.items():
             if b not in K1:
-                chyby.append(f"{jm}: chybí kost {b}")
+                (vynechane if POMOCNE.match(b) else chyby).append(b if POMOCNE.match(b) else f"{jm}: chybí kost {b}")
                 continue
             a, c = t.rotation, K1[b].rotation
             s = min(1.0, abs(a.x * c.x + a.y * c.y + a.z * c.z + a.w * c.w))
@@ -105,7 +107,7 @@ def main(slozka=None):
         if posun[0] > 0.5 or uhel[0] > 1.5:
             chyby.append(f"{jm}: kosti nesedí na rytíře, posun {posun[0]:.2f} cm ({posun[1]}), natočení {uhel[0]:.1f}° ({uhel[1]})")
         m = mesh.get_bounds()
-        vypis.append(f"{jm}: sloty {[str(s.get_editor_property('material_slot_name')) for s in sloty]}, střed {m.origin}, polovina rozměru {m.box_extent}, kosti do {posun[0]:.2f} cm a {uhel[0]:.1f}°")
+        vypis.append(f"{jm}: sloty {[str(s.get_editor_property('material_slot_name')) for s in sloty]}, střed {m.origin}, polovina rozměru {m.box_extent}, kosti do {posun[0]:.2f} cm a {uhel[0]:.1f}°, bez {len(vynechane)} pomocných kostí")
         if chyby:
             EAL.delete_asset(f"{CIL}/{jm}")                                     # vadný model ve hře nezůstane, souboj.py nechá původní výstroj
         else:
