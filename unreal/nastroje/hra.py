@@ -19,10 +19,28 @@ try:
     await asyncio.sleep(Z.get("cekej", 4))
     h = unreal.GameplayStatics.get_player_pawn(w, 0)
     g = lambda o, k: o.get_editor_property(k)
+    rez = unreal.GameplayStatics.get_game_mode(w)                              # zkouška nesmí přepsat uložený postup hráče a začíná vždy na stejné úrovni
+    h.set_editor_property("Zkouska", True)
+    rez.set_editor_property("Kolo", Z.get("kolo", 0))
+    rez.set_editor_property("Obtiznost", Z.get("obtiznost", 0))
+    rez.call_method("Znovu", ())
     s = g(h, "Cil")
     if Z.get("nastav"):
         for kdo, k, v in Z["nastav"]:
             (h if kdo == "h" else s).set_editor_property(k, v)
+    if Z.get("ulozeni"):                                                      # uložení postupu: jen když ještě žádné není, cizí postup se nepřepisuje
+        GS = unreal.GameplayStatics
+        if GS.does_save_game_exist("Klani", 0):
+            r.append("uložený postup už existuje, zkouška ho nemění")
+        else:
+            h.set_editor_property("Zkouska", False)
+            rez.set_editor_property("Obtiznost", 1)
+            rez.call_method("Uloz", ())
+            h.set_editor_property("Zkouska", True)
+            for k in ("Kolo", "Obtiznost"):
+                rez.set_editor_property(k, 0)
+            rez.call_method("Nacti", ())
+            r.append(f"uložení: soubor {GS.does_save_game_exist('Klani', 0)}, načtená obtížnost {g(rez, 'Obtiznost')} (má být 1)")
     t0 = unreal.GameplayStatics.get_time_seconds(w)
     povely = sorted(Z.get("povely", []), key=lambda x: x[0])
     foto = list(Z.get("foto", []))

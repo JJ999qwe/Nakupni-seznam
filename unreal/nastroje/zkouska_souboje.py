@@ -169,7 +169,7 @@ class Ram:
         J = s.ja
         if h.startswith('K.'):
             f = h[2:]; F = {'FMax': max, 'FMin': min, 'Abs': abs, 'FClamp': lambda x, a, b: min(b, max(a, x)), 'RandomFloatInRange': random.uniform, 'RandomIntegerInRange': random.randint, 'RandomBoolWithWeight': lambda w: random.random() < w, 'RandomFloat': random.random, 'RandomBool': lambda: random.random() < .5,
-                 'Conv_IntToDouble': float, 'Dot_VectorVector': lambda a, b: float(np.dot(a, b)), 'FTrunc': int, 'VSize': np.linalg.norm, 'Normal': lambda v: v / max(1e-6, np.linalg.norm(v)), 'MakeVector': V, 'MakeRotator': lambda r, pi, y: Rot(pi, y), 'FindLookAtRotation': lambda a, b: Rot(yaw=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), 'NormalizedDeltaRotator': lambda a, b: Rot(yaw=uhel(a.yaw - b.yaw)),
+                 'Conv_IntToDouble': float, 'Dot_VectorVector': lambda a, b: float(np.dot(a, b)), 'FTrunc': int, 'Max': max, 'Min': min, 'VSize': np.linalg.norm, 'Normal': lambda v: v / max(1e-6, np.linalg.norm(v)), 'MakeVector': V, 'MakeRotator': lambda r, pi, y: Rot(pi, y), 'FindLookAtRotation': lambda a, b: Rot(yaw=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), 'NormalizedDeltaRotator': lambda a, b: Rot(yaw=uhel(a.yaw - b.yaw)),
                  'FInterpTo': lambda c, t, dt, v: c + (t - c) * min(1, max(0, dt * v)), 'Lerp': lambda a, b, k: a + (b - a) * k, 'VLerp': lambda a, b, k: a + (b - a) * k, 'RLerp': lambda a, b, k, _: Rot(a.pitch + (b.pitch - a.pitch) * k, a.yaw + uhel(b.yaw - a.yaw) * k), 'MakeColor': lambda *a: a, 'Exp': math.exp, 'RotateAngleAxis': lambda v, u, osa: V(v[0] * math.cos(math.radians(u)) - v[1] * math.sin(math.radians(u)), v[0] * math.sin(math.radians(u)) + v[1] * math.cos(math.radians(u)), v[2]), 'MakeRotFromX': lambda v: Rot(yaw=math.degrees(math.atan2(v[1], v[0]))), 'Sin': math.sin, 'Cos': math.cos,
                  'RInterpTo': lambda a, b, dt, v: Rot(yaw=a.yaw + uhel(b.yaw - a.yaw) * min(1, dt * v))}
             return F[f](*p)
@@ -214,6 +214,11 @@ class Ram:
         if h == 'KismetArrayLibrary.Array_Length': return 0
         if h in ('CharacterMovementComponent.DisableMovement', 'CharacterMovementComponent.SetMovementMode', 'PrimitiveComponent.SetCollisionEnabled'): return
         if h == 'GameplayStatics.SetGlobalTimeDilation': DIL[0] = j['TimeDilation']; return
+        if h in ('KismetSystemLibrary.GetConsoleVariableIntValue', 'KismetSystemLibrary.ExecuteConsoleCommand', 'GameplayStatics.GetAllActorsWithTag', 'GameplayStatics.PlaySound2D'): return 0
+        if h == 'GameplayStatics.DoesSaveGameExist': return 'ulozeno' in SVET
+        if h == 'GameplayStatics.LoadGameFromSlot': return SVET['ulozeno']
+        if h == 'GameplayStatics.CreateSaveGameObject': return Objekt(L.ULOZENI_PROMENNE, {})
+        if h == 'GameplayStatics.SaveGameToSlot': SVET['ulozeno'] = j['SaveGameObject']; return True
         if h == 'KismetStringLibrary.Len': return len(p[0])
         if h == 'KismetStringLibrary.GetSubstring': assert 0 <= p[1] < len(p[0]); return p[0][p[1]:p[1] + p[2]]
         if h == 'KismetStringLibrary.FindSubstring': return p[0].find(p[1])
@@ -234,10 +239,11 @@ def _set(s, n):
     return _e(s, n)
 Ram.e = _set
 
-def zapas(i, hraj, cas=40, seed=1, x=165):
+def zapas(i, hraj, cas=40, seed=1, x=165, tv=None):
     random.seed(seed); CAS[0] = 10.0; h, o = Boj(False, -x, 0), Boj(True, x, 180); h.v['Cil'], o.v['Cil'] = o, h
     for pole, v in L.vlastnosti(L.SOUPERI[i]).items():
         assert pole in o.v, pole; assert type(v) is type(o.v[pole]), (pole, v); o.v[pole] = v
+    if tv is not None: o.volej('Ztizit', tv); h.v.update(Okno=.34 - .13 * tv, KrytCena=1 + .8 * tv)
     h.v['Vystroj'] = L.HRAC_VYSTROJ; h.v.update(L.HRAC_TVAR); h.volej('Oblec'); o.volej('Oblec'); SVET.clear(); SVET['hrac'] = h
     for b in (h, o): b.v['Zivot'] = b.v['ZivotMax']
     stav = {}; vz = []
@@ -254,6 +260,25 @@ def bot(h, o, s):
     nebezpeci = o.v['Stav'] == 1 and o.v['Cas'] > o.v['Naprah'] - .25
     if nebezpeci != s.get('k') and (not nebezpeci or random.random() < .12): h.volej('Kryt', bool(nebezpeci)); s['k'] = nebezpeci
     v['Vpred'] = max(-1, min(1, (d - (100 if s['chce'] == 'blizko' else 185)) / 40))
+def sermir(h, o, s):
+    """hráč, který ví, co dělá: většinu ran kryje, někdy až na poslední chvíli, šetří výdrž a útočí po krytu nebo do otevřeného střehu"""
+    d = np.linalg.norm(h.pos - o.pos); v = h.v; n = o.v['Stav'] in (1, 2)
+    if n and not s.get('n'): s['plan'] = random.choices(['drz', 'presne', 'nic'], (.6, .17, .23))[0]; s['od'] = CAS[0] + random.uniform(.18, .32)
+    if not n and s.get('n') is not False and v['ChceKryt']: h.volej('Kryt', False)
+    s['n'] = n
+    if n and not v['ChceKryt']:
+        if s['plan'] == 'drz' and CAS[0] > s['od'] or s['plan'] == 'presne' and o.volej('Zbyva') < .2: h.volej('Kryt', True)
+    if not n and v['Stav'] == 0 and CAS[0] > s.get('dal', 0) and d < 225 and v['Vydrz'] > 30:
+        ot = {0: 1, 1: 0}.get(o.v['Smer'], -1); h.volej('Utok', random.choice([z for z in range(4) if z != ot]), random.random() < .2, .36, False); s['dal'] = CAS[0] + (random.uniform(.05, .5) if random.random() < .5 else random.uniform(.6, 1.5))
+    v['Vpred'] = max(-1, min(1, (d - (260 if v['Vydrz'] < 25 else 185)) / 40))
+def obtiznost(ob):
+    """kolik zápasů (ZAPASU=12, KROK=3 jen každý třetí soupeř) vyhraje zkušený hráč proti každému soupeři na dané obtížnosti"""
+    BEZ.update({'Vyraz'}); r = []; n = int(os.environ.get('ZAPASU', 4)); ud = {}
+    for i in range(0, len(L.SOUPERI), int(os.environ.get('KROK', 1))):
+        w = [0, 0]; t = 0
+        for seed in range(n): h, o, vz = zapas(i, sermir, 120, 100 + seed, tv=L.OBTIZNOSTI[ob][1] + .02 * i); w[0] += o.v['Stav'] == 10; [ud.__setitem__((b.jm[0], e), ud.get((b.jm[0], e), 0) + 1) for b in (h, o) for _, e in b.log if e != 'krok']; w[1] += h.v['Stav'] == 10; t += len(vz) / 60
+        r.append((w[0] / n, t / n))
+    BEZ.clear(); print(f"{L.OBTIZNOSTI[ob][0]:8} výhry " + ' '.join(f'{a:4.0%}' for a, _ in r) + f' | průměr {np.mean([a for a, _ in r]):.0%}, délka ' + ' '.join(f'{b:.0f}' for _, b in r) + ' s', {a + ' ' + b: round(k / n / len(r), 1) for (a, b), k in sorted(ud.items(), key=lambda x: -x[1])[:22]} if 'KROK' in os.environ else '')
 def turnaj(i):
     vys, ud, blizko, n, strk = [], {}, 0, 0, [0, 0]
     for seed in range(4):
@@ -383,16 +408,26 @@ def zakonceni(*q):
 
 def pravidla():
     # 4) celý turnaj skutečnými pravidly kola: každý soupeř dostane své vlastnosti a výstroj z existujících dílů, druhé kolečko je tužší
-    h = Boj(False, -330, 0); h.v['Vystroj'] = L.HRAC_VYSTROJ; SVET.clear(); SVET['hrac'] = h; rez = Objekt(L.REZIM_PROMENNE, REZ); rez.volej('Postav'); jm = []
+    h = Boj(False, -330, 0); h.v['Vystroj'] = L.HRAC_VYSTROJ; SVET.clear(); SVET['hrac'] = h; rez = Objekt(L.REZIM_PROMENNE, REZ); BEZ.add('Ztizit'); rez.volej('Postav'); jm = []
     for kolo in range(len(L.SOUPERI) + 1):
         o, p = rez.v['Souper'], L.SOUPERI[kolo % len(L.SOUPERI)]; v = L.vlastnosti(p); tuzsi = 1.2 if kolo >= len(L.SOUPERI) else 1
         assert rez.v['Kolo'] == kolo and o.v['Cil'] is h and h.v['Cil'] is o and abs(o.v['ZivotMax'] - v.pop('ZivotMax') * tuzsi) < .01 and o.v['Zivot'] == o.v['ZivotMax'], p['jmeno']
         for k, x in v.items(): assert o.v[k] == x and type(o.v[k]) is type(x), (p['jmeno'], k, o.v[k], x)
         assert set(v['Vystroj'].split()) <= set(L.DILY) and set(v['Smery']) <= set('ULRD') and ('Head ' in v['Vystroj']) != ('Head_2 ' in v['Vystroj']), v['Vystroj']
         SVET.pop('zaver', None); rez.volej('Portret', kolo % 2, 25.0); assert SVET['pohled'] is SVET['zaver']; jm.append(o.v['Jmeno']); rez.volej('DalsiKolo')
-    print('turnaj:', ', '.join(jm))
+    print('turnaj:', ', '.join(jm)); BEZ.clear()
+    # úrovně: obtížnost a každá další úroveň soupeře jen ztěžuje, postup se uloží a načte, za odemčené úrovně se nedá přeskočit, zkouška ho nepřepíše
+    SVET.clear(); SVET['hrac'] = h; rez = Objekt(L.REZIM_PROMENNE, REZ); rez.volej('ReceiveBeginPlay'); tab = []; tv0 = -1
+    for ob in range(len(L.OBTIZNOSTI)):
+        for kolo in (0, 9, 10, 29):
+            rez.v.update(Obtiznost=ob, Kolo=kolo); tv = rez.volej('Tvrdost'); assert tv > tv0 or kolo == 0; tv0 = tv; rez.volej('Znovu'); o = rez.v['Souper']; a = L.vlastnosti(L.SOUPERI[kolo % 10]); assert o.v['SancKryt'] >= a['SancKryt'] - 1e-9 and o.v['NaprahAI'] >= .4 and .1 <= h.v['Okno'] <= .34; tab.append(f"{L.OBTIZNOSTI[ob][0]} {kolo + 1}: {tv:.2f}, život {o.v['ZivotMax']:.0f}, nápřah {o.v['NaprahAI']:.2f}, okno {h.v['Okno']:.2f}")
+    rez.v.update(Obtiznost=1, Kolo=0, Nejvys=0); rez.volej('Znovu'); rez.volej('ZmenUroven', 1); assert rez.v['Kolo'] == 0
+    rez.volej('DalsiKolo'); assert rez.v['Kolo'] == rez.v['Nejvys'] == 1; rez.volej('ZmenObtiznost'); rez.volej('ZmenUroven', -1); assert rez.v['Kolo'] == 0 and rez.v['Obtiznost'] == 2; rez.volej('ZmenUroven', -1); assert rez.v['Kolo'] == 0
+    r2 = Objekt(L.REZIM_PROMENNE, REZ); r2.volej('ReceiveBeginPlay'); assert (r2.v['Kolo'], r2.v['Nejvys'], r2.v['Obtiznost']) == (0, 1, 2); h.v['Zkouska'] = True; r2.volej('DalsiKolo'); assert SVET['ulozeno'].v['Nejvys'] == 1 and SVET['ulozeno'].v['Kolo'] == 0
+    h.v['Zivot'] = 50.0; r2.volej('ZmenObtiznost'); assert r2.v['Obtiznost'] == 2; print('úrovně:', '; '.join(tab))
 
-ULOHY = [(zakonceni, q) for q in ((0, True), (1, False), (2, True), (3, True), (3, False), (0, True, True))] + [(tlacenice, ()), (tvare, ()), (smery, ()), (kryty, ()), (pravidla, ())] + [(turnaj, (i,)) for i in range(len(L.SOUPERI))]
+ULOHY = [(zakonceni, q) for q in ((0, True), (1, False), (2, True), (3, True), (3, False), (0, True, True))] + [(tlacenice, ()), (tvare, ()), (smery, ()), (kryty, ()), (pravidla, ())] + [(turnaj, (i,)) for i in range(len(L.SOUPERI))] + [(obtiznost, (i,)) for i in range(len(L.OBTIZNOSTI))]
+if len(sys.argv) > 1: ULOHY = [u for u in ULOHY if u[0].__name__ in sys.argv[1:]]                 # python3 zkouska_souboje.py obtiznost pravidla = jen vybrané části
 def uloha(n):
     """jedna nezávislá část zkoušky; vrací vypsaný text, varování a dobu"""
     import io, contextlib, time
@@ -407,7 +442,7 @@ if __name__ == '__main__':
     celkem = dict(VAROVANI); casy = []
     with Pool(4) as p:                                                          # nejdelší části napřed, výpis zůstává v pevném pořadí
         beh = [p.apply_async(uloha, (n,)) for n in sorted(range(len(ULOHY)), key=lambda n: ULOHY[n][0] is not turnaj)]
-        poradi = sorted(range(len(ULOHY)), key=lambda n: ULOHY[n][0] is not turnaj); hotove = dict(zip(poradi, (b.get(170) for b in beh)))
+        poradi = sorted(range(len(ULOHY)), key=lambda n: ULOHY[n][0] is not turnaj); hotove = dict(zip(poradi, (b.get(600) for b in beh)))
     for n in range(len(ULOHY)):
         text, var, cas = hotove[n]; print(text, end=''); casy.append((round(cas), ULOHY[n][0].__name__))
         for k, m in var.items(): celkem[k] = celkem.get(k, 0) + m

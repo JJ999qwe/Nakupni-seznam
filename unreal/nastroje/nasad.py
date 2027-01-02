@@ -208,6 +208,15 @@ ZKOUSKY = {
                   povely=[[0.1, "h", "!set_actor_location", [[-700, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[600, 0, 95], False, True]], [0.1, "s", "!set_actor_tick_enabled", [False]], [0.4, "g", "Portret", [0, 0.0]], [0.5, "k", "h", [80, 430, 120, 50]],
                           [0.8, "h", "=Vpred", [1.0]], [2.8, "h", "=Vpred", [0.0]], [3.0, "k", "h", [10, 430, 120, 50]], [3.2, "h", "=Vpravo", [1.0]], [5.0, "h", "=Vpravo", [0.0]], [5.1, "k", "h", [80, 430, 120, 50]], [5.2, "h", "=Vpred", [-1.0]], [7.0, "h", "=Vpred", [0.0]],
                           [7.2, "h", "=Beh", [True]], [7.3, "h", "=Vpred", [1.0]]]),
+    # čtyři střehy (foto 0-3 ze strany, 4-7 zepředu), pak sek z každého: nápřah, dopad, dojezd
+    "strehy": dict(cekej=1, delka=20, krok=0.5, nastav=KLID + [["s", "Tesno", 99.0], ["s", "ZivotMax", 9999.0], ["s", "Zivot", 9999.0]],
+                   foto=[1.7 + i for i in range(4)] + [5.9 + i for i in range(4)] + [10.0 + 2.2 * i + d for i in range(4) for d in (0.3, 0.6, 0.85)],
+                   povely=[[0.1, "h", "!set_actor_location", [[-100, 0, 95], False, True]], [0.1, "s", "!set_actor_location", [[100, 0, 95], False, True]], [0.2, "s", "!set_actor_tick_enabled", [False]], [0.4, "g", "Portret", [0, 0.0]], [0.5, "k", "h", [80, 330, 130, 50]]]
+                   + [[1.0 + i, "h", "=Smer", [i]] for i in range(4)] + [[5.0, "k", "h", [25, 330, 130, 50]]] + [[5.1 + i, "h", "=Smer", [i]] for i in range(4)] + [[9.4, "k", "h", [80, 330, 130, 50]]]
+                   + [p for i in range(4) for p in ([9.5 + 2.2 * i, "h", "=Smer", [i]], [10.0 + 2.2 * i, "h", "Utok", [i, False, 0.36, False]])]),
+    # chůze ve střehu a obrazovka s úrovní; klávesy na obtížnost a úroveň
+    "uroven": dict(cekej=1, delka=8, krok=0.5, ulozeni=1, kolo=3, obtiznost=1, nastav=[["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]], foto=[1.2, 2.4, 4.5, 6.0], povely=[[2.0, "g", "ZmenObtiznost", []], [3.0, "h", "=Vpred", [1.0]], [5.0, "h", "=Vpred", [0.0]], [5.1, "h", "=Zivot", [9000.0]], [5.3, "g", "ZmenObtiznost", []]]),
+    "legenda": dict(cekej=1, delka=12, krok=0.5, kolo=9, obtiznost=3, nastav=[["h", "ZivotMax", 9999.0], ["h", "Zivot", 9999.0]], foto=[3.0, 6.0, 9.0], povely=K),
     "strk": dict(cekej=1, delka=9, krok=0.15, nastav=KLID + [["s", "Tesno", 99.0]], foto=[2.9, 3.18, 3.5, 5.7, 5.98, 6.3],
                  povely=K + [[3.0, "h", "Odstrc", [False]], [5.7, "h", "Odstrc", [True]]]),
     "oci": dict(cekej=1, delka=16, krok=0.5, nastav=KLID + [["s", "Tesno", 99.0], ["s", "ZivotMax", 900.0], ["s", "Zivot", 900.0]], foto=[0.8, 3.18, 5.98, 7.8, 7.95, 9.3, 9.45, 10.8, 10.95, 12.3, 12.45, 13.6],

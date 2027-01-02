@@ -43,8 +43,24 @@ Hotový a hratelný: otevřít mapu `Arena` a stisknout Play. Deset soupeřů po
 | Volný pohled | Tab | RB, zpět stisk pravé páčky |
 | Pohled z očí | V | křížek dolů |
 | Další soupeř | R | A |
+| Obtížnost (jen na začátku souboje) | O | křížek nahoru |
+| Jiná odemčená úroveň | Page Up / Page Down | křížek do stran |
 
 Kryt těsně před dopadem je dokonalý a soupeře odhodí.
+
+### Úrovně a obtížnost
+Každý soupeř je jedna úroveň, po deseti začíná další okruh. Výhra odemkne další, prohra opakuje stejnou. Postup se ukládá (`BP_Ulozeni`, slot `Klani`) a zkoušky ze skriptů ho nemění.
+
+Obtížnost: Panoš (hodnoty přímo z tabulky `SOUPERI`), Rytíř (výchozí), Mistr (bez zelené nápovědy krytu), Legenda (i bez červené šipky rány, soupeře je nutné číst podle střehu). `Tvrdost` z ní a z úrovně spočítá jedno číslo, `Ztizit` podle něj soupeři přidá sílu, kryty, klamy, série a odolnost; hráči se zkrátí okno na dokonalý kryt a zdraží obyčejný. Ladí se v `OBTIZNOSTI` a `Ztizit`.
+
+`python3 nastroje/zkouska_souboje.py obtiznost` nechá na každé obtížnosti bojovat počítačového šermíře, který kryje asi tři čtvrtiny ran (`ZAPASU=10 KROK=3`): vyhrál 68 % zápasů za Panoše, 57 % za Rytíře, 35 % za Mistra a 15 % za Legendu (2. 1. 2027). Na Legendě bez šipek to má člověk ještě těžší.
+
+### Pohyb podle HEMA
+Předlohou je německá škola dlouhého meče (Liechtenauer, popis: hema101.com a wiktenauer.com). Bojovník stojí ve střehu podle směru, kterým míří: zprava a zleva vom Tag na rameni, shora vom Tag nad hlavou, bod Pflug (pluh). Totéž dělá soupeř, takže je vidět, odkud může přijít rána. Slabší udeří ze střehu, ve kterém stojí, zkušenější jím klamou (`Pravda`).
+
+Seky (`STREHY` a `SEKY` v `nastroje/nahraj.js`): nejdřív vyrazí ruce a čepel, pak tělo a krok, chodidlo na straně seku dopadne zároveň s ranou, rána projde prodloužením a dojede do protějšího střehu. Posun těla počítá `Pohyb` stejnou křivkou jako nahrávka. `chuze.py` k tomu dělá `krok_*`, chůzi s mečem v každém střehu (hra z ní bere trup a ruce).
+
+Nové nahrání: `npm pack three@0.160.0`, rozbalit, `THREE=cesta/three.min.js node nahraj.js` (celé), pak `prevod_vse.sh`. `NAHLED=8 KAM=slozka` uloží i obrázky.
 
 Kryt jde do rány: dokud nikdo neútočí, drží se meč uprostřed (`A_kryt_S`). Ve chvíli, kdy rána letí, vyrazí pohyb `A_parada_R/L/U/D` tak, aby se čepele potkaly přesně při dopadu (`fn Parada`). Obyčejný kryt pak ránu utlumí tělem, dokonalý ji odrazí stranou (`A_vykryt_*`). Když soupeř ránu stáhne, meč se vrátí. Zkouška `kryty` v `nastroje/zkouska_souboje.py` měří, o kolik se čepele minou (průměr 3 cm, nejvíc 6,4 cm).
 

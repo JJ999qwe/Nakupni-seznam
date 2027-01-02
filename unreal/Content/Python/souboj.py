@@ -181,9 +181,9 @@ def zaloz():
     tb = BEL.generated_class(b["BP_Bojovnik"])
     b["BP_Souper"], b["BP_Hrac"] = blueprint("BP_Souper", tb), blueprint("BP_Hrac", tb)
     b["BP_Rezim"], b["BP_Obraz"], b["BP_Castice"] = blueprint("BP_Rezim", unreal.GameModeBase), blueprint("BP_Obraz", unreal.HUD), blueprint("BP_Castice", unreal.Actor)
-    b["BP_Zaver"] = blueprint("BP_Zaver", unreal.Actor)
+    b["BP_Zaver"], b["BP_Ulozeni"] = blueprint("BP_Zaver", unreal.Actor), blueprint("BP_Ulozeni", unreal.SaveGame)
     vychozi = {}
-    for jm, popis, funkce, prepsane in (("BP_Bojovnik", L.BOJOVNIK_PROMENNE, L.BOJOVNIK_FUNKCE, []), ("BP_Souper", L.SOUPER_PROMENNE, L.SOUPER_FUNKCE, L.SOUPER_PREPSANE), ("BP_Hrac", L.HRAC_PROMENNE, L.HRAC_FUNKCE, L.HRAC_PREPSANE),
+    for jm, popis, funkce, prepsane in (("BP_Ulozeni", L.ULOZENI_PROMENNE, [], []), ("BP_Bojovnik", L.BOJOVNIK_PROMENNE, L.BOJOVNIK_FUNKCE, []), ("BP_Souper", L.SOUPER_PROMENNE, L.SOUPER_FUNKCE, L.SOUPER_PREPSANE), ("BP_Hrac", L.HRAC_PROMENNE, L.HRAC_FUNKCE, L.HRAC_PREPSANE),
                                         ("BP_Zaver", L.ZAVER_PROMENNE, L.ZAVER_FUNKCE, []), ("BP_Rezim", L.REZIM_PROMENNE, L.REZIM_FUNKCE, []), ("BP_Obraz", L.OBRAZ_PROMENNE, L.OBRAZ_FUNKCE, []), ("BP_Castice", L.CASTICE_PROMENNE, L.CASTICE_FUNKCE, [])):
         vychozi[jm] = promenne(b[jm], popis)
         grafy = {str(x) for x in BEL.list_graph_names(b[jm])}
@@ -235,7 +235,7 @@ def _koren(bp, trida=unreal.CapsuleComponent):
 
 def hodnoty(b, vychozi):
     anim = EAL.load_asset(S + "/ABP_Rytir")
-    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "BP_Zaver"):
+    for jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac", "BP_Rezim", "BP_Obraz", "BP_Castice", "BP_Zaver", "BP_Ulozeni"):
         cdo = nastav(b[jm], vychozi[jm])
         if jm in ("BP_Bojovnik", "BP_Souper", "BP_Hrac"):
             m = cdo.get_editor_property("mesh")
@@ -312,7 +312,7 @@ async def main(call_tool, jen=None):
     if not jen or "BP_Zaver" in jen:
         r.append(await zapis(call_tool, "BP_Zaver", Z.preloz(L.hotovo(L.ZAVER_ZAKLAD))))
         BEL.compile_blueprint(b["BP_Zaver"])
-    texty = {"BP_Castice": L.CASTICE, "BP_Bojovnik": L.BOJOVNIK, "BP_Rezim": L.REZIM, "BP_Hrac": L.HRAC, "BP_Souper": L.SOUPER, "BP_Obraz": L.OBRAZ, "BP_Zaver": L.ZAVER}
+    texty = {"BP_Castice": L.CASTICE, "BP_Bojovnik": L.BOJOVNIK, "BP_Souper": L.SOUPER, "BP_Rezim": L.REZIM, "BP_Hrac": L.HRAC, "BP_Obraz": L.OBRAZ, "BP_Zaver": L.ZAVER}
     for jm, t in texty.items():
         if jen and jm not in jen:
             continue
