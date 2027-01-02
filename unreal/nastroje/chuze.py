@@ -11,7 +11,10 @@ import prevod as V
 from prevod import osa, nrm, ram, ik, slerpm, quat, M0, T0, P0, RODIC, STOPA
 X, Y, Z = np.eye(3); ot = lambda z=0., x=0., y=0.: osa(Z, np.radians(z)) @ osa(X, np.radians(x)) @ osa(Y, np.radians(y))      # stočení vpravo, záklon, úklon vlevo
 sm = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1)); mj = lambda q: q ** 3 * (10 - 15 * q + 6 * q * q)
-ZR, ZP, _, ZM, *_ = V.snimek(V.Z['zaznam']['klid']['snimky'][60]); D0 = {b: ZR[b] @ M0[b].T for b in ZR if b != 'root'}                 # střeh, ze kterého se vychází
+def postoj(jm):                                                       # střeh, ze kterého se vychází
+    global ZR, ZP, ZM, D0
+    ZR, ZP, _, ZM, *_ = V.snimek(V.Z['zaznam'][jm]['snimky'][60]); D0 = {b: ZR[b] @ M0[b].T for b in ZR if b != 'root'}
+postoj('klid')
 N, SPICKA = 60, {s: P0['ball_' + s] - P0['foot_' + s] for s in 'lr'}
 PATA = {s: np.array([0, -5., -P0['foot_' + s][2] + .5]) for s in 'lr'}                                                            # pata od kotníku
 
@@ -24,6 +27,9 @@ DRUHY = {
     'chuze_vpravo': dict(krok=64, smer=(-1, 0), opora=.60, sirka=24, predek=14, posun=0, zdvih=4.5, pata=10, spicka=2, snizeni=7.5, houp=1.5, kyv=3.0, boky=2, ramena=1.5, predklon=4, rovne=0.),
     'beh': dict(krok=215, smer=(0, 1), opora=.37, sirka=8, predek=2, posun=-6, zdvih=9, pata=78, spicka=6, snizeni=8.5, houp=-3.4, kyv=1.6, boky=10, ramena=8, predklon=11, rovne=.8, mec=(4, -7, -3)),
 }
+
+# chůze s mečem v každém ze čtyř střehů: hra z ní bere jen trup a ruce (krok_*), nohy jdou podle směru pohybu
+DRUHY.update({'krok_' + z: dict(DRUHY['chuze_vpred'], streh='streh_' + z, boky=5, ramena=3.5, predklon=4, rovne=.25) for z in 'RLUD'})
 
 def noha(o, s, f):
     """kotník a sklon chodidla v části kroku f (0 = došlap); dozadu je to dopředný krok pozpátku"""
@@ -71,7 +77,7 @@ def snimek(o, f):
     return R, P, nat
 
 def klip(jm):
-    o = DRUHY[jm]; S = [snimek(o, i / N % 1) for i in range(N + 1)]; loc = np.zeros((N + 1, len(STOPA), 4)); pel = np.array([P['pelvis'] for _, P, _ in S])
+    o = DRUHY[jm]; postoj(o.get('streh', 'klid')); S = [snimek(o, i / N % 1) for i in range(N + 1)]; loc = np.zeros((N + 1, len(STOPA), 4)); pel = np.array([P['pelvis'] for _, P, _ in S])
     for i, (R, P, _) in enumerate(S):
         for j, b in enumerate(STOPA): q = quat(R[RODIC[b]].T @ R[b]); loc[i, j] = q if i == 0 or q @ loc[i - 1, j] >= 0 else -q
     return loc, pel, max(n for *_, n in S), S

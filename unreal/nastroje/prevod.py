@@ -112,14 +112,14 @@ if __name__ == '__main__':
         if not jm.startswith(JEN) or jm.startswith('chuze') or jm in ('kryt_R', 'kryt_L', 'kryt_U'): continue   # chůzi počítá chuze.py
         o = pohyb(jm, v['snimky'], 60, 0); loc, pel, kor = o['loc'], o['pel'], o['kor']
         mec = np.array([f[3][0] for f in o['F']]); lruka = np.array([np.linalg.norm(np.cross(f[1]['hand_l'] + (f[0]['hand_l'] @ M0['hand_l'].T) @ (RUKA['l']['g'] - P0['hand_l']) - f[3][0], f[3][1])) if f[4] else 0 for f in o['F']]); noha = min(min(f[1]['ball_r'][2], f[1]['ball_l'][2]) for f in o['F']); obe = np.mean([f[4] for f in o['F']]); info = ''
-        if jm == 'klid': loc, pel = smyc(loc, 45, 240, 40), smyc(pel, 45, 240, 40); kor = np.zeros((241, 3))
+        if jm == 'klid' or jm.startswith('streh'): loc, pel = smyc(loc, 45, 240, 40), smyc(pel, 45, 240, 40); kor = np.zeros((241, 3))
         elif jm.startswith('kryt'): loc, pel = smyc(loc, 48, 30, 12), smyc(pel, 48, 30, 12); kor = np.zeros((31, 3))
         natoc = None
         if jm.startswith(('odstrcen', 'sek', 'silny')) or jm.endswith('_vitez'): kor = np.zeros_like(kor)                     # posun dělá hra
         if 'yaw' in v: # otočení poraženého kolem svislé osy, přepočtené do os Unrealu
             c = np.cos(v['yaw']); s = np.sin(v['yaw']); natoc = np.unwrap([(lambda R: np.arctan2(R[1, 0], R[0, 0]))(M @ np.array([[a, 0, b], [0, 1, 0], [-b, 0, a]]) @ M.T) for a, b in zip(c, s)])[:, None]
         fps = 30 # Unreal převádí vše na 30 snímků za vteřinu a na necelém snímku spadne
-        if jm.startswith(('klid', 'kryt', 'pad')): # pomalé smyčky stačí po dvou; ostatní pohyby mají všech 60 snímků a hra je pouští dvojnásobnou rychlostí (souboj_logika.HUST), jinak by čepel mezi snímky řezala oblouk
+        if jm.startswith(('klid', 'streh', 'kryt', 'pad')): # pomalé smyčky stačí po dvou; ostatní pohyby mají všech 60 snímků a hra je pouští dvojnásobnou rychlostí (souboj_logika.HUST), jinak by čepel mezi snímky řezala oblouk
             n = max(1, round((len(loc) - 1) / 2)); t = np.arange(n + 1) * 2.; t = t[t <= len(loc) - 1]; loc, pel, kor = vzorky(loc, t), vzorky(pel, t), vzorky(kor, t); natoc = None if natoc is None else vzorky(natoc, t)
         pohybl = [j for j in range(len(STOPA)) if np.abs(loc[:, j] - loc[0, j]).max() > 2e-4]
         OUT['pohyby'][jm] = dict(fps=fps, n=len(loc), hybe=pohybl, stoji={j: [round(float(q), 5) for q in loc[0, j]] for j in range(len(STOPA)) if j not in pohybl}, q=b64(loc[:, pohybl] * 32767), panev=b64(pel * 100), koren=b64(kor * 100), **({'natoc': [round(float(np.degrees(a)), 2) for a in natoc[:, 0]]} if natoc is not None else {}), **({'udalosti': v['udalosti']} if 'udalosti' in v else {}))
