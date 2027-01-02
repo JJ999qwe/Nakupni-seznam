@@ -82,8 +82,22 @@ def ik(S, W, pole, a, b, c):
     if D > mx: W = S + d / D * mx; D = mx
     d = nrm(W - S); x = np.clip((la*la + D*D - lb*lb) / (2*la*D), -1, 1); n = nrm(pole - d * (pole @ d)); return W, S + d * la * x + n * la * np.sqrt(1 - x*x)
 STOPA = [b for b in KOSTI if b not in ('root',)]
+def uhlad(L, presne):
+    """Webová hra občas kost otočí skokem (chodidlo při odlepení o 26 stupňů za snímek, hlava na konci omráčení). Chodidla se vyhladí celá, ostatní kosti jen kolem skoku.
+    presne = pohyb, kde se při dopadu potkávají čepele: trupu a paží se nedotkne."""
+    S = np.array(L, float); n = len(S); B = S[:, 3:].reshape(n, -1, 7); q = B[:, :, 3:]; q /= np.linalg.norm(q, axis=-1, keepdims=True)
+    for i in range(1, n): q[i] *= np.where((q[i] * q[i-1]).sum(-1, keepdims=True) < 0, -1, 1)
+    def hl(x, r): h = np.hanning(2 * r + 3)[1:-1]; h /= h.sum(); y = np.pad(x, ((r, r), (0, 0)), 'edge'); return sum(w * y[k:k+n] for k, w in enumerate(h))
+    for k, j in IW.items():
+        noha = k.startswith(('noha', 'spic'))
+        if noha: q[:, j] = hl(q[:, j], 5)
+        elif not (presne and not k.startswith(('krk', 'hlava'))):
+            w = np.degrees(4 * np.arcsin(np.clip(np.linalg.norm(q[1:, j] - q[:-1, j], axis=1) / 2, 0, 1))) * 60; zr = np.abs(np.diff(w)); sk = [i + 1 for i in range(2, n - 2) if zr[i] > 450]
+            if sk: v = np.array([max(1 - max(0, abs(i - s) - 3) / 6 for s in sk) for i in range(n)]).clip(0, 1)[:, None]; v = v * v * (3 - 2 * v); q[:, j] = q[:, j] * (1 - v) + hl(q[:, j], 5) * v; B[:, j, :3] = B[:, j, :3] * (1 - v) + hl(B[:, j, :3], 5) * v
+        q[:, j] /= np.linalg.norm(q[:, j], axis=-1, keepdims=True)
+    return S.tolist()
 def pohyb(jm, L, fps, smycka):
-    F = [snimek(r) for r in L]; n = len(F); loc = np.zeros((n, len(STOPA), 4)); pel = np.zeros((n, 3)); kor = np.array([f[2] for f in F]) - F[0][2]
+    F = [snimek(r) for r in uhlad(L, jm.startswith(('sek', 'silny', 'parada', 'vykryt', 'zaver')))]; n = len(F); loc = np.zeros((n, len(STOPA), 4)); pel = np.zeros((n, 3)); kor = np.array([f[2] for f in F]) - F[0][2]
     for i, (R, P, *_ ) in enumerate(F):
         pel[i] = P['pelvis']
         for j, b in enumerate(STOPA):

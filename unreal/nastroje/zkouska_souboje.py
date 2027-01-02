@@ -72,7 +72,7 @@ class Boj(Objekt):
         s.znicen = False; s.v = vychozi(L.BOJOVNIK_PROMENNE); s.v.update(Mec='mec', Mesh='mesh', CapsuleComponent='kapsle', CharacterMovement=s, PlnyVous='PlnyVous', **{'D_' + d: d for d in L.DILY}); s.tv = {}; s.pos = V(x, 0, 95); s.vel = V(0, 0, 0); s.vstup = V(0, 0, 0); s.yaw = yaw; s.maxv = 210; s.dil = 1.0; s.mont = None; s.jm = 'soupeř' if souper else 'hráč'; s.log = []; s.svet = None
         s.v['JeHrac'] = not souper; s.trida = [BOJ]
         if souper: s.v.update(vychozi(L.SOUPER_PROMENNE)); s.trida.append(SOU)
-        else: s.v.update(vychozi(L.HRAC_PROMENNE)); s.trida.append({'Udalost': HRA['Udalost'], 'Zastav': HRA['Zastav'], 'Ohlas': HRA['Ohlas'], 'Ozij': HRA['Ozij'], 'PrepniOci': HRA['PrepniOci'], 'Ovladani': HRA['Ovladani'], 'VolbaSmeru': HRA['VolbaSmeru'], 'PotvrdSmer': HRA['PotvrdSmer']})
+        else: s.v.update(vychozi(L.HRAC_PROMENNE)); s.trida.append({'Udalost': HRA['Udalost'], 'Zastav': HRA['Zastav'], 'Ohlas': HRA['Ohlas'], 'Ozij': HRA['Ozij'], 'PrepniOci': HRA['PrepniOci'], 'Ovladani': HRA['Ovladani'], 'SmerPacky': HRA['SmerPacky'], 'VolbaSmeru': HRA['VolbaSmeru'], 'PotvrdSmer': HRA['PotvrdSmer']})
     vpred = lambda s: V(math.cos(math.radians(s.yaw)), math.sin(math.radians(s.yaw)), 0)
     vpravo = lambda s: V(-math.sin(math.radians(s.yaw)), math.cos(math.radians(s.yaw)), 0)
     def posun(s, d):
@@ -170,7 +170,7 @@ class Ram:
         if h.startswith('K.'):
             f = h[2:]; F = {'FMax': max, 'FMin': min, 'Abs': abs, 'FClamp': lambda x, a, b: min(b, max(a, x)), 'RandomFloatInRange': random.uniform, 'RandomIntegerInRange': random.randint, 'RandomBoolWithWeight': lambda w: random.random() < w, 'RandomFloat': random.random, 'RandomBool': lambda: random.random() < .5,
                  'Conv_IntToDouble': float, 'Dot_VectorVector': lambda a, b: float(np.dot(a, b)), 'FTrunc': int, 'Max': max, 'Min': min, 'VSize': np.linalg.norm, 'Normal': lambda v: v / max(1e-6, np.linalg.norm(v)), 'MakeVector': V, 'MakeRotator': lambda r, pi, y: Rot(pi, y), 'FindLookAtRotation': lambda a, b: Rot(yaw=math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))), 'NormalizedDeltaRotator': lambda a, b: Rot(yaw=uhel(a.yaw - b.yaw)),
-                 'FInterpTo': lambda c, t, dt, v: c + (t - c) * min(1, max(0, dt * v)), 'Lerp': lambda a, b, k: a + (b - a) * k, 'VLerp': lambda a, b, k: a + (b - a) * k, 'RLerp': lambda a, b, k, _: Rot(a.pitch + (b.pitch - a.pitch) * k, a.yaw + uhel(b.yaw - a.yaw) * k), 'MakeColor': lambda *a: a, 'Exp': math.exp, 'RotateAngleAxis': lambda v, u, osa: V(v[0] * math.cos(math.radians(u)) - v[1] * math.sin(math.radians(u)), v[0] * math.sin(math.radians(u)) + v[1] * math.cos(math.radians(u)), v[2]), 'MakeRotFromX': lambda v: Rot(yaw=math.degrees(math.atan2(v[1], v[0]))), 'Sin': math.sin, 'Cos': math.cos,
+                 'ComposeRotators': lambda a, b: Rot(a.pitch + b.pitch, a.yaw + b.yaw), 'FInterpTo': lambda c, t, dt, v: c + (t - c) * min(1, max(0, dt * v)), 'Lerp': lambda a, b, k: a + (b - a) * k, 'VLerp': lambda a, b, k: a + (b - a) * k, 'RLerp': lambda a, b, k, _: Rot(a.pitch + (b.pitch - a.pitch) * k, a.yaw + uhel(b.yaw - a.yaw) * k), 'MakeColor': lambda *a: a, 'Exp': math.exp, 'RotateAngleAxis': lambda v, u, osa: V(v[0] * math.cos(math.radians(u)) - v[1] * math.sin(math.radians(u)), v[0] * math.sin(math.radians(u)) + v[1] * math.cos(math.radians(u)), v[2]), 'MakeRotFromX': lambda v: Rot(yaw=math.degrees(math.atan2(v[1], v[0]))), 'Sin': math.sin, 'Cos': math.cos,
                  'RInterpTo': lambda a, b, dt, v: Rot(yaw=a.yaw + uhel(b.yaw - a.yaw) * min(1, dt * v))}
             return F[f](*p)
         if h == 'Actor.SetActorScale3D': return
@@ -378,6 +378,19 @@ def smery():
     for od in 'RLUD':
         for i, (x, y) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
             for n, kr in (('myš', mys(x * 7, y * 7, 0)), ('páčka', [dict(Gamepad_RightX=float(x), Gamepad_RightY=float(y))] * 8)): c = tah(od, kr); assert c[-1] == jm_[i] and len(c) <= 2, (n, od, jm_[i], c)
+    # skutečný palec: pomalý i rychlý tah po obvodu, který nekončí přesně na ose (o = odchylka ve stupních), po něm puštění páčky
+    def obvod(a, b, doba, dt):
+        n = max(2, round(doba / dt)); r = [(math.radians(a + (b - a) * i / n), 1.0) for i in range(n + 1)] + [(math.radians(b), m) for m in [1.0] * round(.25 / dt) + [.6, .2, -.3, -.15, 0]]
+        return [dict(Gamepad_RightX=m * math.cos(u), Gamepad_RightY=m * math.sin(u)) for u, m in r]
+    chyby = []
+    for dt in (1 / 30, 1 / 82, 1 / 165):
+        for doba in (.05, .12, .25, .5, 1):
+            for o in (-45, -25, 0, 25, 45):
+                for strana in (1, -1):
+                    for od, a, cil in (('D', -90, 'U'), ('U', 90, 'D')):
+                        c = tah(od, obvod(a, a + strana * 180 + o, doba, dt), dt)
+                        if c[-1] != cil: chyby.append((round(1 / dt), doba, o, strana, od, c))
+    assert not chyby, (len(chyby), chyby[:8])
     print('směr: zdola nahoru i shora dolů rovnou, všechny ostatní přechody fungují'); BEZ.clear()
 
 def zakonceni(*q):

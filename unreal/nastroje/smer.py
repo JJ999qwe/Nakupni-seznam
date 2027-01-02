@@ -14,6 +14,14 @@ try:
         h.set_editor_property("Smer", od)
         v = h.call_method("VolbaSmeru", (x, y))
         r.append(f"{'ok' if v == ceka else '!! čekám ' + jm[ceka]}: {jm[od]}, tah {x:+} {y:+} -> {jm[v] if isinstance(v, int) else v}")
+    # páčka: stejná poloha musí dát stejný směr z kteréhokoli výchozího; svislé směry mají širší výseč
+    for od in range(4):
+        for x, y, ceka in ((0, 1, 2), (.65, .75, 2), (-.65, .75, 2), (0, -1, 3), (.65, -.75, 3), (-.65, -.75, 3), (1, 0, 0), (.93, .35, 0), (-1, 0, 1), (-.93, -.35, 1)):
+            h.set_editor_property("Smer", od)
+            v = h.call_method("SmerPacky", (x, y))
+            if v != ceka:
+                r.append(f"!! páčka {x:+} {y:+} z {jm[od]}: čekám {jm[ceka]}, je {jm[v] if isinstance(v, int) else v}")
+    r.append("páčka: 40 poloh projito")
 except Exception:
     r.append(traceback.format_exc()[-900:])
 finally:

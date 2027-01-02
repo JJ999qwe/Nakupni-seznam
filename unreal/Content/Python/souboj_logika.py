@@ -55,7 +55,7 @@ Bafr I -1 | BafrCas F -9 | JeHrac B 0 | Dosah F 235 | SilaRany F 1 | ZbrojSek F 
 Vpred F 0 | Vpravo F 0 | Beh B 0 | Volne B 0 | KopHotov B 0 | KrokDraha F 0 | PadVpred B 0 | Jmeno S  | Titul S  | Tempo F 0
 ParadaS I -1 | ParadaDo F -9 | BrzdaDo F -9 | Vykrok F 0
 KrytCena F 1 | Oddech F 1
-Uder I 0 | Vravora F 0.4 | StrcV F 0 | StrcSmer VEK
+RychV F 0 | RychS F 0 | NaklonV F 0 | NaklonS F 0 | Uder I 0 | Vravora F 0.4 | StrcV F 0 | StrcSmer VEK
 Zuri B 0 | Pohyblivost F 1 | Tip S  | KoloOd F -99 | VZaveru B 0 | ZaverSmer I 0 | PustZa F 0.35 | MecPusten B 0 | MecCas F 0 | MecOd VEK | MecRot ROT
 Vystroj S  | LatkaOdstin F 0 | LatkaSyt F 0.45 | LatkaJas F 0.55 | KovJas F 0.55 | SpodJas F 0.5 | MatLatka MID | MatVrch MID | MatSpod MID
 Vousy B 0 | VousyBarva I 0 | Strniste F 0.5 | Jizva I 0 | Spina F 0.35 | Vlasy F 0.8 | PletJas F 0.88 | PletSyt F 0.22 | MatPlet MID | MatTelo MID | MatTvar MID | MatVousy MID
@@ -64,7 +64,7 @@ Cil BOJ | Montaz MON | Zprava S  | ZpravaCas F -9 | ZpravaBarva I 0
 ZvSvih ZV | ZvTezky ZV | ZvCink ZV | ZvDokonaly ZV | ZvZbroj ZV | ZvTelo ZV | ZvHlas ZV | ZvKrok ZV | ZvCinkani ZV | ZvPad ZV | ZvKop ZV | ZvDech ZV | ZvJasot ZV
 """
 
-BOJOVNIK_FUNKCE = "Oblec Barvi Dil Tvar Krvavy Tvare Vyraz SkryjHlavu Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Parada Narazil Brzdi Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Dokonci Znehybni Zmraz PadMece Pohyb Natoc Krok".split()
+BOJOVNIK_FUNKCE = "Nakloneni Oblec Barvi Dil Tvar Krvavy Tvare Vyraz SkryjHlavu Castice Sila Prejdi Zahraj Klid Hraj Udalost Strc Zbyva ZkusMistra Utok Kryt Uskok Kop Zranen Parada Narazil Brzdi Vykryl Hrozba Zemri Vyhodnot VyhodnotKop Odstrcen Odstrc VyhodnotStrk Ozij Dokonci Znehybni Zmraz PadMece Pohyb Natoc Krok".split()
 
 # meč do pravé ruky
 MEC = """(SceneComponent.K2_AttachToComponent $Mec :Parent $Mesh :SocketName "hand_r" :LocationRule "KeepRelative" :RotationRule "KeepRelative" :ScaleRule "KeepRelative" :bWeldSimulatedBodies false)
@@ -548,10 +548,24 @@ BOJOVNIK = r"""
   (if (and (ok $Cil) (not $Volne) (< $Stav 10) (!= $Stav 2) (!= $Stav 3))
     (self.K2_SetActorRotation :NewRotation (K.RInterpTo (self.K2_GetActorRotation) (K.MakeRotator 0.0 0.0 (.yaw (K.FindLookAtRotation KDE (Actor.K2_GetActorLocation $Cil)))) Dt (? (== $Stav 0) 9.0 5.0)))))
 
+; váha těla: do rozjezdu se předkloní, při zastavení zakloní a do strany přenese váhu (jen pár stupňů kolem chodidel)
+(fn Nakloneni (params (Dt :type <F>)) (locals (V :type <F>) (S :type <F>) (A :type <F>) (B :type <F>))
+  (% V (K.Dot_VectorVector (self.GetVelocity) (self.GetActorForwardVector)))
+  (% S (K.Dot_VectorVector (self.GetVelocity) (self.GetActorRightVector)))
+  (if (and (< $Stav 9) (> Dt 0.0001))
+    (% A (K.FClamp (/ (- %V $RychV) (* Dt 160.0)) -3.5 3.5))
+    (% B (K.FClamp (/ (- %S $RychS) (* Dt 160.0)) -2.5 2.5))
+   (else (% A 0.0) (% B 0.0)))
+  (= RychV %V) (= RychS %S)
+  (= NaklonV (K.FInterpTo $NaklonV %A Dt 4.5))
+  (= NaklonS (K.FInterpTo $NaklonS %B Dt 4.5))
+  (SceneComponent.K2_SetRelativeRotation $Mesh :NewRotation (K.ComposeRotators (K.MakeRotator 0.0 0.0 -90.0) (K.MakeRotator $NaklonS (* -1.0 $NaklonV) 0.0))))
+
 (fn Krok (params (Dt :type <F>)) (locals (B :type <I>))
   ; tempo souboje a krátké přibrzdění při nárazu, které se samo plynule rozběhne; scéna zakončení má vlastní čas
   (set `Actor.CustomTimeDilation` self (? $VZaveru 1.0 (* @TEMPO@ (- 1.0 (* 0.8 (K.FClamp (* 14.0 (- $BrzdaDo NOW)) 0.0 1.0))))))
   (= Cas (+ $Cas Dt))
+  (!Nakloneni Dt)
   (if (== $Stav 10) (!PadMece Dt))
   (if (< $Stav 10)
     (if (> (- NOW $PosledniSila) 0.7) (= Vydrz (+ $Vydrz (* Dt $Oddech (? $Kryje 6.0 19.0)))))
@@ -772,7 +786,7 @@ SOUPER = r"""
 HRAC_PROMENNE = """
 MysX F 0 | MysY F 0 | PohledX F 0 | PohledY F 0 | Otres F 0 | ZOci B 0 | Ovladac B 0 | Zkouska B 0 | Konec B 0 | KonecCas F 0 | OciPosun VEK | Preskoc B 0 | Kandidat I -1 | KandidatOd F 0
 """
-HRAC_FUNKCE = ["Ovladani", "Kamerovani", "Zastav", "Ohlas", "PrepniOci", "VolbaSmeru", "PotvrdSmer"]
+HRAC_FUNKCE = ["Ovladani", "Kamerovani", "Zastav", "Ohlas", "PrepniOci", "VolbaSmeru", "SmerPacky", "PotvrdSmer"]
 HRAC_PREPSANE = ["Udalost", "Ozij"]
 PC = "(GameplayStatics.GetPlayerController 0)"
 HRAC = r"""
@@ -842,12 +856,12 @@ HRAC = r"""
       (bind _novy (!VolbaSmeru $MysX $MysY))
       (= Smer _novy) (= Kandidat -1)
       (= MysX 0.0) (= MysY 0.0))
-    ; páčka cestou zdola nahoru mine strany: opačný směr platí hned, vedlejší až po chvilce nebo se stiskem útoku
-    (if (> (+ (K.Abs %RX) (K.Abs %RY)) 0.55)
+    ; páčka cestou zdola nahoru mine strany: nahoru a dolů platí hned, strana až po chvilce nebo se stiskem útoku
+    (if (> (+ (* %RX %RX) (* %RY %RY)) 0.3)
       (= Ovladac true)
-      (bind _kam (!VolbaSmeru %RX %RY))
+      (bind _kam (!SmerPacky %RX %RY))
       (if (== _kam $Smer) (= Kandidat -1)
-       (elif (== _kam (select int $Smer :0 1 :1 0 :2 3 :3 2)) (= Smer _kam) (= Kandidat -1))
+       (elif (or (>= _kam 2) (== _kam (select int $Smer :0 1 :1 0 :2 3 :3 2))) (= Smer _kam) (= Kandidat -1))
        (elif (!= _kam $Kandidat) (= Kandidat _kam) (= KandidatOd (GameplayStatics.GetRealTimeSeconds)))
        (elif (> (- (GameplayStatics.GetRealTimeSeconds) $KandidatOd) 0.08) (!PotvrdSmer)))
      (else (!PotvrdSmer))))))
@@ -857,6 +871,12 @@ HRAC = r"""
   (% Vo (* (K.Abs X) (? (or (and (== $Smer 0) (< X 0.0)) (and (== $Smer 1) (> X 0.0))) 1.8 1.0)))
   (% Sv (* (K.Abs Y) (? (or (and (== $Smer 2) (< Y 0.0)) (and (== $Smer 3) (> Y 0.0))) 1.8 1.0)))
   (return (select bool (> %Vo %Sv) :true (select bool (> X 0.0) :true 0 :false 1) :false (select bool (> Y 0.0) :true 2 :false 3))))
+
+; směr pravé páčky: palec ji při tahu nahoru a dolů vychyluje i do strany, proto mají svislé směry širší výseč (55 stupňů od osy).
+; Zvolený směr se trochu drží, aby na rozhraní neblikal. Na předchozím směru jinak nezáleží, takže poloha páčky znamená vždy totéž.
+(fn SmerPacky (params (X :type <F>) (Y :type <F>)) (returns (Kam :type <I>)) (locals (Mez :type <F>))
+  (% Mez (? (>= $Smer 2) 0.62 0.78))
+  (return (select bool (> (K.Abs Y) (* %Mez (K.Abs X))) :true (select bool (> Y 0.0) :true 2 :false 3) :false (select bool (> X 0.0) :true 0 :false 1))))
 
 ; vedlejší směr, na který páčka právě míří, začne platit
 (fn PotvrdSmer
@@ -1337,7 +1357,7 @@ ZAVER = r"""
 """.replace("@VITEZ@", _KLIP("vitez")).replace("@OBET@", _KLIP("obet"))
 
 # ---------------------------------------------------------------- pohyb postavy
-ANIMACE_PROMENNE = "Chuze F 0 | Stranou F 0 | Vzad F 0 | DoPrava F 0 | Takt F 1 | BehVaha F 0 | KrytVaha F 0 | Mrtvy B 0 | PadVpred B 0 | RychX F 0 | RychY F 0 | KrokX F 132 | Kmitu F 0 | ZeStrany B 1 | ZPrava B 1 | Shora B 0"
+ANIMACE_PROMENNE = "MinSmer F 0 | Otaceni F 0 | Bokem F 0 | Chuze F 0 | Stranou F 0 | Vzad F 0 | DoPrava F 0 | Takt F 1 | BehVaha F 0 | KrytVaha F 0 | Mrtvy B 0 | PadVpred B 0 | RychX F 0 | RychY F 0 | KrokX F 132 | Kmitu F 0 | ZeStrany B 1 | ZPrava B 1 | Shora B 0"
 # Délky dvojkroků (cm) z nastroje/chuze.py: poměr rychlosti a délky kroku dává počet dvojkroků za vteřinu i míchání směrů, takže chodidla na zemi stojí
 ANIMACE = r"""
 (event self.BlueprintUpdateAnimation (params (DeltaTimeX))
@@ -1346,11 +1366,16 @@ ANIMACE = r"""
   (= RychX (K.FInterpTo $RychX (.x _v) DeltaTimeX 14.0))
   (= RychY (K.FInterpTo $RychY (.y _v) DeltaTimeX 14.0))
   (= Vzad (K.FInterpTo $Vzad (? (< $RychX 0.0) 1.0 0.0) DeltaTimeX 9.0))
-  (= DoPrava (K.FInterpTo $DoPrava (? (> $RychY 0.0) 1.0 0.0) DeltaTimeX 9.0))
+  ; otáčení na místě: nohy přešlapují za tělem, místo aby se chodidla smýkala po zemi
+  (bind _smer (.yaw (Actor.K2_GetActorRotation _b)))
+  (= Otaceni (K.FInterpTo $Otaceni (K.FClamp (/ (K.NormalizeAxis (- _smer $MinSmer)) (K.FMax 0.001 DeltaTimeX)) -140.0 140.0) DeltaTimeX 8.0))
+  (= MinSmer _smer)
+  (= Bokem (+ $RychY (* 0.4 (- $Otaceni (K.FClamp $Otaceni -14.0 14.0)))))
+  (= DoPrava (K.FInterpTo $DoPrava (? (> $Bokem 0.0) 1.0 0.0) DeltaTimeX 9.0))
   (= BehVaha (K.FClamp (/ (- $RychX 185.0) 110.0) 0.0 1.0))
   (= KrokX (K.Lerp (K.Lerp 132.0 215.0 $BehVaha) 104.0 $Vzad))
-  (= Kmitu (+ (/ (K.Abs $RychX) $KrokX) (/ (K.Abs $RychY) 64.0)))
-  (= Stranou (/ (/ (K.Abs $RychY) 64.0) (K.FMax 0.02 $Kmitu)))
+  (= Kmitu (+ (/ (K.Abs $RychX) $KrokX) (/ (K.Abs $Bokem) 64.0)))
+  (= Stranou (/ (/ (K.Abs $Bokem) 64.0) (K.FMax 0.02 $Kmitu)))
   (= Chuze (K.FClamp (/ $Kmitu 0.6) 0.0 1.0))
   (= Takt (* 2.0 (K.FClamp $Kmitu 0.6 2.4)))
   (= KrytVaha (K.FInterpTo $KrytVaha (? (and #_b.Kryje (== #_b.Stav 0)) 1.0 0.0) DeltaTimeX 11.0))
@@ -1377,9 +1402,9 @@ ANIMACE_GRAF = "(animgraph `AnimGraph`\n" + "\n".join([
     # trup a ruce stojí ve střehu podle směru; v chůzi se meč nese s krokem (krok_*), v běhu se vrátí k běžnému pohybu
     *[_seq("Stoj" + z, "streh_" + z, ":`bLoopAnimation` true") for z in "RLUD"], *[_seq("Krok" + z, "krok_" + z, _CHUZE) for z in "RLUD"],
     *[f"(bind Streh{z} (`TwoWayBlend` :`A` Stoj{z} :`B` Krok{z} :`Alpha` (`self.Chuze`) :`bAlwaysUpdateChildren` true))" for z in "RLUD"],
-    "(bind StrehB (`BlendListByBool` :`BlendPose_0` StrehR :`BlendPose_1` StrehL :`bActiveValue` (`self.ZPrava`) :`BlendTime` [0.24 0.24]))",
-    "(bind StrehO (`BlendListByBool` :`BlendPose_0` StrehU :`BlendPose_1` StrehD :`bActiveValue` (`self.Shora`) :`BlendTime` [0.24 0.24]))",
-    "(bind Strehy (`BlendListByBool` :`BlendPose_0` StrehB :`BlendPose_1` StrehO :`bActiveValue` (`self.ZeStrany`) :`BlendTime` [0.24 0.24]))",
+    "(bind StrehB (`BlendListByBool` :`BlendPose_0` StrehR :`BlendPose_1` StrehL :`bActiveValue` (`self.ZPrava`) :`BlendTime` [0.34 0.34] :`BlendType` HermiteCubic))",
+    "(bind StrehO (`BlendListByBool` :`BlendPose_0` StrehU :`BlendPose_1` StrehD :`bActiveValue` (`self.Shora`) :`BlendTime` [0.34 0.34] :`BlendType` HermiteCubic))",
+    "(bind Strehy (`BlendListByBool` :`BlendPose_0` StrehB :`BlendPose_1` StrehO :`bActiveValue` (`self.ZeStrany`) :`BlendTime` [0.34 0.34] :`BlendType` HermiteCubic))",
     _seq("Kryty", "kryt_S", ":`bLoopAnimation` true"),                          # vyčkávací kryt; do rány jde meč pohybem parada_* (fn Parada)
     "(bind Uloz (`SaveCachedPose` :`Pose` Nohy :`CacheName` \"Nohy\"))",
     "(bind Nohy1 (`UseCachedPose` :`Cache` \"Nohy\"))", "(bind Nohy2 (`UseCachedPose` :`Cache` \"Nohy\"))",

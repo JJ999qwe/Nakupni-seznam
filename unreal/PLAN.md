@@ -60,6 +60,12 @@ Předlohou je německá škola dlouhého meče (Liechtenauer, popis: hema101.com
 
 Seky (`STREHY` a `SEKY` v `nastroje/nahraj.js`): nejdřív vyrazí ruce a čepel, pak tělo a krok, chodidlo na straně seku dopadne zároveň s ranou, rána projde prodloužením a dojede do protějšího střehu. Posun těla počítá `Pohyb` stejnou křivkou jako nahrávka. `chuze.py` k tomu dělá `krok_*`, chůzi s mečem v každém střehu (hra z ní bere trup a ruce).
 
+Přirozenost: stání ve střehu se pomalu přelévá z nohy na nohu a hrot se hýbe (`zivy` v `nahraj.js`), v seku vedou boky a předklon s koleny doznívá (`zpozd`), chodidla se neotáčejí trhnutím (`uhlad` v `prevod.py`). Ve hře se tělo do rozjezdu předkloní a při zastavení zakloní (`Nakloneni`), při otáčení na místě nohy přešlapují (`Otaceni` v `ABP_Rytir`).
+
+Pády, omráčení, zakončení, odstrčení a `vitez` jsou s hrou vyladěné z dřívějšího nahrání. Při novém `prevod_vse.sh` se přepíšou, proto je pak vraťte z gitu; skoky v nich hladí `uhlad.py pad,omracen,zaver`.
+
+Páčka (`SmerPacky`): stejná poloha znamená vždy stejný směr. Palec ji při tahu nahoru a dolů vychyluje do strany, proto mají svislé směry širší výseč.
+
 Nové nahrání: `npm pack three@0.160.0`, rozbalit, `THREE=cesta/three.min.js node nahraj.js` (celé), pak `prevod_vse.sh`. `NAHLED=8 KAM=slozka` uloží i obrázky.
 
 Kryt jde do rány: dokud nikdo neútočí, drží se meč uprostřed (`A_kryt_S`). Ve chvíli, kdy rána letí, vyrazí pohyb `A_parada_R/L/U/D` tak, aby se čepele potkaly přesně při dopadu (`fn Parada`). Obyčejný kryt pak ránu utlumí tělem, dokonalý ji odrazí stranou (`A_vykryt_*`). Když soupeř ránu stáhne, meč se vrátí. Zkouška `kryty` v `nastroje/zkouska_souboje.py` měří, o kolik se čepele minou (průměr 3 cm, nejvíc 6,4 cm).
