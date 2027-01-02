@@ -131,7 +131,7 @@ BOJOVNIK = r"""
     :false (select bool %Kapuce :true "/Game/Klani/Rytir/SM_Vousy_Head_kapuce.SM_Vousy_Head_kapuce" :false "/Game/Klani/Rytir/SM_Vousy_Head.SM_Vousy_Head" :!type "StaticMesh Object Reference") :!type "StaticMesh Object Reference"))
   (PrimitiveComponent.SetMaterial $PlnyVous :ElementIndex 0 :Material $MatVousy)
   (SceneComponent.K2_AttachToComponent $PlnyVous :Parent $Mesh :SocketName "head" :LocationRule "SnapToTarget" :RotationRule "SnapToTarget" :ScaleRule "KeepRelative" :bWeldSimulatedBodies false)
-  (SceneComponent.SetVisibility $PlnyVous :bNewVisibility (and $Vousy (not (KismetStringLibrary.Contains $Vystroj " mask " true false))) :bPropagateToChildren false))
+  (SceneComponent.SetVisibility $PlnyVous :bNewVisibility (and $Vousy (not (or (KismetStringLibrary.Contains $Vystroj " mask " true false) (KismetStringLibrary.Contains $Vystroj " Milan_prilba " true false)))) :bPropagateToChildren false))
 
 ; krev přibývá se ztraceným životem, pot s únavou; do materiálu se zapíše jen viditelná změna
 (fn Krvavy (params (Kr :type <F>) (Po :type <F>))
